@@ -389,4 +389,8 @@ export type LessonEvent =
   | { id: string; type: 'status'; text: string }
   | { id: string; type: 'partial'; lesson: Draft; more?: boolean }
   | { id: string; type: 'ready' }
-  | { id: string; type: 'error'; message: string };
+  | { id: string; type: 'error'; message: string }
+  /** a window or device changed this lesson (`id`), or the list (`id` empty): reload it */
+  | { id: string; type: 'changed' }
+  /** events may have been missed (a device reconnected): reload whatever is on screen */
+  | { id: string; type: 'resync' };

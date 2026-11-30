@@ -1,6 +1,7 @@
 import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, inTauri, remoteMode } from '../api';
+import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
 import { Icon } from '../icons';
 import {
   EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, LEARNER_LEVELS, LEVEL_LABEL, MODEL_LABEL, STYLE_LABEL, TEACH_STYLES,
@@ -13,8 +14,9 @@ const ACCENTS: [Accent, string, string][] = [['orange', '橘', '#c4521b'], ['tea
 const SIZES: FontSize[] = ['sm', 'md', 'lg'];
 const MODELS: [Model, string][] = [['sonnet', '快，適合大部分問題'], ['opus', '最強，適合難題，比較慢'], ['haiku', '最快，講解比較簡短']];
 
-export function SettingsView({ settings, update, claude, onRecheck, onShowShortcuts }: {
+export function SettingsView({ settings, update, claude, onRecheck, onShowShortcuts, onNotify }: {
   settings: Settings;
+  onNotify: (text: string, tone: 'ok' | 'err') => void;
   update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string };
   onRecheck?: () => Promise<void>;
@@ -171,6 +173,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
+        {inTauri && <RemoteHostSettings onNotify={onNotify} />}
         <section className="sec">
           <h2>其他</h2>
           <div className="card">
@@ -186,7 +189,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
               <div className="k">版本<span className="kd">{upd.s === 'latest' ? '已是最新版' : upd.s === 'error' ? `檢查失敗：${upd.msg}` : upd.s === 'found' ? `有新版本 ${upd.version}` : ''}</span></div>
               <div className="v">
                 <span className="ver tnum">{version}</span>
-                {upd.s === 'found' ? (
+                {remoteMode ? null : upd.s === 'found' ? (
                   <button type="button" className="btn" onClick={() => install(upd.install)}><Icon.retry />更新並重新啟動</button>
                 ) : (
                   <button type="button" className={`btn conn-re${upd.s === 'checking' || upd.s === 'installing' ? ' spin' : ''}`} onClick={checkUpdate} disabled={upd.s === 'checking' || upd.s === 'installing'}>
@@ -195,6 +198,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                 )}
               </div>
             </div>
+            {remoteMode && <RemoteDeviceSettings />}
             <div className="row one">
               <div className="author">
                 <img src={author} alt="" width={36} height={36} />

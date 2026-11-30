@@ -9,6 +9,8 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
+mod remote;
+
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 #[cfg(windows)]
@@ -26,6 +28,120 @@ impl KnownRefs {
       s.insert(p.to_path_buf());
     }
   }
+}
+
+/// Sends a lesson event to this window and to every device connected through remote access.
+fn emit_lesson(app: &AppHandle, ev: Value) {
+  let _ = app.emit("lesson-event", ev.clone());
+  app.state::<remote::Remote>().broadcast(&ev);
+}
+
+/// Commands that change what other windows and devices show.
+const MUTATING: &[&str] = &[
+  "create_folder",
+  "rename_folder",
+  "delete_folder",
+  "update_lesson_meta",
+  "rename_chapter",
+  "delete_lesson",
+  "delete_part",
+  "dismiss_pending",
+  "start_lesson",
+  "retry_lesson",
+  "answer_lesson",
+  "continue_course",
+  "continue_lesson",
+  "regenerate_chapter",
+];
+
+/// After a command that changed something, tells every window and device to reload it: the lesson
+/// it named, or just the list (`id` empty) for folders and new lessons.
+fn after_call(app: &AppHandle, cmd: &str, args: &Value) {
+  if !MUTATING.contains(&cmd) {
+    return;
+  }
+  let id = if cmd.ends_with("_folder") { "" } else { args["id"].as_str().unwrap_or("") };
+  emit_lesson(app, json!({ "id": id, "type": "changed" }));
+}
+
+/// The commands a signed-in remote device may call, with Tauri's camelCase argument names.
+/// Opening paths with the host's programs is left out: remote devices read files over HTTP.
+fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
+  fn req<T: serde::de::DeserializeOwned>(a: &Value, k: &str) -> Result<T, String> {
+    serde_json::from_value(a.get(k).cloned().unwrap_or(Value::Null)).map_err(|e| format!("{k}: {e}"))
+  }
+  fn opt<T: serde::de::DeserializeOwned>(a: &Value, k: &str) -> Result<Option<T>, String> {
+    match a.get(k) {
+      None | Some(Value::Null) => Ok(None),
+      Some(v) => serde_json::from_value(v.clone()).map(Some).map_err(|e| format!("{k}: {e}")),
+    }
+  }
+  let unit = |_: ()| Value::Null;
+  let app2 = app.clone();
+  let known = || app.state::<KnownRefs>();
+  let jobs = || app.state::<Jobs>();
+  let id = || req::<String>(a, "id");
+  let model_effort = || -> Result<(Option<String>, Option<String>), String> { Ok((opt(a, "model")?, opt(a, "effort")?)) };
+  let out = match cmd {
+    "inspect_ref" => inspect_ref(req(a, "path")?, known())?,
+    "save_clipboard_image" => save_clipboard_image(app2, known(), req(a, "dataBase64")?, opt(a, "ext")?, opt(a, "name")?)?,
+    "list_folders" => json!(list_folders(app2)?),
+    "create_folder" => create_folder(app2, req(a, "name")?)?,
+    "rename_folder" => rename_folder(app2, id()?, req(a, "name")?).map(unit)?,
+    "delete_folder" => delete_folder(app2, id()?).map(unit)?,
+    "list_lessons" => json!(list_lessons(app2)?),
+    "search_lessons" => json!(search_lessons(app2, req(a, "query")?)?),
+    "get_lesson" => get_lesson(app2, id()?)?,
+    "set_progress" => set_progress(app2, id()?, req(a, "step")?).map(unit)?,
+    "save_quiz" => save_quiz(app2, id()?, req(a, "sceneKey")?, req(a, "state")?).map(unit)?,
+    "update_lesson_meta" => update_lesson_meta(app2, id()?, opt(a, "pinned")?, opt(a, "folderId")?, opt(a, "title")?).map(unit)?,
+    "rename_chapter" => rename_chapter(app2, id()?, req(a, "chapter")?, req(a, "name")?).map(unit)?,
+    "delete_lesson" => delete_lesson(app2, id()?).map(unit)?,
+    "delete_part" => delete_part(app2, jobs(), id()?, req(a, "part")?).map(unit)?,
+    "dismiss_pending" => dismiss_pending(app2, jobs(), id()?).map(unit)?,
+    "cancel_lesson" => cancel_lesson(app2, jobs(), id()?).map(unit)?,
+    "claude_status" => json!(claude_status()?),
+    "start_lesson" => {
+      let (model, effort) = model_effort()?;
+      json!(start_lesson(app2, known(), req(a, "question")?, model, effort, opt(a, "askFirst")?, opt(a, "refs")?, opt(a, "profile")?)?)
+    }
+    "retry_lesson" => {
+      let (model, effort) = model_effort()?;
+      retry_lesson(app2, jobs(), id()?, model, effort).map(unit)?
+    }
+    "answer_lesson" => {
+      let (model, effort) = model_effort()?;
+      answer_lesson(app2, jobs(), id()?, req(a, "answers")?, model, effort).map(unit)?
+    }
+    "continue_course" => {
+      let (model, effort) = model_effort()?;
+      continue_course(app2, jobs(), id()?, model, effort).map(unit)?
+    }
+    "continue_lesson" => {
+      let (model, effort) = model_effort()?;
+      continue_lesson(
+        app2,
+        jobs(),
+        known(),
+        id()?,
+        req(a, "question")?,
+        model,
+        effort,
+        opt(a, "chapter")?,
+        opt(a, "step")?,
+        opt(a, "quote")?,
+        opt(a, "refs")?,
+      )
+      .map(unit)?
+    }
+    "regenerate_chapter" => {
+      let (model, effort) = model_effort()?;
+      regenerate_chapter(app2, jobs(), id()?, req(a, "chapter")?, opt(a, "instruction")?, model, effort).map(unit)?
+    }
+    _ => return Err(format!("unknown command: {cmd}")),
+  };
+  after_call(app, cmd, a);
+  Ok(out)
 }
 
 /// Opens a GitHub page in the default browser; nothing else may be opened this way.
@@ -274,28 +390,39 @@ fn now_ms() -> u128 {
   SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
+/// Where Unfold keeps its records. A debug build may be pointed elsewhere with UNFOLD_DATA_DIR,
+/// so trying it out never touches the installed app's lessons.
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+  if cfg!(debug_assertions) {
+    if let Some(d) = std::env::var_os("UNFOLD_DATA_DIR") {
+      return Ok(PathBuf::from(d));
+    }
+  }
+  app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
 /// Where pasted clipboard attachments live.
 fn temp_dir(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("temp");
+  let dir = crate::data_dir(app)?.join("temp");
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir)
 }
 
 /// Where the sidecar runs, so Claude Code files Unfold's session transcripts in one place.
 fn sessions_dir(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("sessions");
+  let dir = crate::data_dir(app)?.join("sessions");
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir)
 }
 
 fn lessons_dir(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("lessons");
+  let dir = crate::data_dir(app)?.join("lessons");
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir)
 }
 
 fn folders_path(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+  let dir = crate::data_dir(app)?;
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir.join("folders.json"))
 }
@@ -850,7 +977,7 @@ fn cancel_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String) -> Result
     r["error"] = json!("你停止了這次生成");
   }
   write_record(&app, &id, &r)?;
-  let _ = app.emit("lesson-event", json!({ "id": id, "type": "error", "message": "你停止了這次生成" }));
+  emit_lesson(&app, json!({ "id": id, "type": "error", "message": "你停止了這次生成" }));
   Ok(())
 }
 
@@ -1273,7 +1400,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
           log::error!("could not save error state: {e}");
         }
       }
-      let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "error", "message": msg }));
+      emit_lesson(&app2, json!({ "id": id2, "type": "error", "message": msg }));
     };
     let mut cmd = sidecar_command();
     match sessions_dir(&app2) {
@@ -1330,10 +1457,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
               log::warn!("could not save draft: {e}");
             }
           }
-          let _ = app2.emit(
-            "lesson-event",
-            json!({ "id": id2, "type": "partial", "lesson": ev["lesson"], "more": more }),
-          );
+          emit_lesson(&app2, json!({ "id": id2, "type": "partial", "lesson": ev["lesson"], "more": more }));
         }
         Some("ask") | Some("outline") => {
           let kind = ev["type"].as_str().unwrap_or_default();
@@ -1361,7 +1485,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
           };
           match saved {
             Ok(()) => {
-              let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "ready" }));
+              emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
             }
             Err(m) => return fail(m),
           }
@@ -1410,7 +1534,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
           };
           match saved {
             Ok(()) => {
-              let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "ready" }));
+              emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
             }
             Err(m) => return fail(m),
           }
@@ -1466,7 +1590,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
           };
           match saved {
             Ok(()) => {
-              let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "ready" }));
+              emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
             }
             Err(m) => return fail(m),
           }
@@ -1478,7 +1602,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
         _ => {
           let mut e = ev.clone();
           e["id"] = json!(id2);
-          let _ = app2.emit("lesson-event", e);
+          emit_lesson(&app2, e);
         }
       }
     }
@@ -1499,11 +1623,31 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
   });
 }
 
+/// Runs this window's commands, then tells the other windows and devices about what changed.
+/// Synchronous commands have finished by the time the handler returns.
+fn with_notify<F>(handler: F) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
+where
+  F: Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
+{
+  move |invoke| {
+    let cmd = invoke.message.command().to_string();
+    let app = invoke.message.webview().app_handle().clone();
+    let args = match invoke.message.payload() {
+      tauri::ipc::InvokeBody::Json(v) => v.clone(),
+      _ => Value::Null,
+    };
+    let handled = handler(invoke);
+    after_call(&app, &cmd, &args);
+    handled
+  }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .manage(Jobs::default())
     .manage(KnownRefs::default())
+    .manage(remote::Remote::default())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
@@ -1527,9 +1671,10 @@ pub fn run() {
           }
         }
       }
+      remote::boot(&handle);
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![
+    .invoke_handler(with_notify(tauri::generate_handler![
       open_link,
       inspect_ref,
       save_clipboard_image,
@@ -1556,8 +1701,12 @@ pub fn run() {
       continue_lesson,
       continue_course,
       regenerate_chapter,
-      cancel_lesson
-    ])
+      cancel_lesson,
+      remote::remote_status,
+      remote::remote_configure,
+      remote::remote_set_password,
+      remote::remote_sign_out_all
+    ]))
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
 }

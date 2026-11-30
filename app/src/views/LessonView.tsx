@@ -88,6 +88,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   useEffect(() => {
     load();
     return api.onLessonEvent((e) => {
+      if (e.type === 'resync') return load();
       if (e.id !== id) return;
       if (e.type === 'status') setStatus(e.text);
       else if (e.type === 'partial') setRec((r) => {

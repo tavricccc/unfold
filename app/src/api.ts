@@ -1,5 +1,6 @@
-// Backend access. Inside Tauri this calls the Rust commands; in a plain browser (design review,
-// screenshots) it falls back to an in-memory store seeded with recorded lessons.
+// Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
+// remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
+// screenshots) an in-memory store seeded with recorded lessons.
 import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, SearchHit } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
@@ -7,6 +8,7 @@ import bubble from '../fixtures/bubble.json';
 import deriv from '../fixtures/deriv.json';
 import pyth from '../fixtures/pyth.json';
 import { playableSteps } from '../sidecar/check';
+import { httpApi } from './remoteApi';
 
 /** A reference folder, file or pasted image as the UI shows it. */
 export interface Ref { path: string; name: string; kind: 'dir' | 'file' | 'image' }
@@ -25,6 +27,9 @@ export interface FollowOpts {
 }
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+/** A browser on another device, talking to a host over remote access (the host marks its pages). */
+export const remoteMode = !inTauri && typeof window !== 'undefined'
+  && ('__UNFOLD_REMOTE__' in window || import.meta.env.VITE_UNFOLD_REMOTE === '1');
 
 export interface Api {
   listLessons(): Promise<LessonMeta[]>;
@@ -683,4 +688,4 @@ function mockApi(): Api {
   };
 }
 
-export const api: Api = inTauri ? tauriApi() : mockApi();
+export const api: Api = inTauri ? tauriApi() : remoteMode ? httpApi() : mockApi();

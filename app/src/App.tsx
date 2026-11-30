@@ -15,9 +15,31 @@ import { SettingsView } from './views/SettingsView';
 
 export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number } | { name: 'settings' };
 
+/** A phone-sized screen: the sidebar becomes a drawer over the page. */
+const COMPACT = '(max-width: 760px)';
+function useCompact() {
+  const [on, setOn] = useState(() => matchMedia(COMPACT).matches);
+  useEffect(() => {
+    const mq = matchMedia(COMPACT);
+    const f = () => setOn(mq.matches);
+    mq.addEventListener('change', f);
+    return () => mq.removeEventListener('change', f);
+  }, []);
+  return on;
+}
+
 export default function App() {
   const [settings, update] = useSettings();
-  const [view, setView] = useState<View>({ name: 'home' });
+  const compact = useCompact();
+  const [drawer, setDrawer] = useState(false);
+  const [view, setViewRaw] = useState<View>({ name: 'home' });
+  // Going anywhere closes the drawer on a phone.
+  const setView = useCallback((v: View) => { setViewRaw(v); setDrawer(false); }, []);
+  const sideOpen = compact ? drawer : settings.sidebarOpen;
+  const toggleSide = useCallback(() => {
+    if (compact) setDrawer((d) => !d);
+    else update({ sidebarOpen: !settings.sidebarOpen });
+  }, [compact, settings.sidebarOpen, update]);
   const [lessons, setLessons] = useState<LessonMeta[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [claude, setClaude] = useState({ ok: true, text: '檢查 Claude Code…' });
@@ -73,7 +95,7 @@ export default function App() {
       const k = e.key.toLowerCase();
       if (mod && k === 'n') { e.preventDefault(); setCmdOpen(false); setKeysOpen(false); setView({ name: 'home' }); return; }
       if (mod && k === 'k') { e.preventDefault(); setKeysOpen(false); setCmdOpen((v) => !v); return; }
-      if (mod && k === 'b') { e.preventDefault(); update({ sidebarOpen: !settings.sidebarOpen }); return; }
+      if (mod && k === 'b') { e.preventDefault(); toggleSide(); return; }
       if (mod && e.key === ',') { e.preventDefault(); setCmdOpen(false); setKeysOpen(false); setView({ name: 'settings' }); return; }
       if (mod && e.key === '/') { e.preventDefault(); setCmdOpen(false); setKeysOpen((v) => !v); return; }
       if (!mod && !e.altKey && e.key === '?') {
@@ -87,7 +109,7 @@ export default function App() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [settings.sidebarOpen, update]);
+  }, [toggleSide, setView]);
 
   const ask = async (question: string, refs?: string[]) => {
     try {
@@ -153,19 +175,20 @@ export default function App() {
   const fallbackMenu = useCallback((): MenuItem[] => [
     { label: '問一問（新課）', icon: <Icon.plus />, kbd: 'Ctrl N', onClick: () => setView({ name: 'home' }) },
     { label: '快速搜尋與指令', icon: <Icon.search />, kbd: 'Ctrl K', onClick: () => setCmdOpen(true) },
-    { label: settings.sidebarOpen ? '收合側邊欄' : '展開側邊欄', icon: <Icon.sidebar />, kbd: 'Ctrl B', onClick: () => update({ sidebarOpen: !settings.sidebarOpen }) },
+    { label: sideOpen ? '收合側邊欄' : '展開側邊欄', icon: <Icon.sidebar />, kbd: 'Ctrl B', onClick: toggleSide },
     { type: 'sep' },
     { label: '鍵盤快捷鍵', icon: <Icon.keyboard />, kbd: '?', onClick: () => setKeysOpen(true) },
     { label: '設定', icon: <Icon.gear />, kbd: 'Ctrl ,', onClick: () => setView({ name: 'settings' }) },
-  ], [settings.sidebarOpen, update]);
+  ], [sideOpen, toggleSide, setView]);
 
   return (
     <ContextMenuProvider fallbackItems={fallbackMenu}>
-      <div className={`app${settings.sidebarOpen ? '' : ' side-off'}`}>
-        <TitleBar sidebarOpen={settings.sidebarOpen} onToggleSidebar={() => update({ sidebarOpen: !settings.sidebarOpen })} />
+      <div className={`app${sideOpen ? '' : ' side-off'}${compact ? ' compact' : ''}`}>
+        <TitleBar sidebarOpen={sideOpen} onToggleSidebar={toggleSide} />
+        {compact && drawer && <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
         <Sidebar
           lessons={lessons} folders={folders} view={view} go={setView} claude={claude}
-          onDelete={deleteLesson} onSearch={() => setCmdOpen(true)} collapsed={!settings.sidebarOpen}
+          onDelete={deleteLesson} onSearch={() => { setDrawer(false); setCmdOpen(true); }} collapsed={!sideOpen}
           onCreateFolder={createFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder}
           onUpdateLesson={updateLessonMeta}
         />
@@ -182,7 +205,7 @@ export default function App() {
         {view.name === 'settings' && (
           <SettingsView
             settings={settings} update={update} claude={claude}
-            onRecheck={checkClaude} onShowShortcuts={() => setKeysOpen(true)}
+            onRecheck={checkClaude} onShowShortcuts={() => setKeysOpen(true)} onNotify={notify}
           />
         )}
         <CommandPalette
