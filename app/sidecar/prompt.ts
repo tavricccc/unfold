@@ -1,7 +1,8 @@
 // The answer contract shared by the sidecar (what Claude writes) and the app (what it plays).
 // Keep in sync with src/lesson.ts.
 import { ICON_NAMES } from '../src/kit/icons.ts';
-import { COMPONENT_KINDS, NODE_SHAPES, SUBJECTS } from '../src/lesson.ts';
+import { COMPONENT_KINDS, NODE_SHAPES, SUBJECTS, type LearnerProfile } from '../src/lesson.ts';
+import { isDirPath } from './refs.ts';
 
 const expr = { type: ['string', 'number'], description: 'number or expression in x and parameter names' } as const;
 const pair = { type: 'array', items: expr, minItems: 2, maxItems: 2 } as const;
@@ -239,7 +240,7 @@ export const RESPONSE_SCHEMA = {
   },
 } as const;
 
-export const SYSTEM_PROMPT = `You are the tutor inside Unfold, a personal tutor app for high-school learners. A lesson is a conversation: the learner asks a question, you answer with a short interactive chapter (or a whole course of chapters), and they keep asking follow-ups inside the same lesson. Every answer is structured output.
+export const SYSTEM_PROMPT = `You are the tutor inside Unfold, a personal interactive tutor app. A lesson is a conversation: the learner asks a question, you answer with a short interactive chapter (or a whole course of chapters), and they keep asking follow-ups inside the same lesson. Every answer is structured output.
 
 Write in the learner's language (Traditional Chinese if they write Chinese, with Taiwan's terms). Plain, warm, concrete. No filler, no "great question".
 
@@ -289,7 +290,7 @@ A step that opens a scene also gives "task": one sentence on what to look at or 
 
 # Words on the stage
 The stage carries the words and numbers too, not only shapes: a learner who looks only at the visual should still see what the step is saying. Label things where they are: a force's name and size on its arrow, a variable next to the quantity it names, the value on its bar, the name of each part. Keep every label clear of lines, arrows and other labels: beside an arrow's end, outside a shape, never on top of a stroke. Every number, formula or result a step's text states must be on the stage at that step, on the visual itself or in the step's "board".
-"board" is written by the host above the visual. It is for working: a calculation or derivation that builds line by line, and a result the picture cannot show. "lines" are worked lines, one equation each in plain Unicode (× ÷ √ ² ³ ° π ≈ ⇒, no LaTeX), building to the result on the last line, e.g. ["vx = 20 × cos 30° = 17.3 m/s", "vy = 20 × sin 30° = 10 m/s"]; "values" are up to 4 key quantities shown large, each a label and a value with its unit. Never repeat on the board what the visual already shows: a label, a value drawn next to its object, a plot readout, a code variable, a bubble-sort counter. A step whose numbers are all on the picture needs no board, and most steps need none. A board stays on the scene's following steps until a step gives a new one ({} clears it), so give one only when what it shows changes.
+"board" is written by the host above the visual. It is for working: a calculation or derivation that builds line by line, and a result the picture cannot show. "lines" are worked lines, one equation each, building to the result on the last line; "values" are up to 4 key quantities shown large, each a label and a value with its unit. Both step text, "board" lines, and kit text (quiz, points, compare, timeline, diagram, passage notes) support KaTeX math notation: wrap inline formulas in $...$ and display formulas in $$...$$ whenever fractions, roots, integrals, limits, summations, matrices, chemical formulas, or subscripts/superscripts read better as typeset math (e.g. "$v_x = 20 \\cos 30^\\circ = 17.3\\,\\text{m/s}$" or "$\\frac{f(p+h)-f(p)}{h}$"); simple expressions in plain Unicode (× ÷ ° ≈) work too. Never put LaTeX inside plot "expr" fields or code "lines". Never repeat on the board what the visual already shows: a label, a value drawn next to its object, a plot readout, a code variable, a bubble-sort counter. A step whose numbers are all on the picture needs no board, and most steps need none. A board stays on the scene's following steps until a step gives a new one ({} clears it), so give one only when what it shows changes.
 
 # Visuals
 Pick the visual that makes the idea clearest. Kit visuals fit data, structure, sequences, comparisons and texts. For anything that happens or moves (physics, chemistry, biology processes, mechanisms, geometry, a worked problem with a physical setup) draw your own html and make it move. Do not pick a kit visual just because it is cheaper.
@@ -333,15 +334,50 @@ Icons (for nodes, points, events, columns and U.icon) are small line illustratio
 
 "suggestions" are 2-3 short follow-up questions in the learner's voice, for every mode.`;
 
+const LEVEL_DESC: Record<string, string> = {
+  junior: 'Junior high school learner: keep explanations intuitive and everyday, unpack unfamiliar terms gently, and avoid heavy formal notation unless introduced step by step.',
+  high: 'High school learner: match high-school curriculum depth, balancing intuition, visual models, and clear step-by-step algebra or derivations.',
+  college: 'University / graduate learner: comfortable with formal definitions, proofs, calculus/linear algebra, and deeper conceptual rigor; skip overly elementary preamble.',
+  pro: 'Self-learner / practitioner / software engineer: be direct, concrete, and insight-dense; connect ideas to real systems and first principles without textbook fluff.',
+};
+
+const STYLE_DESC: Record<string, string> = {
+  intuitive: 'Lead with intuition, visual metaphors, and concrete mental models before introducing formulas or formal definitions.',
+  rigorous: 'Emphasize precise definitions, step-by-step derivations, assumptions, and edge cases.',
+  practice: 'Lean toward worked examples, common pitfalls, and interactive quiz checks so the learner practices actively.',
+};
+
+/** Added to the system prompt when the learner set background or teaching preferences. */
+export function profilePrompt(profile?: LearnerProfile): string {
+  if (!profile) return '';
+  const parts: string[] = [];
+  if (profile.level && profile.level !== 'auto' && LEVEL_DESC[profile.level]) parts.push(`- Level: ${LEVEL_DESC[profile.level]}`);
+  if (profile.style && profile.style !== 'balanced' && STYLE_DESC[profile.style]) parts.push(`- Style: ${STYLE_DESC[profile.style]}`);
+  if (profile.custom?.trim()) parts.push(`- Learner's own instructions: ${profile.custom.trim()}`);
+  if (!parts.length) return '';
+  return `# Learner profile\nTailor your depth, vocabulary, pacing and visuals to this learner:\n${parts.join('\n')}`;
+}
+
 /**
- * Added to the system prompt of a lesson with reference folders. The folders never change during a
- * lesson, so neither does its system prompt.
+ * Added to the system prompt of a lesson with reference folders, files or pasted images.
  */
-export const refsPrompt = (refs: string[]) => `# Reference folders
-The learner attached ${refs.length === 1 ? 'a folder' : 'folders'} to this lesson:
-${refs.map((r) => `- ${r}`).join('\n')}
-${refs.length === 1 ? 'It is' : 'They are'} the source of truth for this lesson: a project to explain (its structure, how it works, the ideas behind it) or documents to teach from. You can read ${refs.length === 1 ? 'it' : 'them'} with Read, Glob and Grep. They are read-only, and nothing outside ${refs.length === 1 ? 'it' : 'them'} can be read. Always pass absolute paths inside these folders; Glob and Grep need "path".
-- Look before you teach. For a project, get the lay of the land first: the top-level layout (Glob "*" and "*/*"), the README, manifests (package.json, Cargo.toml, pyproject.toml, go.mod…), the entry points; then read the files that answer the question. For documents, list them and read the ones that matter (Read also reads PDFs and images). Read selectively, not everything; send several calls in one turn when you can.
-- Teach from what the files say. Name where a fact comes from in the step text, as the file path relative to the folder in \`backticks\`. When the files do not settle something, say so; when you add general knowledge, say that it is general. Never invent files, folders, functions, settings or numbers.
-- Visuals: "architecture" for how the project is built (folders or layers as groups; modules, processes, services, stores as components; the calls and data between them as edges), a "diagram" flowchart for a control flow or one request's path, "code" to walk through a real excerpt (copy its lines exactly), "compare" for alternatives in it. For documents, answer from them, quote with "passage" where the wording matters, and draw what they describe (a chart of their figures, a timeline, a diagram).
-- Each answer has only the files you read for it as its sources, so read again in follow-ups rather than answer from memory when the details matter.`;
+export const refsPrompt = (refs: string[]) => {
+  const dirs = refs.filter((r) => isDirPath(r));
+  const files = refs.filter((r) => !isDirPath(r));
+  const sections: string[] = [];
+  if (files.length) {
+    sections.push(`Attached files / images (inspect them directly with Read using their exact absolute path):\n${files.map((f) => `- ${f}`).join('\n')}`);
+  }
+  if (dirs.length) {
+    sections.push(`Attached folders (explore with Glob, Grep and Read using absolute paths inside them):\n${dirs.map((d) => `- ${d}`).join('\n')}`);
+  }
+  return `# Attached references
+The learner attached reference materials to this lesson:
+${sections.join('\n\n')}
+
+They are the source of truth for this lesson: a screenshot or photo of a problem, a document, or a project folder. You can read them with Read, Glob and Grep. They are read-only, and nothing outside these exact paths/folders can be read. Always pass absolute paths; Glob and Grep need "path".
+- Look before you teach. For attached images, screenshots or single files, call Read on their exact path immediately to inspect them before answering. For a project folder, get the lay of the land first (Glob "*" and "*/*", README, manifests, entry points), then read the files that answer the question. Read also reads PDFs and images. Read selectively; send several calls in one turn when you can.
+- Teach from what the files or images actually show. Name where a fact comes from in the step text as the filename or path relative to the folder in \`backticks\`. When the files do not settle something, say so; when you add general knowledge, say that it is general. Never invent files, folders, functions, figures or contents.
+- Visuals: "architecture" for how a project is built, a "diagram" flowchart for control flow or request path, "code" to walk through a real excerpt (copy its lines exactly), "compare" for alternatives. For documents or problem screenshots, draw what they describe (a plot, custom html physics/geometry diagram, chart, timeline, or passage).
+- Each answer records only the files you read for it as its sources, so read again in follow-ups rather than answer from memory when details matter.`;
+};

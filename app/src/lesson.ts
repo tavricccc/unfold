@@ -224,6 +224,12 @@ export interface Part {
   lesson?: Lesson;
   /** extend and text: the chapter (0-based) the learner was reading when they asked */
   at?: number;
+  /** the 0-based local step index within chapter `at` that the learner was viewing */
+  atStep?: number;
+  /** highlighted passage quoted by the learner when asking this follow-up */
+  quote?: string;
+  /** files/images/folders newly attached to this follow-up */
+  refs?: string[];
   /** extend: the steps added, numbered on after the chapter's own */
   steps?: Step[];
   /** extend: the chapter's last scene with Claude's html edits applied; the new steps play on it, numbered on */
@@ -241,6 +247,39 @@ export interface Part {
   course?: boolean;
   model?: string;
   cost?: Cost;
+}
+
+/** Learner background and teaching preferences sent to the tutor. */
+export type LearnerLevel = 'auto' | 'junior' | 'high' | 'college' | 'pro';
+export type TeachStyle = 'balanced' | 'intuitive' | 'rigorous' | 'practice';
+export interface LearnerProfile {
+  level?: LearnerLevel;
+  style?: TeachStyle;
+  custom?: string;
+}
+
+/** Saved attempt for one quiz question. */
+export interface QuizEntry {
+  picked: number[];
+  checked: boolean;
+  ok: boolean;
+}
+/** Saved quiz attempts per scene key (`chapter-version`), keyed by question id. */
+export type QuizState = Record<string, Record<string, QuizEntry>>;
+
+/** A user-created folder for organizing lessons in the sidebar. */
+export interface Folder {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** A full-text search hit inside a lesson. */
+export interface SearchHit {
+  id: string;
+  title: string;
+  snippet: string;
+  step: number;
 }
 
 /** Before a new lesson is taught, Claude may ask the learner a few questions. */
@@ -274,10 +313,18 @@ export interface Pending {
   status: 'generating' | 'error';
   /** the chapter being read when it was asked */
   at?: number;
+  /** the 0-based local step index being read when it was asked */
+  atStep?: number;
+  /** highlighted quote attached to this follow-up */
+  quote?: string;
+  /** files/images attached to this follow-up */
+  refs?: string[];
   draft?: Draft;
   error?: string;
   /** the course's next chapter, being written (or failed) */
   course?: boolean;
+  /** when regenerating an existing part: 0 for lesson, >= 1 for more[replacePart - 1] */
+  replacePart?: number;
 }
 
 /** A lesson as stored on disk by the backend. */
@@ -299,14 +346,26 @@ export interface LessonRecord {
   names?: Record<string, string>;
   /** the Claude Code session the lesson was written in; follow-ups resume it */
   session?: string;
+  /** whether the learner toggled askFirst when starting this lesson */
+  askFirst?: boolean;
   /** the questions Claude asked before teaching */
   ask?: Ask;
   /** what the learner answered (empty when they skipped) */
   answers?: Answer[];
   /** set when the lesson is a whole course */
   course?: Course;
-  /** folders Claude may read for this lesson (absolute paths), fixed when it starts */
+  /** folders, files or pasted images Claude may read for this lesson (absolute paths) */
   refs?: string[];
+  /** learner profile used for this lesson */
+  profile?: LearnerProfile;
+  /** persisted quiz answers per scene key (`chapter-version`) */
+  quiz?: QuizState;
+  /** user folder id for sidebar organization */
+  folderId?: string;
+  /** pinned to top of sidebar */
+  pinned?: boolean;
+  /** user-defined lesson title overriding the generated title */
+  customTitle?: string;
 }
 
 /** The light summary used by the sidebar and home. */
@@ -317,10 +376,13 @@ export interface LessonMeta {
   createdAt: number;
   step: number;
   title?: string;
+  customTitle?: string;
   subject?: Subject;
   total?: number;
-  /** how many reference folders it reads from */
+  /** how many reference folders/files it reads from */
   refs?: number;
+  folderId?: string;
+  pinned?: boolean;
 }
 
 export type LessonEvent =

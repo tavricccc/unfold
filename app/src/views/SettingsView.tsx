@@ -2,7 +2,10 @@ import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Icon } from '../icons';
-import { EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, MODEL_LABEL, type Accent, type FontSize, type Model, type Settings, type Theme } from '../settings';
+import {
+  EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, LEARNER_LEVELS, LEVEL_LABEL, MODEL_LABEL, STYLE_LABEL, TEACH_STYLES,
+  type Accent, type FontSize, type Model, type Settings, type Theme,
+} from '../settings';
 
 const GITHUB = 'tavricccc';
 const THEMES: [Theme, string][] = [['light', '淺色'], ['dark', '深色'], ['system', '跟隨系統']];
@@ -76,6 +79,60 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
+
+        <section className="sec">
+          <h2>學習者設定</h2>
+          <div className="card">
+            <div className="row">
+              <div className="k">程度與身分<span className="kd">調整新課程的深度與預設背景</span></div>
+              <div className="v">
+                <div className="seg">
+                  {LEARNER_LEVELS.map((lv) => (
+                    <button
+                      key={lv} type="button"
+                      className={settings.profile.level === lv ? 'on' : ''}
+                      onClick={() => update({ profile: { ...settings.profile, level: lv } })}
+                    >{LEVEL_LABEL[lv]}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="row">
+              <div className="k">講解風格<span className="kd">偏好直覺比喻、公式推導或例題練習</span></div>
+              <div className="v">
+                <div className="seg">
+                  {TEACH_STYLES.map((st) => (
+                    <button
+                      key={st} type="button"
+                      className={settings.profile.style === st ? 'on' : ''}
+                      onClick={() => update({ profile: { ...settings.profile, style: st } })}
+                    >{STYLE_LABEL[st]}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="row top">
+              <div className="k">自訂教學指示<span className="kd">新開的課都會照你的習慣教</span></div>
+              <div className="v v-col">
+                <textarea
+                  className="prof-ta"
+                  rows={3}
+                  maxLength={600}
+                  value={settings.profile.custom}
+                  placeholder="例如：專有名詞保留英文、不要跳過推導步驟、每次講完重點出一題隨堂測驗…"
+                  onChange={(e) => update({ profile: { ...settings.profile, custom: e.target.value } })}
+                />
+                {settings.profile.custom.trim() && (
+                  <div className="prof-foot">
+                    <span className="tnum">{settings.profile.custom.length} / 600</span>
+                    <button type="button" className="go muted" onClick={() => update({ profile: { ...settings.profile, custom: '' } })}>清除</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="sec">
           <h2>Claude Code</h2>
           <div className="card">

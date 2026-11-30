@@ -7,6 +7,11 @@ import { chaptersOf, itemsOf } from '@app/chapters';
 import all from '../data/lessons.json';
 
 export const inTauri = false;
+export const inferRefKind = (p: string): 'dir' | 'file' | 'image' => {
+  if (/\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i.test(p)) return 'image';
+  const last = p.split(/[\\/]/).filter(Boolean).pop() ?? '';
+  return last.includes('.') ? 'file' : 'dir';
+};
 
 const records = all as unknown as LessonRecord[];
 const byQuestion = (q: string) => records.find((r) => r.question === q);
@@ -97,12 +102,32 @@ function makeApi(): Api {
         emit({ id, type: 'ready' });
       });
     },
+    async searchLessons() { return []; },
+    async saveQuiz() {},
+    async updateLessonMeta() {},
+    async listFolders() { return []; },
+    async createFolder(name) { return { id: 'f0', name, createdAt: Date.now() }; },
+    async renameFolder() {},
+    async deleteFolder() {},
+    async retryLesson() {},
+    async pickFolders() { return []; },
+    async pickFiles() { return []; },
+    async inspectRef(path) { return { path, name: path.split(/[\\/]/).pop() ?? path, kind: inferRefKind(path) }; },
+    async saveClipboardImage() { return { path: '', name: 'clip.png', kind: 'image' as const }; },
+    async openPath() {},
+    async revealPath() {},
+    onDrop() { return () => {}; },
+    async regenerateChapter() {},
+    async deletePart() {},
+    async dismissPending() {},
     async answerLesson() {},
     async continueCourse() {},
     async renameChapter() {},
     async deleteLesson(id) { store.delete(id); },
     async cancelLesson() {},
     async claudeStatus() { return 'ok'; },
+    async appVersion() { return 'promo'; },
+    async checkUpdate() { return null; },
     async openLink() {},
     onLessonEvent(cb) {
       const h = (e: Event) => cb((e as CustomEvent<LessonEvent>).detail);

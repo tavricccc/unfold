@@ -1,4 +1,5 @@
-import type { KitKind, Step, Widget } from '../lesson';
+import type { KitKind, QuizEntry, Step, Widget } from '../lesson';
+import { extractMathMap } from '../rich';
 import { ICONS } from './icons';
 import runtime from './runtime.js?raw';
 
@@ -19,8 +20,13 @@ export function isolate(html: string): string {
 }
 
 /** The markup of a declarative kit visual, driven by the chapter's steps. */
-export function kitBody(w: Widget, steps: Step[]): string {
+export function kitBody(w: Widget, steps: Step[], initialQuiz?: Record<string, QuizEntry>): string {
   const kind = w.kind as KitKind;
+  const spec = w[kind];
   const lean = steps.map((s) => ({ reveal: s.reveal, focus: s.focus }));
-  return `<script>U.mount(${js(kind)}, ${js(w[kind])}, ${js(lean)})</script>`;
+  const math = extractMathMap(spec);
+  const pre: string[] = [];
+  if (Object.keys(math).length) pre.push(`window.__UNFOLD_MATH=${js(math)};`);
+  if (initialQuiz && Object.keys(initialQuiz).length) pre.push(`window.__UNFOLD_QUIZ_STATE=${js(initialQuiz)};`);
+  return `<script>${pre.join('')}U.mount(${js(kind)}, ${js(spec)}, ${js(lean)})</script>`;
 }

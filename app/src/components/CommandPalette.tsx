@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api } from '../api';
 import { Icon, subjectIcon } from '../icons';
-import { SUBJECT_LABEL, type LessonMeta } from '../lesson';
+import { stripRich } from '../rich';
+import type { Folder, LessonMeta, SearchHit } from '../lesson';
 import type { Accent, Settings } from '../settings';
 import type { View } from '../App';
 
 interface Entry {
   id: string;
-  group: '課程' | '動作' | '外觀';
+  group: '課程' | '課文內容' | '動作' | '外觀';
   label: string;
+  sub?: string;
   meta?: string;
   kbd?: string;
   icon: ReactNode;
@@ -17,10 +20,11 @@ interface Entry {
 
 const ACCENTS: [Accent, string][] = [['orange', '橘'], ['teal', '青'], ['coral', '珊瑚'], ['mono', '石板']];
 
-export function CommandPalette({ open, onClose, lessons, settings, update, go, onShowShortcuts }: {
+export function CommandPalette({ open, onClose, lessons, folders, settings, update, go, onShowShortcuts }: {
   open: boolean;
   onClose: () => void;
   lessons: LessonMeta[];
+  folders: Folder[];
   settings: Settings;
   update: (p: Partial<Settings>) => void;
   go: (v: View) => void;
@@ -28,15 +32,34 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
 }) {
   const [query, setQuery] = useState('');
   const [idx, setIdx] = useState(0);
+  const [hits, setHits] = useState<SearchHit[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
+    setHits([]);
     setIdx(0);
     requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const q = query.trim();
+    if (!q) { setHits([]); return; }
+    let dead = false;
+    const t = window.setTimeout(() => {
+      api.searchLessons(q).then((res) => { if (!dead) setHits(res); }, () => {});
+    }, 120);
+    return () => { dead = true; window.clearTimeout(t); };
+  }, [open, query]);
+
+  const folderName = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const f of folders) m.set(f.id, f.name);
+    return m;
+  }, [folders]);
 
   const entries = useMemo<Entry[]>(() => {
     const lessonEntries: Entry[] = lessons.map((l) => {
@@ -46,14 +69,15 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
         : l.status === 'error' ? '未完成'
         : l.total && l.step >= l.total - 1 ? '已學完'
         : l.total ? `${l.step + 1} / ${l.total}` : undefined;
-      const subj = l.subject ? SUBJECT_LABEL[l.subject] : '';
+      const fname = l.folderId ? folderName.get(l.folderId) : undefined;
       return {
         id: `l:${l.id}`,
         group: '課程',
         label: l.title ?? l.question,
+        sub: fname,
         meta: status,
         icon: subjectIcon(l.subject),
-        keywords: `${l.title ?? ''} ${l.question} ${subj}`.toLowerCase(),
+        keywords: `${l.title ?? ''} ${l.question} ${fname ?? ''}`.toLowerCase(),
         run: () => { go({ name: 'lesson', id: l.id }); onClose(); },
       };
     });
@@ -62,7 +86,7 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
     const actions: Entry[] = [
       {
         id: 'a:new', group: '動作', label: '開始一堂新課', kbd: 'Ctrl N', icon: <Icon.plus />,
-        keywords: 'new lesson 新課 首頁 home',
+        keywords: 'new lesson 新課 首頁 home 問一問',
         run: () => { go({ name: 'home' }); onClose(); },
       },
       {
@@ -77,7 +101,7 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
       },
       {
         id: 'a:settings', group: '動作', label: '開啟設定', kbd: 'Ctrl ,', icon: <Icon.gear />,
-        keywords: 'settings preferences 設定',
+        keywords: 'settings preferences 設定 學習者',
         run: () => { go({ name: 'settings' }); onClose(); },
       },
       {
@@ -93,11 +117,25 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
     ];
 
     const q = query.trim().toLowerCase();
-    const all = [...lessonEntries, ...actions];
-    if (!q) return all;
+    if (!q) return [...lessonEntries, ...actions];
     const terms = q.split(/\s+/);
-    return all.filter((e) => terms.every((t) => e.keywords.includes(t) || e.label.toLowerCase().includes(t)));
-  }, [go, lessons, onClose, onShowShortcuts, query, settings.accent, settings.sidebarOpen, update]);
+    const matchedLessons = lessonEntries.filter((e) => terms.every((t) => e.keywords.includes(t) || e.label.toLowerCase().includes(t)));
+    const matchedIds = new Set(matchedLessons.map((e) => e.id.slice(2)));
+    const contentEntries: Entry[] = hits
+      .filter((h) => !matchedIds.has(h.id))
+      .map((h) => ({
+        id: `c:${h.id}:${h.step}`,
+        group: '課文內容',
+        label: h.title,
+        sub: stripRich(h.snippet),
+        meta: `第 ${h.step + 1} 段`,
+        icon: <Icon.book />,
+        keywords: '',
+        run: () => { go({ name: 'lesson', id: h.id, step: h.step }); onClose(); },
+      }));
+    const matchedActions = actions.filter((e) => terms.every((t) => e.keywords.includes(t) || e.label.toLowerCase().includes(t)));
+    return [...matchedLessons, ...contentEntries, ...matchedActions];
+  }, [folderName, go, hits, lessons, onClose, onShowShortcuts, query, settings.accent, settings.sidebarOpen, update]);
 
   useEffect(() => { setIdx(0); }, [query]);
 
@@ -123,7 +161,7 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
         <div className="cmd-head">
           <Icon.search />
           <input
-            ref={inputRef} value={query} placeholder="搜尋課程、科目或操作…"
+            ref={inputRef} value={query} placeholder="搜尋課程、課文內容、資料夾或操作…"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') { e.preventDefault(); onClose(); }
@@ -148,7 +186,10 @@ export function CommandPalette({ open, onClose, lessons, settings, update, go, o
                     onClick={item.run}
                   >
                     <span className="cmd-ic">{item.icon}</span>
-                    <span className="cmd-lb">{item.label}</span>
+                    <span className="cmd-col">
+                      <span className="cmd-lb">{item.label}</span>
+                      {item.sub && <span className="cmd-sub">{item.sub}</span>}
+                    </span>
                     {item.meta && <span className="cmd-meta tnum">{item.meta}</span>}
                     {item.kbd && <kbd className="cmd-kbd">{item.kbd}</kbd>}
                   </button>

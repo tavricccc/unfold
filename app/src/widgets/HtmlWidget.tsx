@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { isolate, KIT_HEAD } from '../kit/doc';
+import type { QuizEntry } from '../lesson';
 import type { WidgetHandle, WidgetProps } from './types';
 
 const VARS = ['--fg', '--fg-2', '--fg-3', '--fg-4', '--line', '--line-2', '--sub', '--bg', '--raise', '--hover', '--acc', '--acc-soft', '--acc-ink', '--acc-fg', '--done', '--sans', '--mono'];
@@ -16,87 +17,123 @@ function themeVars() {
  * no same-origin access, no network (CSP), driven by postMessage({ type: 'step', index, animate }).
  * Theme & accent changes are pushed live over postMessage so the iframe never reloads or loses state.
  */
-export const HtmlWidget = forwardRef<WidgetHandle, WidgetProps & { html: string; kit?: boolean; onError?: (message: string) => void }>(
-  function HtmlWidget({ html, kit, step, animate, onError }, ref) {
-    const frame = useRef<HTMLIFrameElement>(null);
-    const [loaded, setLoaded] = useState(false);
-    const changedAt = useRef(0);
-    const replayTimer = useRef<number | undefined>(undefined);
-    const stepRef = useRef(step);
-    stepRef.current = step;
+export const HtmlWidget = forwardRef<
+  WidgetHandle,
+  WidgetProps & {
+    html: string;
+    kit?: boolean;
+    onError?: (message: string) => void;
+    quizState?: Record<string, QuizEntry>;
+    onQuizChange?: (state: Record<string, QuizEntry>) => void;
+    onQuizAsk?: (questionIds: string[]) => void;
+    onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
+  }
+>(function HtmlWidget({ html, kit, step, animate, onError, quizState, onQuizChange, onQuizAsk, onContextMenu }, ref) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const changedAt = useRef(0);
+  const replayTimer = useRef<number | undefined>(undefined);
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const quizRef = useRef(quizState);
+  quizRef.current = quizState;
 
-    // Only capture initial vars when `html` changes; live theme updates flow via postMessage.
-    const doc = useMemo(() => `<!doctype html><html><head><meta charset="utf-8">
+  // Only capture initial vars when `html` changes; live theme updates flow via postMessage.
+  const doc = useMemo(() => `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:">
 <style>:root{${themeVars()}} html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--fg);font-family:var(--sans);font-size:14px} body>*:not(script):not(style){max-width:100%}</style>
 ${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
 
-    useEffect(() => {
-      setLoaded(false);
-    }, [doc]);
+  useEffect(() => {
+    setLoaded(false);
+  }, [doc]);
 
-    // Push theme/accent changes live without reloading the iframe.
-    useEffect(() => {
-      const pushTheme = () => {
-        frame.current?.contentWindow?.postMessage({ type: 'theme', vars: themeVars() }, '*');
-      };
-      const mo = new MutationObserver(pushTheme);
-      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
-      return () => mo.disconnect();
-    }, []);
+  // Push theme/accent changes live without reloading the iframe.
+  useEffect(() => {
+    const pushTheme = () => {
+      frame.current?.contentWindow?.postMessage({ type: 'theme', vars: themeVars() }, '*');
+    };
+    const mo = new MutationObserver(pushTheme);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent'] });
+    return () => mo.disconnect();
+  }, []);
 
-    const errRef = useRef(onError);
-    errRef.current = onError;
-    useEffect(() => {
-      const on = (e: MessageEvent) => {
-        if (e.source !== frame.current?.contentWindow || e.data?.type !== 'widget-error') return;
-        console.error('widget error:', e.data.message);
-        errRef.current?.(String(e.data.message));
-      };
-      addEventListener('message', on);
-      return () => removeEventListener('message', on);
-    }, []);
+  const errRef = useRef(onError);
+  errRef.current = onError;
+  const quizChangeRef = useRef(onQuizChange);
+  quizChangeRef.current = onQuizChange;
+  const quizAskRef = useRef(onQuizAsk);
+  quizAskRef.current = onQuizAsk;
+  const ctxRef = useRef(onContextMenu);
+  ctxRef.current = onContextMenu;
 
-    const post = (msg: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(msg, '*');
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || !e.data) return;
+      const d = e.data;
+      if (d.type === 'widget-error') {
+        console.error('widget error:', d.message);
+        errRef.current?.(String(d.message));
+      } else if (d.type === 'quiz-update' && d.state && typeof d.state === 'object') {
+        quizChangeRef.current?.(d.state as Record<string, QuizEntry>);
+      } else if (d.type === 'quiz-ask' && Array.isArray(d.questionIds)) {
+        quizAskRef.current?.(d.questionIds.map(String));
+      } else if (d.type === 'widget-contextmenu') {
+        const rect = frame.current?.getBoundingClientRect();
+        if (!rect) return;
+        ctxRef.current?.({
+          clientX: rect.left + (Number(d.x) || 0),
+          clientY: rect.top + (Number(d.y) || 0),
+          selection: typeof d.selection === 'string' ? d.selection : '',
+        });
+      }
+    };
+    addEventListener('message', on);
+    return () => removeEventListener('message', on);
+  }, []);
 
-    useEffect(() => {
+  const post = (msg: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(msg, '*');
+
+  useEffect(() => {
+    window.clearTimeout(replayTimer.current);
+    changedAt.current = animate ? Date.now() : 0;
+    post({ type: 'step', index: step, animate });
+  }, [step, animate]);
+
+  useEffect(() => () => window.clearTimeout(replayTimer.current), []);
+
+  useImperativeHandle(ref, () => ({
+    busy: () => Date.now() - changedAt.current < ANIM_MS,
+    finish: () => {
       window.clearTimeout(replayTimer.current);
-      changedAt.current = animate ? Date.now() : 0;
-      post({ type: 'step', index: step, animate });
-    }, [step, animate]);
+      changedAt.current = 0;
+      post({ type: 'step', index: stepRef.current, animate: false });
+    },
+    replay: () => {
+      window.clearTimeout(replayTimer.current);
+      changedAt.current = Date.now();
+      if (kit) {
+        post({ type: 'replay', index: stepRef.current });
+      } else if (stepRef.current > 0) {
+        post({ type: 'step', index: stepRef.current - 1, animate: false });
+        replayTimer.current = window.setTimeout(() => post({ type: 'step', index: stepRef.current, animate: true }), 36);
+      } else {
+        post({ type: 'replay', index: 0 });
+      }
+    },
+  }), [kit]);
 
-    useEffect(() => () => window.clearTimeout(replayTimer.current), []);
-
-    useImperativeHandle(ref, () => ({
-      busy: () => Date.now() - changedAt.current < ANIM_MS,
-      finish: () => {
-        window.clearTimeout(replayTimer.current);
-        changedAt.current = 0;
-        post({ type: 'step', index: stepRef.current, animate: false });
-      },
-      replay: () => {
-        window.clearTimeout(replayTimer.current);
-        changedAt.current = Date.now();
-        if (kit) {
-          post({ type: 'replay', index: stepRef.current });
-        } else if (stepRef.current > 0) {
-          post({ type: 'step', index: stepRef.current - 1, animate: false });
-          replayTimer.current = window.setTimeout(() => post({ type: 'step', index: stepRef.current, animate: true }), 36);
-        } else {
-          post({ type: 'replay', index: 0 });
+  return (
+    <iframe
+      ref={frame} className={`hw${loaded ? ' ready' : ''}`} title="互動元件" sandbox="allow-scripts" srcDoc={doc}
+      onLoad={() => {
+        post({ type: 'theme', vars: themeVars() });
+        if (quizRef.current && Object.keys(quizRef.current).length) {
+          post({ type: 'quiz-state', state: quizRef.current });
         }
-      },
-    }), [kit]);
-
-    return (
-      <iframe
-        ref={frame} className={`hw${loaded ? ' ready' : ''}`} title="互動元件" sandbox="allow-scripts" srcDoc={doc}
-        onLoad={() => {
-          post({ type: 'theme', vars: themeVars() });
-          post({ type: 'step', index: stepRef.current, animate: false });
-          setLoaded(true);
-        }}
-      />
-    );
-  },
-);
+        post({ type: 'step', index: stepRef.current, animate: false });
+        setLoaded(true);
+      }}
+    />
+  );
+});

@@ -28,11 +28,11 @@ import { createSdkMcpServer, query, tool, type HookCallback } from '@anthropic-a
 import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
 import { chaptersOf, courseWritten, sceneAt, type Chapter } from '../src/chapters.ts';
-import type { Answer as Reply, Ask, Cost, Course, Draft, Lesson, LessonRecord, Part, Step, Widget } from '../src/lesson.ts';
+import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Part, QuizState, Step, Widget } from '../src/lesson.ts';
 import { playableSteps, sceneProblems } from './check.ts';
-import { REF_TOOLS, refTarget, shortPath } from './refs.ts';
+import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial } from './partial.ts';
-import { RESPONSE_SCHEMA, SYSTEM_PROMPT, refsPrompt } from './prompt.ts';
+import { RESPONSE_SCHEMA, SYSTEM_PROMPT, profilePrompt, refsPrompt } from './prompt.ts';
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const READ_TOOL = 'mcp__unfold__read_chapter';
@@ -46,7 +46,9 @@ async function readStdin(): Promise<string> {
 
 interface Req {
   question: string; model?: string; effort?: string; askFirst?: boolean; refs?: string[];
-  record?: LessonRecord; at?: number; answers?: Reply[]; course?: boolean;
+  record?: LessonRecord; at?: number; step?: number; quote?: string; newRefs?: string[];
+  answers?: Reply[]; course?: boolean; profile?: LearnerProfile;
+  regenerate?: { chapter: number; replacePart: number; instruction?: string };
 }
 
 /** What Claude returns, before it is checked against its mode. */
@@ -91,11 +93,35 @@ function outline(chs: Chapter[]) {
   }).join('\n\n');
 }
 
-function where(chs: Chapter[], at: number) {
+function quizSummary(ch: Chapter, chapterIdx: number, quiz?: QuizState): string {
+  if (!quiz) return '';
+  const notes: string[] = [];
+  ch.versions.forEach((w, v) => {
+    if (w.kind !== 'quiz' || !w.quiz) return;
+    const saved = quiz[`${chapterIdx}-${v}`];
+    if (!saved) return;
+    w.quiz.questions.forEach((q, qi) => {
+      const st = saved[q.id];
+      if (!st?.checked) return;
+      const pickedText = st.picked.map((i) => q.options[i] ?? `#${i + 1}`).join('、') || '未選';
+      const ansText = q.answer.map((i) => q.options[i] ?? `#${i + 1}`).join('、');
+      notes.push(`第 ${qi + 1} 題「${q.prompt}」：${st.ok ? '答對' : `答錯（選了「${pickedText}」，正解為「${ansText}」）`}`);
+    });
+  });
+  return notes.length ? `\n學生在這一章測驗的作答狀況：\n- ${notes.join('\n- ')}` : '';
+}
+
+function where(chs: Chapter[], at: number, stepLocal?: number, quiz?: QuizState) {
   const ch = chs[at];
   const last = sceneAt(ch, ch.steps.length - 1);
   const scenes = last.scene + 1;
-  return `學生正在讀第 ${at + 1} 章「${ch.title}」，這一章目前有 ${ch.steps.length} 步${scenes > 1 ? `、${scenes} 個畫面` : ''}。最後一個畫面是 ${ch.versions[ch.versions.length - 1].kind}，有 ${last.index + 1} 步（編號 0 到 ${last.index}），續寫的步驟從 ${last.index + 1} 接著編。`;
+  let s = `學生正在讀第 ${at + 1} 章「${ch.title}」，這一章目前有 ${ch.steps.length} 步${scenes > 1 ? `、${scenes} 個畫面` : ''}。最後一個畫面是 ${ch.versions[ch.versions.length - 1].kind}，有 ${last.index + 1} 步（編號 0 到 ${last.index}），續寫的步驟從 ${last.index + 1} 接著編。`;
+  if (typeof stepLocal === 'number' && stepLocal >= 0 && stepLocal < ch.steps.length) {
+    const cur = sceneAt(ch, stepLocal);
+    s += `\n學生目前停在這一章的第 ${stepLocal + 1} 步（畫面 ${cur.scene + 1} 的步驟 index ${cur.index}）：「${ch.steps[stepLocal].text}」。`;
+  }
+  s += quizSummary(ch, at, quiz);
+  return s;
 }
 
 /** Text of a string value that is still being streamed, for a text-only reply. */
@@ -189,8 +215,16 @@ async function main() {
   const rec = req.record;
   const chs = rec ? chaptersOf(rec) : [];
   const at = Math.max(0, Math.min(req.at ?? chs.length - 1, chs.length - 1));
-  // fixed for the lesson's whole life, so its tools and system prompt never change between calls
-  const refs = (rec ? rec.refs : req.refs)?.filter((r) => typeof r === 'string' && isAbsolute(r)) ?? [];
+  // Combined refs: lesson refs plus any newRefs attached in this request
+  const rawRefs = [...((rec ? rec.refs : req.refs) ?? []), ...(req.newRefs ?? [])];
+  const refs: string[] = [];
+  for (const r of rawRefs) {
+    if (typeof r === 'string' && isAbsolute(r) && !refs.some((x) => x.toLowerCase() === r.toLowerCase())) refs.push(r);
+  }
+  const profile = rec?.profile ?? req.profile;
+  const sysParts = [SYSTEM_PROMPT, profilePrompt(profile), refs.length ? refsPrompt(refs) : ''].filter(Boolean);
+  const systemPrompt = sysParts.join('\n\n');
+  const addDirs = refs.length ? additionalDirs(refs) : [];
   /** the files read for the answer being written, shown to the learner as its sources */
   const reads = new Set<string>();
   const sourced = <T extends object>(v: T): T => {
@@ -244,7 +278,7 @@ async function main() {
     const q = query({
       prompt,
       options: {
-        systemPrompt: refs.length ? `${SYSTEM_PROMPT}\n\n${refsPrompt(refs)}` : SYSTEM_PROMPT,
+        systemPrompt,
         model,
         ...(effort ? { effort } : {}),
         ...(resume ? { resume } : {}),
@@ -255,7 +289,7 @@ async function main() {
         // reading a project, or searching for current facts, takes turns of its own
         maxTurns: refs.length ? 48 : 16,
         ...(refs.length ? {
-          additionalDirectories: refs,
+          additionalDirectories: addDirs,
           hooks: { PreToolUse: [{ matcher: REF_TOOLS.join('|'), hooks: [guard] }] },
           canUseTool: async (name: string, input: Record<string, unknown>) => {
             if (name === WEB_SEARCH) return { behavior: 'allow' as const, updatedInput: input };
@@ -403,7 +437,11 @@ async function main() {
 
   if (!rec) {
     const wish = req.askFirst ? '\n（學生打開了「先問我」：這次先用 "ask" 問清楚再教。）' : '';
-    await begin(await run(`新的一課。學生問：${req.question}${wish}`, undefined, { any: false }), true);
+    const attachedFiles = refs.filter((r) => !isDirPath(r));
+    const fileNote = attachedFiles.length
+      ? `\n附上的檔案／圖片（請先用 Read 查看）：\n${attachedFiles.map((f) => `- ${f}`).join('\n')}`
+      : '';
+    await begin(await run(`新的一課。學生問：${req.question}${fileNote}${wish}`, undefined, { any: false }), true);
     return;
   }
 
@@ -442,7 +480,25 @@ async function main() {
     return;
   }
 
-  const ask = `${where(chs, at)}\n學生追問：${req.question}`;
+  if (req.regenerate) {
+    const { chapter, replacePart, instruction } = req.regenerate;
+    const target = chs[chapter];
+    if (!target) throw new Error(`找不到第 ${chapter + 1} 章`);
+    setPhase('正在重新寫這一章…');
+    const note = instruction?.trim() ? `\n學生的調整要求：${instruction.trim()}` : '';
+    const askRegen = `學生希望重新生成第 ${chapter + 1} 章「${target.title}」（原本的問題／目標：${target.question}）。${note}\n請用 "chapter" 重新寫一次這一章，換個更清楚的講法或更好的互動視覺；不要重複其他章節已經講過的內容。`;
+    const freshRegen = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容：\n\n${outline(chs)}\n\n${askRegen}`;
+    const result = await resumeOr(askRegen, () => freshRegen);
+    const { value, cost } = await settle(result, toLesson);
+    emit({ type: 'replace', replacePart, lesson: sourced(value), model, cost });
+    return;
+  }
+
+  const quoteNote = req.quote?.trim() ? `\n學生選取並引用了這段內容來問：「${req.quote.trim()}」` : '';
+  const newFilesNote = req.newRefs?.length
+    ? `\n學生這次附上了以下檔案／圖片，請先用 Read 檢視：\n${req.newRefs.map((p) => `- ${p}`).join('\n')}`
+    : '';
+  const ask = `${where(chs, at, req.step, rec.quiz)}${quoteNote}${newFilesNote}\n學生追問：${req.question}`;
   const fresh = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容（步驟前的「畫面-步驟」是第幾個畫面、畫面裡的第幾步，畫面用的步驟編號從 0 開始）：\n\n${outline(chs)}\n\n要看某一章現在的完整視覺與步驟，用 read_chapter。\n\n${ask}`;
   const result = await resumeOr(ask, () => fresh);
   const { value, cost } = await settle(result, (a) => toPart(a, req.question, chs, at));
