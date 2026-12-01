@@ -79,7 +79,7 @@ export default function App() {
   useEffect(() => {
     refresh();
     checkClaude();
-    return api.onLessonEvent((e) => { if (e.type !== 'status') refresh(); });
+    return api.onLessonEvent((e) => { if (e.type !== 'status' && e.type !== 'settings') refresh(); });
   }, [refresh, checkClaude]);
 
   useEffect(() => {

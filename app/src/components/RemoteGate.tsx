@@ -6,7 +6,7 @@ import { HostPicker } from './HostPicker';
 /** A device using Unfold over remote access: sign in to the host first, then the app. */
 export function RemoteGate({ children }: { children: ReactNode }) {
   // Applies the theme and accent this device last used, so the sign-in page matches the app.
-  useSettings();
+  useSettings({ sync: false });
   const [state, setState] = useState<'checking' | 'out' | 'in'>('checking');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');

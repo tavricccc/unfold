@@ -393,4 +393,6 @@ export type LessonEvent =
   /** a window or device changed this lesson (`id`), or the list (`id` empty): reload it */
   | { id: string; type: 'changed' }
   /** events may have been missed (a device reconnected): reload whatever is on screen */
-  | { id: string; type: 'resync' };
+  | { id: string; type: 'resync' }
+  /** the shared settings changed (another window or device, or a git pull): reload them */
+  | { id: string; type: 'settings' };

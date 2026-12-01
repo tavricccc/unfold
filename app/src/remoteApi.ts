@@ -179,6 +179,8 @@ export function httpApi(): Api {
     dismissPending: (id) => call('dismiss_pending', { id }),
     renameChapter: (id, chapter, name) => call('rename_chapter', { id, chapter, name }),
     deleteLesson: (id) => call('delete_lesson', { id }),
+    getSettings: () => call('get_settings'),
+    setSettings: (settings) => call('set_settings', { settings }),
     cancelLesson: (id) => call('cancel_lesson', { id }),
     claudeStatus: () => call('claude_status'),
     appVersion: () => http<{ version: string }>('/api/health').then((h) => h.version),

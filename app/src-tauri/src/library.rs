@@ -88,6 +88,10 @@ fn merge_into(from: &Path, to: &Path) -> Result<usize, String> {
   if list.len() != before || !to.join("folders.json").exists() {
     write_json(&to.join("folders.json"), &json!(list))?;
   }
+  let prefs = from.join(SETTINGS);
+  if prefs.exists() && !to.join(SETTINGS).exists() {
+    fs::copy(&prefs, to.join(SETTINGS)).map_err(|e| e.to_string())?;
+  }
   Ok(copied)
 }
 
@@ -143,9 +147,44 @@ pub fn library_set_dir(app: AppHandle, path: Option<String>) -> Result<Value, St
     n
   };
   emit_lesson(&app, json!({ "id": "", "type": "changed" }));
+  emit_lesson(&app, json!({ "id": "", "type": "settings" }));
   let mut st = status_json(&app)?;
   st["copied"] = json!(copied);
   Ok(st)
+}
+
+// ---------- shared settings ----------
+
+/// Preferences that follow the library (learner profile, model, look); layout stays per device.
+const SETTINGS: &str = "settings.json";
+static SETTINGS_LOCK: Mutex<()> = Mutex::new(());
+
+#[tauri::command]
+pub fn get_settings(app: AppHandle) -> Result<Value, String> {
+  let _g = SETTINGS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+  let path = library_dir(&app)?.join(SETTINGS);
+  let Ok(raw) = fs::read_to_string(path) else { return Ok(Value::Null) };
+  Ok(serde_json::from_str::<Value>(&raw).ok().filter(Value::is_object).unwrap_or(Value::Null))
+}
+
+#[tauri::command]
+pub fn set_settings(app: AppHandle, settings: Value) -> Result<(), String> {
+  if !settings.is_object() || settings.to_string().len() > 16 * 1024 {
+    return Err("設定格式不對".into());
+  }
+  {
+    let _g = SETTINGS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = library_dir(&app)?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(SETTINGS);
+    let same = fs::read_to_string(&path).ok().and_then(|r| serde_json::from_str::<Value>(&r).ok()) == Some(settings.clone());
+    if same {
+      return Ok(());
+    }
+    write_json(&path, &settings)?;
+  }
+  emit_lesson(&app, json!({ "id": "", "type": "settings" }));
+  Ok(())
 }
 
 // ---------- git ----------
@@ -275,6 +314,7 @@ where
     let res = f(&dir);
     if reload {
       emit_lesson(&app2, json!({ "id": "", "type": "changed" }));
+      emit_lesson(&app2, json!({ "id": "", "type": "settings" }));
     }
     let mut st = git_status_of(&dir);
     match res {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from './api';
 import type { LearnerLevel, LearnerProfile, TeachStyle } from './lesson';
 
 export type { LearnerLevel, LearnerProfile, TeachStyle };
@@ -74,10 +75,18 @@ function cleanProfile(raw: unknown): Required<LearnerProfile> {
   };
 }
 
-function load(): Settings {
+/** Kept with the lesson library and synced; the rest (layout) stays on each device. */
+const SHARED = ['theme', 'accent', 'model', 'effort', 'askFirst', 'fontSize', 'reducedMotion', 'profile'] as const;
+const sharedOf = (s: Settings) => Object.fromEntries(SHARED.map((k) => [k, s[k]]));
+const pickShared = (raw: Record<string, unknown>) =>
+  Object.fromEntries(SHARED.filter((k) => k in raw).map((k) => [k, raw[k]]));
+
+function clean(raw: Record<string, unknown>): Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    const s: Settings = { ...DEFAULTS, ...raw };
+    const s = { ...DEFAULTS, ...raw } as Settings;
+    if (!(['light', 'dark', 'system'] as unknown[]).includes(s.theme)) s.theme = DEFAULTS.theme;
+    if (!(MODELS as unknown[]).includes(s.model)) s.model = DEFAULTS.model;
+    s.askFirst = Boolean(s.askFirst);
     if (!ACCENTS.includes(s.accent)) s.accent = DEFAULTS.accent;
     if (!EFFORTS.includes(s.effort)) s.effort = DEFAULTS.effort;
     if (!FONT_SIZES.includes(s.fontSize)) s.fontSize = DEFAULTS.fontSize;
@@ -86,6 +95,14 @@ function load(): Settings {
     s.narrWidth = clampNarr(s.narrWidth);
     s.profile = cleanProfile(raw.profile);
     return s;
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+function load(): Settings {
+  try {
+    return clean(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
   } catch {
     return DEFAULTS;
   }
@@ -119,9 +136,48 @@ export const profileOf = (s: Settings): LearnerProfile | undefined => {
 };
 export const MODELS: Model[] = ['sonnet', 'opus', 'haiku'];
 
-/** Settings live in localStorage and are applied to <html> as data-* attributes and CSS variables. */
-export function useSettings() {
+/**
+ * Settings live in localStorage and are applied to <html> as data-* attributes and CSS variables.
+ * With `sync` (the default) the shared ones are also kept with the lesson library on the host, so
+ * every device and a git-synced library share them.
+ */
+export function useSettings({ sync = true }: { sync?: boolean } = {}) {
   const [s, setS] = useState<Settings>(load);
+  const latest = useRef(s);
+  latest.current = s;
+  // A write waiting or in flight: copies read meanwhile are older than what is on screen.
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inFlight = useRef(0);
+  const writing = () => timer.current !== undefined || inFlight.current > 0;
+
+  useEffect(() => {
+    if (!sync) return;
+    let alive = true;
+    const pull = () => {
+      if (writing()) return;
+      api.getSettings().then((remote) => {
+        if (!alive || writing()) return;
+        if (remote) setS((o) => clean({ ...o, ...pickShared(remote) }));
+        else api.setSettings(sharedOf(latest.current)).catch(() => {});
+      }, () => {});
+    };
+    pull();
+    const off = api.onLessonEvent((e) => { if (e.type === 'settings' || e.type === 'resync') pull(); });
+    return () => { alive = false; off(); };
+  }, [sync]);
+
+  const push = () => {
+    if (!sync) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      inFlight.current++;
+      api.setSettings(sharedOf(latest.current))
+        .catch((e) => console.error('could not save settings', e))
+        .finally(() => { inFlight.current--; });
+    }, 400);
+  };
+
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(s));
     const root = document.documentElement;
@@ -135,11 +191,14 @@ export function useSettings() {
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [s]);
-  const update = (p: Partial<Settings>) => setS((o) => ({
-    ...o,
-    ...p,
-    ...(p.narrWidth !== undefined ? { narrWidth: clampNarr(p.narrWidth) } : {}),
-    ...(p.profile !== undefined ? { profile: cleanProfile({ ...o.profile, ...p.profile }) } : {}),
-  }));
+  const update = (p: Partial<Settings>) => {
+    setS((o) => ({
+      ...o,
+      ...p,
+      ...(p.narrWidth !== undefined ? { narrWidth: clampNarr(p.narrWidth) } : {}),
+      ...(p.profile !== undefined ? { profile: cleanProfile({ ...o.profile, ...p.profile }) } : {}),
+    }));
+    if (SHARED.some((k) => k in p)) push();
+  };
   return [s, update] as const;
 }

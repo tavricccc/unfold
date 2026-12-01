@@ -102,6 +102,8 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
     "dismiss_pending" => dismiss_pending(app2, jobs(), id()?).map(unit)?,
     "cancel_lesson" => cancel_lesson(app2, jobs(), id()?).map(unit)?,
     "claude_status" => json!(claude_status()?),
+    "get_settings" => library::get_settings(app2)?,
+    "set_settings" => library::set_settings(app2, req(a, "settings")?).map(unit)?,
     "start_lesson" => {
       let (model, effort) = model_effort()?;
       json!(start_lesson(app2, known(), req(a, "question")?, model, effort, opt(a, "askFirst")?, opt(a, "refs")?, opt(a, "profile")?)?)
@@ -1708,6 +1710,8 @@ pub fn run() {
       remote::remote_configure,
       remote::remote_set_password,
       remote::remote_sign_out_all,
+      library::get_settings,
+      library::set_settings,
       library::library_status,
       library::library_set_dir,
       library::library_git_status,

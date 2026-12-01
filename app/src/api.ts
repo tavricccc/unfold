@@ -76,6 +76,9 @@ export interface Api {
   deleteLesson(id: string): Promise<void>;
   cancelLesson(id: string): Promise<void>;
   claudeStatus(): Promise<string>;
+  /** the preferences kept with the lesson library; null before any were saved */
+  getSettings(): Promise<Record<string, unknown> | null>;
+  setSettings(settings: Record<string, unknown>): Promise<void>;
   appVersion(): Promise<string>;
   /** a newer release, if one is published; install() downloads it, installs it and restarts */
   checkUpdate(): Promise<{ version: string; install: () => Promise<void> } | null>;
@@ -138,6 +141,8 @@ function tauriApi(): Api {
     dismissPending: (id) => call('dismiss_pending', { id }),
     renameChapter: (id, chapter, name) => call('rename_chapter', { id, chapter, name }),
     deleteLesson: (id) => call('delete_lesson', { id }),
+    getSettings: () => call('get_settings'),
+    setSettings: (settings) => call('set_settings', { settings }),
     cancelLesson: (id) => call('cancel_lesson', { id }),
     claudeStatus: () => call('claude_status'),
     appVersion: async () => (await import('@tauri-apps/api/app')).getVersion(),
@@ -391,6 +396,7 @@ const PREVIEW_FLOW: Lesson = {
 };
 
 function mockApi(): Api {
+  let shared: Record<string, unknown> | null = null;
   const fixtures = [bubble, pyth, deriv] as { lesson: NonNullable<LessonRecord['lesson']>; model: string }[];
   const questions = ['泡泡排序是怎麼運作的？', '畢氏定理為什麼成立？', '導數到底在算什麼？'];
   const timers = new Map<string, number[]>();
@@ -667,6 +673,8 @@ function mockApi(): Api {
       emit({ id, type: 'error', message: '你停止了這次生成' });
     },
     async claudeStatus() { return 'preview'; },
+    async getSettings() { return shared; },
+    async setSettings(v) { shared = v; },
     async checkUpdate() { return null; },
     async appVersion() { return 'preview'; },
     async pickFolders() { return ['C:\\Users\\demo\\projects\\unfold']; },
