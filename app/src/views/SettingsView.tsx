@@ -1,6 +1,7 @@
 import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
 import { api, inTauri, remoteMode } from '../api';
+import { LibrarySettings } from '../components/LibrarySettings';
 import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
 import { Icon } from '../icons';
 import {
@@ -173,6 +174,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
+        {inTauri && <LibrarySettings onNotify={onNotify} />}
         {inTauri && <RemoteHostSettings onNotify={onNotify} />}
         <section className="sec">
           <h2>其他</h2>

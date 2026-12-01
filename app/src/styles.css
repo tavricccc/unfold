@@ -1058,6 +1058,7 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
 
 /* ---------- remote access: settings fields, sign-in, the host's files ---------- */
 .row .kd.bad { color: var(--danger); }
+.row .kd.path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .fld-row { gap: 8px; align-items: center; }
 .fld {
   width: 200px; padding: 8px 12px; border: 0; outline: 0; border-radius: var(--r-md);

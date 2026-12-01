@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { api, inTauri } from './api';
 import type { Folder, LessonMeta } from './lesson';
 import { CommandPalette } from './components/CommandPalette';
 import { ContextMenuProvider, type MenuItem } from './components/ContextMenu';
@@ -59,6 +59,12 @@ export default function App() {
   const refresh = useCallback(() => {
     api.listLessons().then(setLessons, (e) => notify(`讀不到課程：${e}`, 'err'));
     api.listFolders().then(setFolders, () => {});
+  }, [notify]);
+
+  const exportLesson = useCallback((l: LessonMeta) => {
+    import('./library')
+      .then((m) => m.exportLessons([l.id], l.title ?? l.question))
+      .then((n) => { if (n != null) notify('已匯出課程', 'ok'); }, (e) => notify(`沒辦法匯出：${e}`, 'err'));
   }, [notify]);
 
   const checkClaude = useCallback(async () => {
@@ -191,6 +197,7 @@ export default function App() {
           onDelete={deleteLesson} onSearch={() => { setDrawer(false); setCmdOpen(true); }} collapsed={!sideOpen}
           onCreateFolder={createFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder}
           onUpdateLesson={updateLessonMeta}
+          onExport={inTauri ? exportLesson : undefined}
         />
         {view.name === 'home' && (
           <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} />

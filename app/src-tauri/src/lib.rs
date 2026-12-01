@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
+mod library;
 mod remote;
 
 #[cfg(windows)]
@@ -416,13 +417,13 @@ fn sessions_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn lessons_dir(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = crate::data_dir(app)?.join("lessons");
+  let dir = library::library_dir(app)?.join("lessons");
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir)
 }
 
 fn folders_path(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = crate::data_dir(app)?;
+  let dir = library::library_dir(app)?;
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir.join("folders.json"))
 }
@@ -1654,6 +1655,7 @@ pub fn run() {
     .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())
     .setup(|app| {
       let handle = app.handle().clone();
+      library::boot(&handle);
       if let Ok(dir) = lessons_dir(&handle) {
         if let Ok(entries) = fs::read_dir(dir) {
           for entry in entries.flatten() {
@@ -1705,7 +1707,15 @@ pub fn run() {
       remote::remote_status,
       remote::remote_configure,
       remote::remote_set_password,
-      remote::remote_sign_out_all
+      remote::remote_sign_out_all,
+      library::library_status,
+      library::library_set_dir,
+      library::library_git_status,
+      library::library_git_init,
+      library::library_git_remote,
+      library::library_git,
+      library::export_lessons,
+      library::import_lessons
     ]))
     .run(tauri::generate_context!())
     .expect("error while building tauri application");

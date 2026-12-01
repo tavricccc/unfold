@@ -24,7 +24,7 @@ function loadCollapsed(): Record<string, boolean> {
 
 export function Sidebar({
   lessons, folders = [], view, go, claude, onDelete, onSearch, collapsed,
-  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson,
+  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport,
 }: {
   lessons: LessonMeta[];
   folders?: Folder[];
@@ -38,6 +38,7 @@ export function Sidebar({
   onRenameFolder?: (id: string, name: string) => Promise<void>;
   onDeleteFolder?: (id: string) => Promise<void>;
   onUpdateLesson?: (id: string, patch: { pinned?: boolean; folderId?: string; title?: string }) => Promise<void>;
+  onExport?: (l: LessonMeta) => void;
 }) {
   const ctx = useContextMenu();
   const [filter, setFilter] = useState('');
@@ -153,6 +154,7 @@ export function Sidebar({
         },
         ...(moveChildren.length ? [{ label: '移至資料夾', icon: <Icon.folder />, children: moveChildren }] : []),
       ] : []),
+      ...(onExport ? [{ label: '匯出課程…', icon: <Icon.out />, onClick: () => onExport(l) }] : []),
       ...(onDelete ? [
         { type: 'sep' as const },
         { label: '刪除課程', icon: <Icon.trash />, danger: true, onClick: () => setConfirmId(l.id) },
