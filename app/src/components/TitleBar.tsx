@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { inTauri, isMacApp } from '../api';
 import { Icon } from '../icons';
 
-/** The window's own title bar: optional sidebar toggle on the left, drag strip, and window buttons. */
+/** The window's own title bar: optional sidebar toggle on the left, drag strip, and (in the app) window buttons. */
 export function TitleBar({ sidebarOpen, onToggleSidebar }: {
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
@@ -47,7 +47,7 @@ export function TitleBar({ sidebarOpen, onToggleSidebar }: {
         </button>
       )}
       <span className="tb-sp" data-tauri-drag-region />
-      {!isMacApp && (
+      {inTauri && !isMacApp && (
         <>
           <button type="button" className="wb" onClick={act((w) => w.minimize())} aria-label="最小化" tabIndex={-1}>
             <svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" /></svg>

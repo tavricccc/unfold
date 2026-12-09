@@ -46,6 +46,7 @@ bun run tauri build
   - `Plot`：Mafs 座標平面，由 Claude 以參數加項目描述（function、area、riemann、tangent、point、vector、segment、polygon、text）。步驟會讓參數動畫變化；運算式經過 `expr.ts` 裡的小型解析器，從不使用 `eval`。
   - 視覺元件組（`src/kit/runtime.js`）：chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。
   - `HtmlWidget`：Claude 寫的 HTML，在 sandbox iframe 裡執行，透過 `postMessage({ type: 'step', index, animate })` 驅動。
+- 課程資料（`src-tauri/src/library.rs`）：`lessons/` 和 `folders.json` 可以放在自己選的資料夾（設定 →「課程資料」，位置記在 app 資料夾的 `storage.json`）。換位置時會把新位置沒有的課程複製過去，不覆寫，舊的檔案留在原處。session、暫存圖片和遠端存取設定仍留在 app 資料夾，屬於這台電腦。偏好設定（學習者設定、模型、思考深度、先問我、主題、強調色、字級、減少動態）存在課程資料夾的 `settings.json`，跟著 git 同步，遠端裝置也用同一份；側欄、欄寬這類版面設定留在各裝置的 localStorage。設定一改就寫入（400ms 防抖），其他視窗、裝置或 git 拉取後會收到 `settings` 事件重新讀取。資料夾可以設成 git 儲存庫，用系統的 `git` 提交、拉取（`rebase --autostash`，有衝突就整個還原）、推送或一鍵同步。課程可以整批或單堂匯出成 JSON（`format: "unfold-lessons"`），匯入時一樣的課程略過，內容不同的另存一份新 id。
 - 安全：主視窗有 CSP，只能連 Tauri IPC；sandbox iframe 另有自己的 CSP，不能連網。
 - 更新：啟動時用 `tauri-plugin-updater` 檢查 GitHub Releases 的 `latest.json`，有新版就提示安裝並重新啟動。
 - 停止：輸入框的停止鍵會結束整個 sidecar 程序樹。

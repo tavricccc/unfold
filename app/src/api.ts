@@ -1,29 +1,64 @@
-// Backend access. Inside Tauri this calls the Rust commands; in a plain browser (design review,
-// screenshots) it falls back to an in-memory store seeded with recorded lessons.
-import type { Answer, Draft, Lesson, LessonEvent, LessonMeta, LessonRecord, Part } from './lesson';
+// Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
+// remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
+// screenshots) an in-memory store seeded with recorded lessons.
+import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, SearchHit } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
 import bubble from '../fixtures/bubble.json';
 import deriv from '../fixtures/deriv.json';
 import pyth from '../fixtures/pyth.json';
 import { playableSteps } from '../sidecar/check';
+import { httpApi } from './remoteApi';
 
-/** A reference folder as the UI shows it. */
-export interface Ref { path: string; name: string }
+/** A reference folder, file or pasted image as the UI shows it. */
+export interface Ref { path: string; name: string; kind: 'dir' | 'file' | 'image' }
+
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
+export const inferRefKind = (p: string): Ref['kind'] => {
+  if (IMAGE_EXT.test(p)) return 'image';
+  const last = p.split(/[\\/]/).filter(Boolean).pop() ?? '';
+  return last.includes('.') ? 'file' : 'dir';
+};
+
+export interface FollowOpts {
+  step?: number;
+  quote?: string;
+  refs?: string[];
+}
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 export const isMacApp = inTauri && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
+/** A browser on another device, talking to a host over remote access (the host marks its pages). */
+export const remoteMode = !inTauri && typeof window !== 'undefined'
+  && ('__UNFOLD_REMOTE__' in window || import.meta.env.VITE_UNFOLD_REMOTE === '1');
 
 export interface Api {
   listLessons(): Promise<LessonMeta[]>;
+  searchLessons(query: string): Promise<SearchHit[]>;
   getLesson(id: string): Promise<LessonRecord>;
   setProgress(id: string, step: number): Promise<void>;
-  /** askFirst: the learner wants Claude to ask before teaching; refs: folders Claude may read for it */
-  startLesson(question: string, gen?: Gen, askFirst?: boolean, refs?: string[]): Promise<string>;
+  saveQuiz(id: string, sceneKey: string, state: Record<string, QuizEntry>): Promise<void>;
+  updateLessonMeta(id: string, patch: { pinned?: boolean; folderId?: string; title?: string }): Promise<void>;
+  listFolders(): Promise<Folder[]>;
+  createFolder(name: string): Promise<Folder>;
+  renameFolder(id: string, name: string): Promise<void>;
+  deleteFolder(id: string): Promise<void>;
+  /** askFirst: the learner wants Claude to ask before teaching; refs: folders/files/images Claude may read */
+  startLesson(question: string, gen?: Gen, askFirst?: boolean, refs?: string[], profile?: LearnerProfile): Promise<string>;
+  /** retries a failed first chapter in place */
+  retryLesson(id: string, gen?: Gen): Promise<void>;
   /** the system folder picker; empty when the learner cancels */
   pickFolders(): Promise<string[]>;
-  /** checks a folder (one dropped on the window, say) and names it */
+  /** the system file picker (files & images); empty when the learner cancels */
+  pickFiles(): Promise<string[]>;
+  /** checks a folder or file (one dropped on the window, say) and names it */
   inspectRef(path: string): Promise<Ref>;
+  /** saves a pasted clipboard image into app temp dir and returns a Ref */
+  saveClipboardImage(dataBase64: string, ext?: string, name?: string): Promise<Ref>;
+  /** opens an attached file or folder with the OS default application */
+  openPath(path: string): Promise<void>;
+  /** reveals an attached file or folder in the OS file manager */
+  revealPath(path: string): Promise<void>;
   /** paths dropped on the window; the callback sees each drag's phase */
   onDrop(cb: (e: { phase: 'over' | 'drop' | 'leave'; paths: string[] }) => void): () => void;
   /** answers to the questions Claude asked; an empty list skips them */
@@ -31,11 +66,20 @@ export interface Api {
   /** writes the rest of a course after a chapter failed or was stopped */
   continueCourse(id: string, gen: Gen | undefined): Promise<void>;
   /** a follow-up asked while reading `chapter` (0-based) */
-  continueLesson(id: string, question: string, gen: Gen | undefined, chapter: number): Promise<void>;
+  continueLesson(id: string, question: string, gen: Gen | undefined, chapter: number, opts?: FollowOpts): Promise<void>;
+  /** regenerates an existing chapter (0-based) in place */
+  regenerateChapter(id: string, chapter: number, gen: Gen | undefined, instruction?: string): Promise<void>;
+  /** removes a follow-up part (1-based part index) */
+  deletePart(id: string, part: number): Promise<void>;
+  /** clears a failed pending follow-up/course error */
+  dismissPending(id: string): Promise<void>;
   renameChapter(id: string, chapter: number, name: string): Promise<void>;
   deleteLesson(id: string): Promise<void>;
   cancelLesson(id: string): Promise<void>;
   claudeStatus(): Promise<string>;
+  /** the preferences kept with the lesson library; null before any were saved */
+  getSettings(): Promise<Record<string, unknown> | null>;
+  setSettings(settings: Record<string, unknown>): Promise<void>;
   appVersion(): Promise<string>;
   /** a newer release, if one is published; install() downloads it, installs it and restarts */
   checkUpdate(): Promise<{ version: string; install: () => Promise<void> } | null>;
@@ -49,15 +93,31 @@ function tauriApi(): Api {
   const call = async <T,>(cmd: string, args?: Record<string, unknown>) => (await core).invoke<T>(cmd, args);
   return {
     listLessons: () => call('list_lessons'),
+    searchLessons: (query) => call('search_lessons', { query }),
     getLesson: (id) => call('get_lesson', { id }),
     setProgress: (id, step) => call('set_progress', { id, step }),
-    startLesson: (question, gen, askFirst, refs) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, askFirst, refs }),
+    saveQuiz: (id, sceneKey, state) => call('save_quiz', { id, sceneKey, state }),
+    updateLessonMeta: (id, patch) => call('update_lesson_meta', { id, pinned: patch.pinned, folderId: patch.folderId, title: patch.title }),
+    listFolders: () => call('list_folders'),
+    createFolder: (name) => call('create_folder', { name }),
+    renameFolder: (id, name) => call('rename_folder', { id, name }),
+    deleteFolder: (id) => call('delete_folder', { id }),
+    startLesson: (question, gen, askFirst, refs, profile) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, askFirst, refs, profile }),
+    retryLesson: (id, gen) => call('retry_lesson', { id, model: gen?.model, effort: gen?.effort }),
     async pickFolders() {
       const { open } = await import('@tauri-apps/plugin-dialog');
       const r = await open({ directory: true, multiple: true, title: '選擇要參考的資料夾' });
       return r == null ? [] : Array.isArray(r) ? r : [r];
     },
+    async pickFiles() {
+      const { open } = await import('@tauri-apps/plugin-dialog');
+      const r = await open({ directory: false, multiple: true, title: '選擇要參考的檔案或圖片' });
+      return r == null ? [] : Array.isArray(r) ? r : [r];
+    },
     inspectRef: (path) => call('inspect_ref', { path }),
+    saveClipboardImage: (dataBase64, ext, name) => call('save_clipboard_image', { dataBase64, ext, name }),
+    openPath: (path) => call('open_path', { path }),
+    revealPath: (path) => call('reveal_path', { path }),
     onDrop(cb) {
       let off: (() => void) | undefined;
       let dead = false;
@@ -71,9 +131,19 @@ function tauriApi(): Api {
     },
     answerLesson: (id, answers, gen) => call('answer_lesson', { id, answers, model: gen?.model, effort: gen?.effort }),
     continueCourse: (id, gen) => call('continue_course', { id, model: gen?.model, effort: gen?.effort }),
-    continueLesson: (id, question, gen, chapter) => call('continue_lesson', { id, question, model: gen?.model, effort: gen?.effort, chapter }),
+    continueLesson: (id, question, gen, chapter, opts) => call('continue_lesson', {
+      id, question, model: gen?.model, effort: gen?.effort, chapter,
+      step: opts?.step, quote: opts?.quote, refs: opts?.refs,
+    }),
+    regenerateChapter: (id, chapter, gen, instruction) => call('regenerate_chapter', {
+      id, chapter, model: gen?.model, effort: gen?.effort, instruction,
+    }),
+    deletePart: (id, part) => call('delete_part', { id, part }),
+    dismissPending: (id) => call('dismiss_pending', { id }),
     renameChapter: (id, chapter, name) => call('rename_chapter', { id, chapter, name }),
     deleteLesson: (id) => call('delete_lesson', { id }),
+    getSettings: () => call('get_settings'),
+    setSettings: (settings) => call('set_settings', { settings }),
     cancelLesson: (id) => call('cancel_lesson', { id }),
     claudeStatus: () => call('claude_status'),
     appVersion: async () => (await import('@tauri-apps/api/app')).getVersion(),
@@ -328,11 +398,13 @@ const PREVIEW_FLOW: Lesson = {
 };
 
 function mockApi(): Api {
+  let shared: Record<string, unknown> | null = null;
   const fixtures = [bubble, pyth, deriv] as { lesson: NonNullable<LessonRecord['lesson']>; model: string }[];
   const questions = ['泡泡排序是怎麼運作的？', '畢氏定理為什麼成立？', '導數到底在算什麼？'];
   const timers = new Map<string, number[]>();
   const now = Date.now();
   const store = new Map<string, LessonRecord>();
+  const folders = new Map<string, Folder>();
   fixtures.forEach((f, i) => {
     const id = `demo${i}`;
     store.set(id, { id, question: questions[i], status: 'ready', createdAt: now - (i + 1) * 3600e3, step: 0, lesson: f.lesson, model: f.model, cost: PREVIEW_COST });
@@ -341,8 +413,9 @@ function mockApi(): Api {
   const emit = (e: LessonEvent) => bus.dispatchEvent(new CustomEvent('e', { detail: e }));
   const meta = (r: LessonRecord): LessonMeta => ({
     id: r.id, question: r.question, status: r.status, createdAt: r.createdAt, step: r.step,
-    title: r.course?.title ?? r.lesson?.title, subject: r.lesson?.subject,
+    title: r.customTitle ?? r.course?.title ?? r.lesson?.title, customTitle: r.customTitle, subject: r.lesson?.subject,
     total: r.lesson && itemsOf(chaptersOf(r)).length, refs: r.refs?.length,
+    folderId: r.folderId, pinned: r.pinned,
   });
   const pickFixture = (q: string): { lesson: Lesson; model: string } => {
     if (/測驗|考考|練習|題目|檢核/i.test(q)) return { lesson: PREVIEW_QUIZ, model: 'preview' };
@@ -389,15 +462,66 @@ function mockApi(): Api {
   };
   return {
     async listLessons() { return [...store.values()].sort((a, b) => b.createdAt - a.createdAt).map(meta); },
+    async searchLessons(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      const terms = q.split(/\s+/);
+      const match = (s: string) => { const low = s.toLowerCase(); return terms.every((t) => low.includes(t)); };
+      const hits: SearchHit[] = [];
+      for (const r of [...store.values()].sort((a, b) => b.createdAt - a.createdAt)) {
+        const title = r.customTitle ?? r.course?.title ?? r.lesson?.title ?? r.question;
+        if (match(title) || match(r.question)) {
+          hits.push({ id: r.id, title, snippet: r.question, step: r.step });
+          continue;
+        }
+        const items = itemsOf(chaptersOf(r));
+        const hit = items.find((it) => match(it.text));
+        if (hit) hits.push({ id: r.id, title, snippet: hit.text.slice(0, 72), step: hit.i });
+      }
+      return hits.slice(0, 30);
+    },
     async getLesson(id) {
       const r = store.get(id);
       if (!r) throw new Error(`no lesson ${id}`);
       return structuredClone(r);
     },
     async setProgress(id, step) { const r = store.get(id); if (r) r.step = step; },
-    async startLesson(question, _gen, askFirst, refs) {
+    async saveQuiz(id, sceneKey, state) {
+      const r = store.get(id);
+      if (r) r.quiz = { ...r.quiz, [sceneKey]: state };
+    },
+    async updateLessonMeta(id, patch) {
+      const r = store.get(id);
+      if (!r) return;
+      if (patch.pinned !== undefined) { if (patch.pinned) r.pinned = true; else delete r.pinned; }
+      if (patch.folderId !== undefined) { if (patch.folderId.trim()) r.folderId = patch.folderId.trim(); else delete r.folderId; }
+      if (patch.title !== undefined) { if (patch.title.trim()) r.customTitle = patch.title.trim(); else delete r.customTitle; }
+    },
+    async listFolders() { return [...folders.values()].sort((a, b) => a.createdAt - b.createdAt); },
+    async createFolder(name) {
+      const clean = name.trim();
+      if (!clean) throw new Error('資料夾名稱不能是空的');
+      const f: Folder = { id: `f-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, name: clean, createdAt: Date.now() };
+      folders.set(f.id, f);
+      return structuredClone(f);
+    },
+    async renameFolder(id, name) {
+      const f = folders.get(id);
+      if (!f) throw new Error('找不到這個資料夾');
+      f.name = name.trim();
+    },
+    async deleteFolder(id) {
+      folders.delete(id);
+      for (const r of store.values()) if (r.folderId === id) delete r.folderId;
+    },
+    async startLesson(question, _gen, askFirst, refs, profile) {
       const id = `m${Date.now().toString(36)}`;
-      store.set(id, { id, question, status: 'generating', createdAt: Date.now(), step: 0, ...(refs?.length ? { refs } : {}) });
+      store.set(id, {
+        id, question, status: 'generating', createdAt: Date.now(), step: 0,
+        ...(askFirst ? { askFirst: true } : {}),
+        ...(refs?.length ? { refs } : {}),
+        ...(profile ? { profile } : {}),
+      });
       if (refs?.length) {
         const t: number[] = [];
         timers.set(id, t);
@@ -422,6 +546,16 @@ function mockApi(): Api {
       playChapter(id, pickFixture(question), t, 0);
       return id;
     },
+    async retryLesson(id) {
+      const r = store.get(id);
+      if (!r) throw new Error('找不到這一課');
+      r.status = 'generating';
+      delete r.error;
+      delete r.draft;
+      const t: number[] = [];
+      timers.set(id, t);
+      playChapter(id, pickFixture(r.question), t, 0);
+    },
     async answerLesson(id, answers) {
       const r = store.get(id);
       if (!r || r.status !== 'asking') throw new Error('這一課沒有在等你回答');
@@ -443,16 +577,22 @@ function mockApi(): Api {
       timers.set(id, t);
       writeCourse(id, k, t, 100);
     },
-    async continueLesson(id, question, _gen, chapter) {
+    async continueLesson(id, question, _gen, chapter, opts) {
       const r = store.get(id);
       if (!r || r.status !== 'ready') throw new Error('這一課還沒準備好');
       if (r.pending?.status === 'generating') throw new Error('上一個追問還在生成');
-      r.pending = { question, status: 'generating', at: chapter };
+      if (opts?.refs?.length) {
+        const merged = [...(r.refs ?? [])];
+        for (const p of opts.refs) if (!merged.includes(p)) merged.push(p);
+        r.refs = merged;
+      }
+      r.pending = { question, status: 'generating', at: chapter, atStep: opts?.step, quote: opts?.quote, refs: opts?.refs };
       const n = r.more?.length ?? 0;
       const t: number[] = [];
       const done = (part: Part) => t.push(window.setTimeout(() => {
         if (!store.has(id)) return;
-        r.more = [...(r.more ?? []), part];
+        const full: Part = { ...part, ...(opts?.quote ? { quote: opts.quote } : {}), ...(opts?.refs?.length ? { refs: opts.refs } : {}), ...(opts?.step != null ? { atStep: opts.step } : {}) };
+        r.more = [...(r.more ?? []), full];
         r.pending = undefined;
         timers.delete(id);
         emit({ id, type: 'ready' });
@@ -487,6 +627,32 @@ function mockApi(): Api {
       }
       timers.set(id, t);
     },
+    async regenerateChapter(id, chapter) {
+      const r = store.get(id);
+      if (!r || !r.lesson) throw new Error('這一課還沒準備好');
+      const chs = chaptersOf(r);
+      const ch = chs[chapter];
+      if (!ch) throw new Error('找不到這一章');
+      r.pending = { question: ch.question, status: 'generating', at: chapter, replacePart: ch.part };
+      emit({ id, type: 'status', text: '正在重新生成這一章…' });
+      const t = [window.setTimeout(() => {
+        r.pending = undefined;
+        timers.delete(id);
+        emit({ id, type: 'ready' });
+      }, 1200)];
+      timers.set(id, t);
+    },
+    async deletePart(id, part) {
+      const r = store.get(id);
+      if (!r?.more || part < 1 || part > r.more.length) return;
+      r.more.splice(part - 1, 1);
+      const tot = itemsOf(chaptersOf(r)).length;
+      if (tot > 0 && r.step >= tot) r.step = tot - 1;
+    },
+    async dismissPending(id) {
+      const r = store.get(id);
+      if (r?.pending && r.pending.status !== 'generating') delete r.pending;
+    },
     async renameChapter(id, chapter, name) {
       const r = store.get(id);
       if (!r) return;
@@ -509,10 +675,19 @@ function mockApi(): Api {
       emit({ id, type: 'error', message: '你停止了這次生成' });
     },
     async claudeStatus() { return 'preview'; },
+    async getSettings() { return shared; },
+    async setSettings(v) { shared = v; },
     async checkUpdate() { return null; },
     async appVersion() { return 'preview'; },
     async pickFolders() { return ['C:\\Users\\demo\\projects\\unfold']; },
-    async inspectRef(path) { return { path, name: path.split(/[\\/]/).filter(Boolean).pop() ?? path }; },
+    async pickFiles() { return ['C:\\Users\\demo\\Desktop\\problem.png']; },
+    async inspectRef(path) { return { path, name: path.split(/[\\/]/).filter(Boolean).pop() ?? path, kind: inferRefKind(path) }; },
+    async saveClipboardImage(_b64, ext = 'png', name) {
+      const nm = name || `截圖-${Date.now().toString(36)}.${ext}`;
+      return { path: `C:\\Users\\demo\\AppData\\Local\\Unfold\\temp\\${nm}`, name: nm, kind: 'image' };
+    },
+    async openPath() {},
+    async revealPath() {},
     onDrop() { return () => {}; },
     async openLink(url) { open(url, '_blank', 'noopener'); },
     onLessonEvent(cb) {
@@ -523,4 +698,4 @@ function mockApi(): Api {
   };
 }
 
-export const api: Api = inTauri ? tauriApi() : mockApi();
+export const api: Api = inTauri ? tauriApi() : remoteMode ? httpApi() : mockApi();

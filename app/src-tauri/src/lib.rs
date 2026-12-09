@@ -1,12 +1,16 @@
 use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
+
+mod library;
+mod remote;
 
 #[cfg(not(windows))]
 use std::os::unix::process::CommandExt;
@@ -14,6 +18,136 @@ use std::os::unix::process::CommandExt;
 use std::os::windows::process::CommandExt;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+static SEQ: AtomicU64 = AtomicU64::new(1);
+
+/// Paths explicitly inspected or saved during this app run, authorised for open_path / reveal_path.
+#[derive(Default)]
+struct KnownRefs(Mutex<HashSet<PathBuf>>);
+
+impl KnownRefs {
+  fn remember(&self, p: &Path) {
+    if let Ok(mut s) = self.0.lock() {
+      s.insert(p.to_path_buf());
+    }
+  }
+}
+
+/// Sends a lesson event to this window and to every device connected through remote access.
+fn emit_lesson(app: &AppHandle, ev: Value) {
+  let _ = app.emit("lesson-event", ev.clone());
+  app.state::<remote::Remote>().broadcast(&ev);
+}
+
+/// Commands that change what other windows and devices show.
+const MUTATING: &[&str] = &[
+  "create_folder",
+  "rename_folder",
+  "delete_folder",
+  "update_lesson_meta",
+  "rename_chapter",
+  "delete_lesson",
+  "delete_part",
+  "dismiss_pending",
+  "start_lesson",
+  "retry_lesson",
+  "answer_lesson",
+  "continue_course",
+  "continue_lesson",
+  "regenerate_chapter",
+];
+
+/// After a command that changed something, tells every window and device to reload it: the lesson
+/// it named, or just the list (`id` empty) for folders and new lessons.
+fn after_call(app: &AppHandle, cmd: &str, args: &Value) {
+  if !MUTATING.contains(&cmd) {
+    return;
+  }
+  let id = if cmd.ends_with("_folder") { "" } else { args["id"].as_str().unwrap_or("") };
+  emit_lesson(app, json!({ "id": id, "type": "changed" }));
+}
+
+/// The commands a signed-in remote device may call, with Tauri's camelCase argument names.
+/// Opening paths with the host's programs is left out: remote devices read files over HTTP.
+fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
+  fn req<T: serde::de::DeserializeOwned>(a: &Value, k: &str) -> Result<T, String> {
+    serde_json::from_value(a.get(k).cloned().unwrap_or(Value::Null)).map_err(|e| format!("{k}: {e}"))
+  }
+  fn opt<T: serde::de::DeserializeOwned>(a: &Value, k: &str) -> Result<Option<T>, String> {
+    match a.get(k) {
+      None | Some(Value::Null) => Ok(None),
+      Some(v) => serde_json::from_value(v.clone()).map(Some).map_err(|e| format!("{k}: {e}")),
+    }
+  }
+  let unit = |_: ()| Value::Null;
+  let app2 = app.clone();
+  let known = || app.state::<KnownRefs>();
+  let jobs = || app.state::<Jobs>();
+  let id = || req::<String>(a, "id");
+  let model_effort = || -> Result<(Option<String>, Option<String>), String> { Ok((opt(a, "model")?, opt(a, "effort")?)) };
+  let out = match cmd {
+    "inspect_ref" => inspect_ref(req(a, "path")?, known())?,
+    "save_clipboard_image" => save_clipboard_image(app2, known(), req(a, "dataBase64")?, opt(a, "ext")?, opt(a, "name")?)?,
+    "list_folders" => json!(list_folders(app2)?),
+    "create_folder" => create_folder(app2, req(a, "name")?)?,
+    "rename_folder" => rename_folder(app2, id()?, req(a, "name")?).map(unit)?,
+    "delete_folder" => delete_folder(app2, id()?).map(unit)?,
+    "list_lessons" => json!(list_lessons(app2)?),
+    "search_lessons" => json!(search_lessons(app2, req(a, "query")?)?),
+    "get_lesson" => get_lesson(app2, id()?)?,
+    "set_progress" => set_progress(app2, id()?, req(a, "step")?).map(unit)?,
+    "save_quiz" => save_quiz(app2, id()?, req(a, "sceneKey")?, req(a, "state")?).map(unit)?,
+    "update_lesson_meta" => update_lesson_meta(app2, id()?, opt(a, "pinned")?, opt(a, "folderId")?, opt(a, "title")?).map(unit)?,
+    "rename_chapter" => rename_chapter(app2, id()?, req(a, "chapter")?, req(a, "name")?).map(unit)?,
+    "delete_lesson" => delete_lesson(app2, id()?).map(unit)?,
+    "delete_part" => delete_part(app2, jobs(), id()?, req(a, "part")?).map(unit)?,
+    "dismiss_pending" => dismiss_pending(app2, jobs(), id()?).map(unit)?,
+    "cancel_lesson" => cancel_lesson(app2, jobs(), id()?).map(unit)?,
+    "claude_status" => json!(claude_status()?),
+    "get_settings" => library::get_settings(app2)?,
+    "set_settings" => library::set_settings(app2, req(a, "settings")?).map(unit)?,
+    "start_lesson" => {
+      let (model, effort) = model_effort()?;
+      json!(start_lesson(app2, known(), req(a, "question")?, model, effort, opt(a, "askFirst")?, opt(a, "refs")?, opt(a, "profile")?)?)
+    }
+    "retry_lesson" => {
+      let (model, effort) = model_effort()?;
+      retry_lesson(app2, jobs(), id()?, model, effort).map(unit)?
+    }
+    "answer_lesson" => {
+      let (model, effort) = model_effort()?;
+      answer_lesson(app2, jobs(), id()?, req(a, "answers")?, model, effort).map(unit)?
+    }
+    "continue_course" => {
+      let (model, effort) = model_effort()?;
+      continue_course(app2, jobs(), id()?, model, effort).map(unit)?
+    }
+    "continue_lesson" => {
+      let (model, effort) = model_effort()?;
+      continue_lesson(
+        app2,
+        jobs(),
+        known(),
+        id()?,
+        req(a, "question")?,
+        model,
+        effort,
+        opt(a, "chapter")?,
+        opt(a, "step")?,
+        opt(a, "quote")?,
+        opt(a, "refs")?,
+      )
+      .map(unit)?
+    }
+    "regenerate_chapter" => {
+      let (model, effort) = model_effort()?;
+      regenerate_chapter(app2, jobs(), id()?, req(a, "chapter")?, opt(a, "instruction")?, model, effort).map(unit)?
+    }
+    _ => return Err(format!("unknown command: {cmd}")),
+  };
+  after_call(app, cmd, a);
+  Ok(out)
+}
 
 /// Opens a GitHub page in the default browser; nothing else may be opened this way.
 #[tauri::command]
@@ -30,42 +164,272 @@ fn open_link(url: String) -> Result<(), String> {
   r.map(|_| ()).map_err(|e| format!("could not open the browser: {e}"))
 }
 
-/// A reference folder as the sidecar will see it: absolute, without Windows' verbatim prefix.
-fn ref_dir(p: &str) -> Result<PathBuf, String> {
-  let path = fs::canonicalize(p.trim()).map_err(|e| format!("找不到資料夾 {p}：{e}"))?;
-  if !path.is_dir() {
-    return Err(format!("{p} 不是資料夾"));
-  }
+fn strip_verbatim(path: PathBuf) -> PathBuf {
   let s = path.to_string_lossy();
-  Ok(PathBuf::from(match s.strip_prefix(r"\\?\UNC\") {
+  PathBuf::from(match s.strip_prefix(r"\\?\UNC\") {
     Some(rest) => format!(r"\\{rest}"),
     None => s.strip_prefix(r"\\?\").unwrap_or(&s).to_string(),
-  }))
+  })
 }
 
-/// Checks a folder the learner wants Claude to read from, and names it for the UI.
+/// A reference folder or file as the sidecar will see it: absolute, without Windows' verbatim prefix.
+fn ref_path(p: &str) -> Result<PathBuf, String> {
+  let path = fs::canonicalize(p.trim()).map_err(|e| format!("找不到路徑 {p}：{e}"))?;
+  if !path.is_dir() && !path.is_file() {
+    return Err(format!("{p} 不是有效的檔案或資料夾"));
+  }
+  Ok(strip_verbatim(path))
+}
+
+fn ref_kind(p: &Path) -> &'static str {
+  if p.is_dir() {
+    return "dir";
+  }
+  let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+  match ext.as_str() {
+    "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "avif" | "ico" => "image",
+    _ => "file",
+  }
+}
+
+fn is_dangerous_exec(p: &Path) -> bool {
+  if !p.is_file() {
+    return false;
+  }
+  let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+  matches!(
+    ext.as_str(),
+    "exe" | "bat" | "cmd" | "com" | "msi" | "ps1" | "vbs" | "vbe" | "jse" | "wsf" | "wsh" | "scr" | "pif" | "reg" | "hta"
+  )
+}
+
+fn path_within(target: &Path, root: &Path) -> bool {
+  if cfg!(windows) {
+    let t = target.to_string_lossy().to_ascii_lowercase();
+    let r = root.to_string_lossy().to_ascii_lowercase();
+    let r = r.trim_end_matches(['\\', '/']);
+    t == r || t.starts_with(&format!("{r}\\")) || t.starts_with(&format!("{r}/"))
+  } else {
+    target == root || target.starts_with(root)
+  }
+}
+
+/// Checks whether a canonicalized path may be opened/revealed: inside app temp dir, known session refs,
+/// or any saved lesson's refs.
+fn is_allowed_path(app: &AppHandle, known: &KnownRefs, target: &Path) -> bool {
+  if let Ok(td) = temp_dir(app) {
+    if let Ok(ctd) = fs::canonicalize(&td).map(strip_verbatim) {
+      if path_within(target, &ctd) {
+        return true;
+      }
+    }
+  }
+  if let Ok(set) = known.0.lock() {
+    if set.iter().any(|r| path_within(target, r)) {
+      return true;
+    }
+  }
+  if let Ok(dir) = lessons_dir(app) {
+    if let Ok(entries) = fs::read_dir(dir) {
+      for entry in entries.flatten() {
+        let p = entry.path();
+        if p.extension().and_then(|e| e.to_str()) != Some("json") {
+          continue;
+        }
+        let Ok(raw) = fs::read_to_string(&p) else { continue };
+        let Ok(rec) = serde_json::from_str::<Value>(&raw) else { continue };
+        if let Some(arr) = rec["refs"].as_array() {
+          for item in arr {
+            if let Some(s) = item.as_str() {
+              if path_within(target, Path::new(s)) {
+                return true;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  false
+}
+
+/// Checks a folder or file the learner wants Claude to read from, and names it for the UI.
 #[tauri::command]
-fn inspect_ref(path: String) -> Result<Value, String> {
-  let dir = ref_dir(&path)?;
-  let name = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| dir.to_string_lossy().to_string());
-  Ok(json!({ "path": dir.to_string_lossy(), "name": name }))
+fn inspect_ref(path: String, known: tauri::State<KnownRefs>) -> Result<Value, String> {
+  let target = ref_path(&path)?;
+  known.remember(&target);
+  let name = target
+    .file_name()
+    .map(|n| n.to_string_lossy().to_string())
+    .unwrap_or_else(|| target.to_string_lossy().to_string());
+  let kind = ref_kind(&target);
+  Ok(json!({ "path": target.to_string_lossy(), "name": name, "kind": kind }))
+}
+
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+  let clean: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+  if clean.len() % 4 != 0 {
+    return Err("無效的圖片編碼".into());
+  }
+  let val = |c: u8| -> Result<u8, String> {
+    match c {
+      b'A'..=b'Z' => Ok(c - b'A'),
+      b'a'..=b'z' => Ok(c - b'a' + 26),
+      b'0'..=b'9' => Ok(c - b'0' + 52),
+      b'+' => Ok(62),
+      b'/' => Ok(63),
+      _ => Err("無效的圖片編碼字元".into()),
+    }
+  };
+  let mut out = Vec::with_capacity((clean.len() / 4) * 3);
+  for chunk in clean.chunks_exact(4) {
+    let a = val(chunk[0])?;
+    let b = val(chunk[1])?;
+    out.push((a << 2) | (b >> 4));
+    if chunk[2] != b'=' {
+      let c = val(chunk[2])?;
+      out.push((b << 4) | (c >> 2));
+      if chunk[3] != b'=' {
+        let d = val(chunk[3])?;
+        out.push((c << 6) | d);
+      }
+    }
+  }
+  Ok(out)
+}
+
+/// Saves a pasted clipboard image into `<app_data_dir>/temp/` and returns it as an inspectable Ref.
+#[tauri::command]
+fn save_clipboard_image(
+  app: AppHandle,
+  known: tauri::State<KnownRefs>,
+  data_base64: String,
+  ext: Option<String>,
+  name: Option<String>,
+) -> Result<Value, String> {
+  if data_base64.len() > 35_000_000 {
+    return Err("圖片過大（上限約 25 MB）".into());
+  }
+  let bytes = decode_base64(&data_base64)?;
+  if bytes.is_empty() {
+    return Err("剪貼簿圖片是空的".into());
+  }
+  let raw_ext = ext.unwrap_or_else(|| "png".into()).to_ascii_lowercase();
+  let safe_ext = match raw_ext.trim_start_matches('.') {
+    "jpg" | "jpeg" => "jpg",
+    "gif" => "gif",
+    "webp" => "webp",
+    "bmp" => "bmp",
+    _ => "png",
+  };
+  let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+  let ts = now_ms();
+  let file_name = match name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()) {
+    Some(raw) => {
+      let stem: String = Path::new(&raw)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("clip")
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | ' '))
+        .take(40)
+        .collect();
+      let stem = stem.trim();
+      if stem.is_empty() {
+        format!("截圖-{ts:x}-{seq}.{safe_ext}")
+      } else {
+        format!("{stem}-{seq}.{safe_ext}")
+      }
+    }
+    None => format!("截圖-{ts:x}-{seq}.{safe_ext}"),
+  };
+  let dir = temp_dir(&app)?;
+  let dest = dir.join(&file_name);
+  fs::write(&dest, &bytes).map_err(|e| format!("無法儲存剪貼簿圖片：{e}"))?;
+  let canon = ref_path(&dest.to_string_lossy())?;
+  known.remember(&canon);
+  Ok(json!({ "path": canon.to_string_lossy(), "name": file_name, "kind": "image" }))
+}
+
+/// Opens a reference file or folder with the OS default application.
+#[tauri::command]
+fn open_path(app: AppHandle, known: tauri::State<KnownRefs>, path: String) -> Result<(), String> {
+  let target = ref_path(&path)?;
+  if !is_allowed_path(&app, &known, &target) {
+    return Err("這個路徑不在目前課程的參考範圍內".into());
+  }
+  if is_dangerous_exec(&target) {
+    return Err("基於安全考量，無法直接執行此類型檔案，請改用「在檔案總管中顯示」".into());
+  }
+  #[cfg(windows)]
+  let r = Command::new("explorer").arg(&target).spawn();
+  #[cfg(target_os = "macos")]
+  let r = Command::new("open").arg(&target).spawn();
+  #[cfg(all(unix, not(target_os = "macos")))]
+  let r = Command::new("xdg-open").arg(&target).spawn();
+  r.map(|_| ()).map_err(|e| format!("無法開啟路徑：{e}"))
+}
+
+/// Reveals a reference file or folder in the system file manager.
+#[tauri::command]
+fn reveal_path(app: AppHandle, known: tauri::State<KnownRefs>, path: String) -> Result<(), String> {
+  let target = ref_path(&path)?;
+  if !is_allowed_path(&app, &known, &target) {
+    return Err("這個路徑不在目前課程的參考範圍內".into());
+  }
+  #[cfg(windows)]
+  let r = Command::new("explorer")
+    .arg(format!("/select,{}", target.display()))
+    .spawn();
+  #[cfg(target_os = "macos")]
+  let r = Command::new("open").args(["-R", &target.to_string_lossy()]).spawn();
+  #[cfg(all(unix, not(target_os = "macos")))]
+  let r = {
+    let parent = target.parent().unwrap_or(&target);
+    Command::new("xdg-open").arg(parent).spawn()
+  };
+  r.map(|_| ()).map_err(|e| format!("無法開啟檔案總管：{e}"))
 }
 
 fn now_ms() -> u128 {
   SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
+/// Where Unfold keeps its records. A debug build may be pointed elsewhere with UNFOLD_DATA_DIR,
+/// so trying it out never touches the installed app's lessons.
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+  if cfg!(debug_assertions) {
+    if let Some(d) = std::env::var_os("UNFOLD_DATA_DIR") {
+      return Ok(PathBuf::from(d));
+    }
+  }
+  app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+/// Where pasted clipboard attachments live.
+fn temp_dir(app: &AppHandle) -> Result<PathBuf, String> {
+  let dir = crate::data_dir(app)?.join("temp");
+  fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+  Ok(dir)
+}
+
 /// Where the sidecar runs, so Claude Code files Unfold's session transcripts in one place.
 fn sessions_dir(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("sessions");
+  let dir = crate::data_dir(app)?.join("sessions");
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir)
 }
 
 fn lessons_dir(app: &AppHandle) -> Result<PathBuf, String> {
-  let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("lessons");
+  let dir = library::library_dir(app)?.join("lessons");
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   Ok(dir)
+}
+
+fn folders_path(app: &AppHandle) -> Result<PathBuf, String> {
+  let dir = library::library_dir(app)?;
+  fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+  Ok(dir.join("folders.json"))
 }
 
 fn lesson_path(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
@@ -75,13 +439,16 @@ fn lesson_path(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
   Ok(lessons_dir(app)?.join(format!("{id}.json")))
 }
 
-/// Serialises every read-modify-write of a lesson record: the learner's progress and renames are
-/// saved while a sidecar thread saves drafts and answers into the same file, and without this one
-/// could write back a copy read before the other's change and lose it.
+/// Serialises every read-modify-write of a lesson record.
 static RECORDS: Mutex<()> = Mutex::new(());
+static FOLDERS: Mutex<()> = Mutex::new(());
 
 fn records() -> std::sync::MutexGuard<'static, ()> {
   RECORDS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn folders_lock() -> std::sync::MutexGuard<'static, ()> {
+  FOLDERS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn read_record(app: &AppHandle, id: &str) -> Result<Value, String> {
@@ -94,6 +461,98 @@ fn write_record(app: &AppHandle, id: &str, rec: &Value) -> Result<(), String> {
   let tmp = path.with_extension("json.tmp");
   fs::write(&tmp, serde_json::to_vec_pretty(rec).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
   fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+fn read_folders_unlocked(app: &AppHandle) -> Result<Vec<Value>, String> {
+  let path = folders_path(app)?;
+  if !path.exists() {
+    return Ok(vec![]);
+  }
+  let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+  let v: Value = serde_json::from_str(&raw).unwrap_or_else(|_| json!([]));
+  Ok(v.as_array().cloned().unwrap_or_default())
+}
+
+fn write_folders_unlocked(app: &AppHandle, list: &[Value]) -> Result<(), String> {
+  let path = folders_path(app)?;
+  let tmp = path.with_extension("json.tmp");
+  fs::write(&tmp, serde_json::to_vec_pretty(list).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+  fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_folders(app: AppHandle) -> Result<Vec<Value>, String> {
+  let _g = folders_lock();
+  read_folders_unlocked(&app)
+}
+
+#[tauri::command]
+fn create_folder(app: AppHandle, name: String) -> Result<Value, String> {
+  let name = name.trim().to_string();
+  if name.is_empty() {
+    return Err("資料夾名稱不能是空的".into());
+  }
+  let _g = folders_lock();
+  let mut list = read_folders_unlocked(&app)?;
+  let id = format!("f-{:x}-{}", now_ms(), SEQ.fetch_add(1, Ordering::Relaxed));
+  let folder = json!({ "id": id, "name": name, "createdAt": now_ms() as u64 });
+  list.push(folder.clone());
+  write_folders_unlocked(&app, &list)?;
+  Ok(folder)
+}
+
+#[tauri::command]
+fn rename_folder(app: AppHandle, id: String, name: String) -> Result<(), String> {
+  let name = name.trim().to_string();
+  if name.is_empty() {
+    return Err("資料夾名稱不能是空的".into());
+  }
+  let _g = folders_lock();
+  let mut list = read_folders_unlocked(&app)?;
+  let mut found = false;
+  for item in &mut list {
+    if item["id"].as_str() == Some(&id) {
+      item["name"] = json!(name);
+      found = true;
+      break;
+    }
+  }
+  if !found {
+    return Err("找不到這個資料夾".into());
+  }
+  write_folders_unlocked(&app, &list)
+}
+
+#[tauri::command]
+fn delete_folder(app: AppHandle, id: String) -> Result<(), String> {
+  {
+    let _g = folders_lock();
+    let mut list = read_folders_unlocked(&app)?;
+    list.retain(|item| item["id"].as_str() != Some(&id));
+    write_folders_unlocked(&app, &list)?;
+  }
+  // Unassign lessons from this folder without losing them.
+  let _rg = records();
+  if let Ok(dir) = lessons_dir(&app) {
+    if let Ok(entries) = fs::read_dir(dir) {
+      for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+          continue;
+        }
+        let Some(lid) = path.file_stem().and_then(|s| s.to_str()).map(String::from) else { continue };
+        if let Ok(mut rec) = read_record(&app, &lid) {
+          if rec["folderId"].as_str() == Some(&id) {
+            if let Some(o) = rec.as_object_mut() {
+              o.remove("folderId");
+            }
+            let _ = write_record(&app, &lid, &rec);
+          }
+        }
+      }
+    }
+  }
+  Ok(())
 }
 
 /// Running generations: lesson id -> sidecar pid, plus the ids the learner stopped.
@@ -122,13 +581,20 @@ fn claude_path() -> Option<PathBuf> {
   let finder = if cfg!(windows) { "where" } else { "which" };
   if let Ok(out) = hidden(Command::new(finder).arg("claude")).output() {
     if out.status.success() {
-      if let Some(line) = String::from_utf8_lossy(&out.stdout).lines().map(str::trim).find(|l| l.ends_with(".exe") || !cfg!(windows)) {
+      if let Some(line) = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|l| l.ends_with(".exe") || !cfg!(windows))
+      {
         return Some(PathBuf::from(line));
       }
     }
   }
   let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-  let p = PathBuf::from(home).join(".local").join("bin").join(if cfg!(windows) { "claude.exe" } else { "claude" });
+  let p = PathBuf::from(home)
+    .join(".local")
+    .join("bin")
+    .join(if cfg!(windows) { "claude.exe" } else { "claude" });
   p.exists().then_some(p)
 }
 
@@ -146,6 +612,20 @@ fn hidden(cmd: &mut Command) -> &mut Command {
   #[cfg(windows)]
   cmd.creation_flags(CREATE_NO_WINDOW);
   cmd
+}
+
+fn lesson_display_title(rec: &Value) -> String {
+  for cand in [
+    rec["customTitle"].as_str(),
+    rec["course"]["title"].as_str(),
+    rec["lesson"]["title"].as_str(),
+    rec["question"].as_str(),
+  ] {
+    if let Some(s) = cand.map(str::trim).filter(|s| !s.is_empty()) {
+      return s.to_string();
+    }
+  }
+  String::new()
 }
 
 #[tauri::command]
@@ -171,16 +651,143 @@ fn list_lessons(app: AppHandle) -> Result<Vec<Value>, String> {
       }
     };
     let l = &rec["lesson"];
+    let title = if rec["customTitle"].is_string() {
+      &rec["customTitle"]
+    } else if rec["course"]["title"].is_string() {
+      &rec["course"]["title"]
+    } else {
+      &l["title"]
+    };
     out.push(json!({
       "id": rec["id"], "question": rec["question"], "status": rec["status"],
       "createdAt": rec["createdAt"], "step": rec["step"],
-      "title": if rec["course"]["title"].is_string() { &rec["course"]["title"] } else { &l["title"] }, "subject": l["subject"],
+      "title": title, "customTitle": rec["customTitle"], "subject": l["subject"],
       "total": l["steps"].as_array().map(|a| a.len() + more_steps(&rec)),
       "refs": rec["refs"].as_array().map(|a| a.len()),
+      "folderId": rec["folderId"], "pinned": rec["pinned"],
     }));
   }
   out.sort_by_key(|v| std::cmp::Reverse(v["createdAt"].as_u64().unwrap_or(0)));
   Ok(out)
+}
+
+fn make_snippet(text: &str, query_lower: &str) -> String {
+  let clean: String = text.replace(['\r', '\n'], " ");
+  let lower = clean.to_lowercase();
+  if let Some(byte_pos) = lower.find(query_lower) {
+    let char_pos = clean[..byte_pos].chars().count();
+    let chars: Vec<char> = clean.chars().collect();
+    let start = char_pos.saturating_sub(24);
+    let end = (char_pos + query_lower.chars().count() + 48).min(chars.len());
+    let mut s: String = chars[start..end].iter().collect();
+    if start > 0 {
+      s = format!("…{s}");
+    }
+    if end < chars.len() {
+      s.push('…');
+    }
+    return s;
+  }
+  let chars: Vec<char> = clean.chars().collect();
+  if chars.len() > 72 {
+    format!("{}…", chars[..72].iter().collect::<String>())
+  } else {
+    clean
+  }
+}
+
+/// Full-text search across every saved lesson's titles, questions, chapter steps, and follow-up text.
+#[tauri::command]
+fn search_lessons(app: AppHandle, query: String) -> Result<Vec<Value>, String> {
+  let q = query.trim().to_lowercase();
+  if q.is_empty() {
+    return Ok(vec![]);
+  }
+  let terms: Vec<&str> = q.split_whitespace().collect();
+  let matches_all = |s: &str| {
+    let low = s.to_lowercase();
+    terms.iter().all(|t| low.contains(t))
+  };
+
+  let mut hits: Vec<(u64, Value)> = vec![];
+  for entry in fs::read_dir(lessons_dir(&app)?).map_err(|e| e.to_string())? {
+    let path = entry.map_err(|e| e.to_string())?.path();
+    if path.extension().and_then(|e| e.to_str()) != Some("json") {
+      continue;
+    }
+    let Ok(raw) = fs::read_to_string(&path) else { continue };
+    let Ok(rec) = serde_json::from_str::<Value>(&raw) else { continue };
+    let Some(id) = rec["id"].as_str() else { continue };
+    let created = rec["createdAt"].as_u64().unwrap_or(0);
+    let title = lesson_display_title(&rec);
+
+    let mut found: Option<(usize, String)> = None;
+    if matches_all(&title) {
+      found = Some((rec["step"].as_u64().unwrap_or(0) as usize, rec["question"].as_str().unwrap_or("").to_string()));
+    } else if let Some(question) = rec["question"].as_str() {
+      if matches_all(question) {
+        found = Some((0, make_snippet(question, terms[0])));
+      }
+    }
+
+    if found.is_none() {
+      // Walk chapters/items in the exact reading order chaptersOf produces.
+      let mut chapters: Vec<Vec<String>> = vec![];
+      if let Some(steps) = rec["lesson"]["steps"].as_array() {
+        let mut list = vec![];
+        for st in steps {
+          list.push(st["text"].as_str().unwrap_or("").to_string());
+        }
+        chapters.push(list);
+      }
+      if let Some(more) = rec["more"].as_array() {
+        for p in more {
+          let mode = p["mode"].as_str().unwrap_or("chapter");
+          if mode == "chapter" {
+            if let Some(steps) = p["lesson"]["steps"].as_array() {
+              let mut list = vec![];
+              for st in steps {
+                list.push(st["text"].as_str().unwrap_or("").to_string());
+              }
+              chapters.push(list);
+            }
+          } else if !chapters.is_empty() {
+            let c = p["at"]
+              .as_u64()
+              .map(|v| (v as usize).min(chapters.len() - 1))
+              .unwrap_or(chapters.len() - 1);
+            if mode == "extend" {
+              if let Some(steps) = p["steps"].as_array() {
+                for st in steps {
+                  chapters[c].push(st["text"].as_str().unwrap_or("").to_string());
+                }
+              }
+            } else if mode == "text" {
+              if let Some(txt) = p["text"].as_str() {
+                chapters[c].push(txt.to_string());
+              }
+            }
+          }
+        }
+      }
+      let mut idx = 0usize;
+      'outer: for ch_items in &chapters {
+        for txt in ch_items {
+          if matches_all(txt) {
+            found = Some((idx, make_snippet(txt, terms[0])));
+            break 'outer;
+          }
+          idx += 1;
+        }
+      }
+    }
+
+    if let Some((step, snippet)) = found {
+      hits.push((created, json!({ "id": id, "title": title, "snippet": snippet, "step": step })));
+    }
+  }
+  hits.sort_by_key(|(ts, _)| std::cmp::Reverse(*ts));
+  Ok(hits.into_iter().take(30).map(|(_, v)| v).collect())
 }
 
 #[tauri::command]
@@ -193,6 +800,59 @@ fn set_progress(app: AppHandle, id: String, step: u32) -> Result<(), String> {
   let _g = records();
   let mut rec = read_record(&app, &id)?;
   rec["step"] = json!(step);
+  write_record(&app, &id, &rec)
+}
+
+#[tauri::command]
+fn save_quiz(app: AppHandle, id: String, scene_key: String, state: Value) -> Result<(), String> {
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  if !rec["quiz"].is_object() {
+    rec["quiz"] = json!({});
+  }
+  if let Some(q) = rec["quiz"].as_object_mut() {
+    q.insert(scene_key, state);
+  }
+  write_record(&app, &id, &rec)
+}
+
+/// Updates organizational metadata on a lesson: pinned flag, folderId ("" to unfile), customTitle ("" to reset).
+#[tauri::command]
+fn update_lesson_meta(
+  app: AppHandle,
+  id: String,
+  pinned: Option<bool>,
+  folder_id: Option<String>,
+  title: Option<String>,
+) -> Result<(), String> {
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  let Some(obj) = rec.as_object_mut() else {
+    return Err("課程格式不正確".into());
+  };
+  if let Some(p) = pinned {
+    if p {
+      obj.insert("pinned".into(), json!(true));
+    } else {
+      obj.remove("pinned");
+    }
+  }
+  if let Some(fid) = folder_id {
+    let fid = fid.trim();
+    if fid.is_empty() {
+      obj.remove("folderId");
+    } else {
+      obj.insert("folderId".into(), json!(fid));
+    }
+  }
+  if let Some(t) = title {
+    let t = t.trim();
+    if t.is_empty() {
+      obj.remove("customTitle");
+    } else {
+      obj.insert("customTitle".into(), json!(t));
+    }
+  }
   write_record(&app, &id, &rec)
 }
 
@@ -214,9 +874,96 @@ fn rename_chapter(app: AppHandle, id: String, chapter: usize, name: String) -> R
   write_record(&app, &id, &rec)
 }
 
+/// Deletes Claude Code session transcript files matching `sid` under `<sessions_dir>` and `~/.claude/projects/*/`.
+fn cleanup_session_files(app: &AppHandle, sid: &str) {
+  if sid.is_empty() || !sid.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')) {
+    return;
+  }
+  let jsonl_name = format!("{sid}.jsonl");
+  let remove_in = |dir: &Path| {
+    let f = dir.join(&jsonl_name);
+    if f.is_file() {
+      let _ = fs::remove_file(&f);
+    }
+    let sub = dir.join(sid);
+    if sub.is_dir() {
+      let _ = fs::remove_dir_all(&sub);
+    }
+  };
+  if let Ok(sdir) = sessions_dir(app) {
+    remove_in(&sdir);
+  }
+  if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+    let projects = PathBuf::from(home).join(".claude").join("projects");
+    if let Ok(entries) = fs::read_dir(&projects) {
+      for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir() {
+          remove_in(&p);
+        }
+      }
+    }
+  }
+}
+
+/// Deletes temp attachment files owned only by the deleted lesson.
+fn cleanup_temp_refs(app: &AppHandle, candidate_refs: &[String]) {
+  let Ok(td) = temp_dir(app).and_then(|d| fs::canonicalize(d).map(strip_verbatim).map_err(|e| e.to_string())) else {
+    return;
+  };
+  let temp_candidates: Vec<PathBuf> = candidate_refs
+    .iter()
+    .filter_map(|r| fs::canonicalize(r).ok().map(strip_verbatim))
+    .filter(|p| p.is_file() && path_within(p, &td))
+    .collect();
+  if temp_candidates.is_empty() {
+    return;
+  }
+  // Keep any temp file still referenced by another lesson.
+  let mut in_use: Vec<PathBuf> = vec![];
+  if let Ok(dir) = lessons_dir(app) {
+    if let Ok(entries) = fs::read_dir(dir) {
+      for entry in entries.flatten() {
+        let p = entry.path();
+        if p.extension().and_then(|e| e.to_str()) != Some("json") {
+          continue;
+        }
+        let Ok(raw) = fs::read_to_string(&p) else { continue };
+        let Ok(rec) = serde_json::from_str::<Value>(&raw) else { continue };
+        if let Some(arr) = rec["refs"].as_array() {
+          for item in arr {
+            if let Some(s) = item.as_str() {
+              if let Ok(cp) = fs::canonicalize(s).map(strip_verbatim) {
+                in_use.push(cp);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  for cand in temp_candidates {
+    if !in_use.iter().any(|u| path_within(&cand, u) && path_within(u, &cand)) {
+      let _ = fs::remove_file(&cand);
+    }
+  }
+}
+
 #[tauri::command]
 fn delete_lesson(app: AppHandle, id: String) -> Result<(), String> {
-  fs::remove_file(lesson_path(&app, &id)?).map_err(|e| e.to_string())
+  let _g = records();
+  let old = read_record(&app, &id).ok();
+  fs::remove_file(lesson_path(&app, &id)?).map_err(|e| e.to_string())?;
+  if let Some(rec) = old {
+    if let Some(sid) = rec["session"].as_str() {
+      cleanup_session_files(&app, sid);
+    }
+    if let Some(arr) = rec["refs"].as_array() {
+      let refs: Vec<String> = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+      cleanup_temp_refs(&app, &refs);
+    }
+  }
+  Ok(())
 }
 
 #[tauri::command]
@@ -235,8 +982,55 @@ fn cancel_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String) -> Result
     r["error"] = json!("你停止了這次生成");
   }
   write_record(&app, &id, &r)?;
-  let _ = app.emit("lesson-event", json!({ "id": id, "type": "error", "message": "你停止了這次生成" }));
+  emit_lesson(&app, json!({ "id": id, "type": "error", "message": "你停止了這次生成" }));
   Ok(())
+}
+
+#[tauri::command]
+fn dismiss_pending(app: AppHandle, jobs: tauri::State<Jobs>, id: String) -> Result<(), String> {
+  if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
+    return Err("這一課還在生成".into());
+  }
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  if rec["pending"].is_object() && rec["pending"]["status"] != "generating" {
+    if let Some(o) = rec.as_object_mut() {
+      o.remove("pending");
+    }
+    write_record(&app, &id, &rec)?;
+  }
+  Ok(())
+}
+
+/// Removes a follow-up part (1-based: `part` = 1 removes `more[0]`).
+#[tauri::command]
+fn delete_part(app: AppHandle, jobs: tauri::State<Jobs>, id: String, part: usize) -> Result<(), String> {
+  if part == 0 {
+    return Err("不能刪除第一章".into());
+  }
+  if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
+    return Err("這一課還在生成".into());
+  }
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  let idx = part - 1;
+  let removed = {
+    let Some(arr) = rec["more"].as_array_mut() else {
+      return Err("沒有可以撤銷的追問".into());
+    };
+    if idx >= arr.len() {
+      return Err("找不到這個追問".into());
+    }
+    arr.remove(idx)
+  };
+  // If we removed a chapter, also drop any names keyed past the new chapter count cleanly.
+  let _ = removed;
+  let total = rec["lesson"]["steps"].as_array().map_or(0, |a| a.len()) + more_steps(&rec);
+  let cur_step = rec["step"].as_u64().unwrap_or(0) as usize;
+  if total > 0 && cur_step >= total {
+    rec["step"] = json!(total - 1);
+  }
+  write_record(&app, &id, &rec)
 }
 
 #[tauri::command]
@@ -254,12 +1048,15 @@ async fn claude_status() -> Result<String, String> {
 }
 
 fn more_steps(rec: &Value) -> usize {
-  // what the learner pages through: a chapter's or extend's steps, or one text reply
-  rec["more"].as_array().map_or(0, |m| m.iter().map(|p| match p["mode"].as_str() {
-    Some("text") => 1,
-    Some("extend") => p["steps"].as_array().map_or(0, |a| a.len()),
-    _ => p["lesson"]["steps"].as_array().map_or(0, |a| a.len()),
-  }).sum())
+  rec["more"].as_array().map_or(0, |m| {
+    m.iter()
+      .map(|p| match p["mode"].as_str() {
+        Some("text") => 1,
+        Some("extend") => p["steps"].as_array().map_or(0, |a| a.len()),
+        _ => p["lesson"]["steps"].as_array().map_or(0, |a| a.len()),
+      })
+      .sum()
+  })
 }
 
 /// Adds one run's cost to the lesson's own (the first chapter, and the questions or plan before it).
@@ -275,36 +1072,130 @@ fn add_cost(total: &Value, c: &Value) -> Value {
   out
 }
 
+fn normalize_refs(refs: Option<Vec<String>>, known: &KnownRefs, max: usize) -> Result<Vec<String>, String> {
+  let mut out: Vec<String> = vec![];
+  for p in refs.unwrap_or_default() {
+    let target = ref_path(&p)?;
+    known.remember(&target);
+    let s = target.to_string_lossy().to_string();
+    if !out.iter().any(|x| x.eq_ignore_ascii_case(&s)) {
+      out.push(s);
+    }
+  }
+  if out.len() > max {
+    return Err(format!("最多附 {max} 個檔案或資料夾"));
+  }
+  Ok(out)
+}
+
 #[tauri::command]
-fn start_lesson(app: AppHandle, question: String, model: Option<String>, effort: Option<String>, ask_first: Option<bool>, refs: Option<Vec<String>>) -> Result<String, String> {
+fn start_lesson(
+  app: AppHandle,
+  known: tauri::State<KnownRefs>,
+  question: String,
+  model: Option<String>,
+  effort: Option<String>,
+  ask_first: Option<bool>,
+  refs: Option<Vec<String>>,
+  profile: Option<Value>,
+) -> Result<String, String> {
   let question = question.trim().to_string();
   if question.is_empty() {
     return Err("問題是空的".into());
   }
-  // Folders Claude may read for this lesson; fixed for its whole life, like its tools.
-  let mut dirs: Vec<String> = vec![];
-  for p in refs.unwrap_or_default() {
-    let d = ref_dir(&p)?.to_string_lossy().to_string();
-    if !dirs.iter().any(|x| x.eq_ignore_ascii_case(&d)) {
-      dirs.push(d);
+  let paths = normalize_refs(refs, &known, 16)?;
+  let id = format!("{:x}", now_ms());
+  let mut rec = json!({
+    "id": id,
+    "question": question,
+    "status": "generating",
+    "createdAt": now_ms() as u64,
+    "step": 0
+  });
+  if ask_first == Some(true) {
+    rec["askFirst"] = json!(true);
+  }
+  if !paths.is_empty() {
+    rec["refs"] = json!(paths);
+  }
+  if let Some(ref prof) = profile {
+    if prof.is_object() {
+      rec["profile"] = prof.clone();
     }
   }
-  if dirs.len() > 8 {
-    return Err("最多附 8 個資料夾".into());
+  write_record(&app, &id, &rec)?;
+  spawn_job(
+    app.clone(),
+    id.clone(),
+    json!({
+      "question": question,
+      "model": model,
+      "effort": effort,
+      "askFirst": ask_first.unwrap_or(false),
+      "refs": paths,
+      "profile": profile,
+    }),
+  );
+  Ok(id)
+}
+
+/// Retries a failed first chapter in place, keeping its original refs, answers, askFirst and profile.
+#[tauri::command]
+fn retry_lesson(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  model: Option<String>,
+  effort: Option<String>,
+) -> Result<(), String> {
+  if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
+    return Err("這一課還在生成".into());
   }
-  let id = format!("{:x}", now_ms());
-  let mut rec = json!({ "id": id, "question": question, "status": "generating", "createdAt": now_ms() as u64, "step": 0 });
-  if !dirs.is_empty() {
-    rec["refs"] = json!(dirs);
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  if rec["status"] != "error" || rec["lesson"].is_object() {
+    return Err("這一課目前不需要重試".into());
+  }
+  rec["status"] = json!("generating");
+  if let Some(o) = rec.as_object_mut() {
+    o.remove("error");
+    o.remove("draft");
   }
   write_record(&app, &id, &rec)?;
-  spawn_job(app.clone(), id.clone(), json!({ "question": question, "model": model, "effort": effort, "askFirst": ask_first.unwrap_or(false), "refs": dirs }));
-  Ok(id)
+
+  let req = if rec["answers"].is_array() {
+    json!({
+      "question": rec["question"],
+      "model": model,
+      "effort": effort,
+      "record": rec.clone(),
+      "answers": rec["answers"],
+      "profile": rec["profile"],
+    })
+  } else {
+    json!({
+      "question": rec["question"],
+      "model": model,
+      "effort": effort,
+      "askFirst": rec["askFirst"].as_bool().unwrap_or(false),
+      "refs": rec["refs"].as_array().cloned().unwrap_or_default(),
+      "profile": rec["profile"],
+    })
+  };
+  spawn_job(app.clone(), id, req);
+  Ok(())
 }
 
 /// Sends the learner's answers to the questions Claude asked (none: they skipped), and starts teaching.
 #[tauri::command]
-fn answer_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String, answers: Value, model: Option<String>, effort: Option<String>) -> Result<(), String> {
+fn answer_lesson(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  answers: Value,
+  model: Option<String>,
+  effort: Option<String>,
+) -> Result<(), String> {
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
   }
@@ -313,7 +1204,14 @@ fn answer_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String, answers: 
   if rec["status"] != "asking" {
     return Err("這一課沒有在等你回答".into());
   }
-  let req = json!({ "question": rec["question"], "model": model, "effort": effort, "record": rec.clone(), "answers": answers });
+  let req = json!({
+    "question": rec["question"],
+    "model": model,
+    "effort": effort,
+    "record": rec.clone(),
+    "answers": answers,
+    "profile": rec["profile"],
+  });
   rec["answers"] = answers;
   rec["status"] = json!("generating");
   write_record(&app, &id, &rec)?;
@@ -323,7 +1221,13 @@ fn answer_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String, answers: 
 
 /// Writes the rest of a course whose next chapter failed.
 #[tauri::command]
-fn continue_course(app: AppHandle, jobs: tauri::State<Jobs>, id: String, model: Option<String>, effort: Option<String>) -> Result<(), String> {
+fn continue_course(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  model: Option<String>,
+  effort: Option<String>,
+) -> Result<(), String> {
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
   }
@@ -334,17 +1238,35 @@ fn continue_course(app: AppHandle, jobs: tauri::State<Jobs>, id: String, model: 
   if rec["status"] != "ready" || written >= outline.len() || rec["pending"]["status"] == "generating" {
     return Err("這一課沒有要接著寫的章節".into());
   }
-  let req = json!({ "question": rec["question"], "model": model, "effort": effort, "record": rec.clone(), "course": true });
+  let req = json!({
+    "question": rec["question"],
+    "model": model,
+    "effort": effort,
+    "record": rec.clone(),
+    "course": true,
+    "profile": rec["profile"],
+  });
   rec["pending"] = json!({ "question": outline[written]["goal"], "status": "generating", "course": true });
   write_record(&app, &id, &rec)?;
   spawn_job(app.clone(), id, req);
   Ok(())
 }
 
-/// Asks a follow-up inside an existing lesson, while the learner reads `chapter`. Claude answers with
-/// a new chapter, more steps in that chapter, or a text reply; the answer is appended to `more`.
+/// Asks a follow-up inside an existing lesson, while the learner reads `chapter` / `step`.
 #[tauri::command]
-fn continue_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String, question: String, model: Option<String>, effort: Option<String>, chapter: Option<usize>) -> Result<(), String> {
+fn continue_lesson(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  known: tauri::State<KnownRefs>,
+  id: String,
+  question: String,
+  model: Option<String>,
+  effort: Option<String>,
+  chapter: Option<usize>,
+  step: Option<usize>,
+  quote: Option<String>,
+  refs: Option<Vec<String>>,
+) -> Result<(), String> {
   let question = question.trim().to_string();
   if question.is_empty() {
     return Err("問題是空的".into());
@@ -352,6 +1274,9 @@ fn continue_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String, questio
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
   }
+  let new_refs = normalize_refs(refs, &known, 8)?;
+  let clean_quote = quote.map(|q| q.trim().to_string()).filter(|q| !q.is_empty());
+
   let _g = records();
   let mut rec = read_record(&app, &id)?;
   if rec["pending"]["status"] == "generating" {
@@ -360,9 +1285,110 @@ fn continue_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String, questio
   if rec["status"] != "ready" {
     return Err("這一課還沒準備好".into());
   }
-  // The sidecar reads the lesson as it stood before this question: chapters, current visuals, session.
-  let req = json!({ "question": question, "model": model, "effort": effort, "record": rec.clone(), "at": chapter });
-  rec["pending"] = json!({ "question": question, "status": "generating", "at": chapter });
+  // Merge any newly attached files/images into the lesson's refs list so the sidecar allows reading them.
+  if !new_refs.is_empty() {
+    let mut merged: Vec<String> = rec["refs"]
+      .as_array()
+      .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+      .unwrap_or_default();
+    for p in &new_refs {
+      if !merged.iter().any(|x| x.eq_ignore_ascii_case(p)) {
+        merged.push(p.clone());
+      }
+    }
+    if merged.len() > 24 {
+      return Err("這堂課最多可累計附 24 個檔案或資料夾".into());
+    }
+    rec["refs"] = json!(merged);
+  }
+
+  let req = json!({
+    "question": question,
+    "model": model,
+    "effort": effort,
+    "record": rec.clone(),
+    "at": chapter,
+    "step": step,
+    "quote": clean_quote,
+    "newRefs": new_refs,
+    "profile": rec["profile"],
+  });
+  let mut pending = json!({ "question": question, "status": "generating", "at": chapter });
+  if let Some(st) = step {
+    pending["atStep"] = json!(st);
+  }
+  if let Some(ref q) = clean_quote {
+    pending["quote"] = json!(q);
+  }
+  if !new_refs.is_empty() {
+    pending["refs"] = json!(new_refs);
+  }
+  rec["pending"] = pending;
+  write_record(&app, &id, &rec)?;
+  spawn_job(app.clone(), id, req);
+  Ok(())
+}
+
+/// Regenerates an existing chapter (0-based) in place with a fresh visual/explanation.
+#[tauri::command]
+fn regenerate_chapter(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  chapter: usize,
+  instruction: Option<String>,
+  model: Option<String>,
+  effort: Option<String>,
+) -> Result<(), String> {
+  if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
+    return Err("這一課還在生成".into());
+  }
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  if rec["status"] != "ready" {
+    return Err("這一課還沒準備好".into());
+  }
+  if rec["pending"]["status"] == "generating" {
+    return Err("上一個生成還在進行中".into());
+  }
+
+  // Locate which part (0 = lesson, >= 1 = more[part - 1]) opened `chapter`.
+  let (replace_part, orig_question) = if chapter == 0 {
+    (0usize, rec["question"].as_str().unwrap_or("").to_string())
+  } else {
+    let mut found: Option<(usize, String)> = None;
+    let mut chap_idx = 0usize;
+    if let Some(more) = rec["more"].as_array() {
+      for (mi, p) in more.iter().enumerate() {
+        let mode = p["mode"].as_str().unwrap_or("chapter");
+        if mode == "chapter" && p["lesson"].is_object() {
+          chap_idx += 1;
+          if chap_idx == chapter {
+            found = Some((mi + 1, p["question"].as_str().unwrap_or("").to_string()));
+            break;
+          }
+        }
+      }
+    }
+    found.ok_or_else(|| format!("找不到第 {} 章", chapter + 1))?
+  };
+
+  let note = instruction.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+  let req = json!({
+    "question": orig_question,
+    "model": model,
+    "effort": effort,
+    "record": rec.clone(),
+    "at": chapter,
+    "regenerate": { "chapter": chapter, "replacePart": replace_part, "instruction": note },
+    "profile": rec["profile"],
+  });
+  rec["pending"] = json!({
+    "question": orig_question,
+    "status": "generating",
+    "at": chapter,
+    "replacePart": replace_part
+  });
   write_record(&app, &id, &rec)?;
   spawn_job(app.clone(), id, req);
   Ok(())
@@ -383,12 +1409,13 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
           log::error!("could not save error state: {e}");
         }
       }
-      let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "error", "message": msg }));
+      emit_lesson(&app2, json!({ "id": id2, "type": "error", "message": msg }));
     };
     let mut cmd = sidecar_command();
-    // Claude Code keeps each session's transcript under the folder it runs in; keep Unfold's together.
     match sessions_dir(&app2) {
-      Ok(d) => { cmd.current_dir(d); }
+      Ok(d) => {
+        cmd.current_dir(d);
+      }
       Err(e) => log::warn!("no sessions folder, using the default: {e}"),
     }
     if let Some(p) = claude_path() {
@@ -441,34 +1468,36 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
               log::warn!("could not save draft: {e}");
             }
           }
-          let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "partial", "lesson": ev["lesson"], "more": more }));
+          emit_lesson(&app2, json!({ "id": id2, "type": "partial", "lesson": ev["lesson"], "more": more }));
         }
         Some("ask") | Some("outline") => {
           let kind = ev["type"].as_str().unwrap_or_default();
           let saved = {
-          let _g = records();
-          match read_record(&app2, &id2) {
-            Ok(mut r) => {
-              match kind {
-                "ask" => {
-                  got_result = true;
-                  r["status"] = json!("asking");
-                  r["ask"] = ev["ask"].clone();
+            let _g = records();
+            match read_record(&app2, &id2) {
+              Ok(mut r) => {
+                match kind {
+                  "ask" => {
+                    got_result = true;
+                    r["status"] = json!("asking");
+                    r["ask"] = ev["ask"].clone();
+                  }
+                  _ => r["course"] = ev["course"].clone(),
                 }
-                _ => r["course"] = ev["course"].clone(),
+                if let Some(o) = r.as_object_mut() {
+                  o.remove("draft");
+                }
+                r["model"] = ev["model"].clone();
+                r["cost"] = add_cost(&r["cost"], &ev["cost"]);
+                write_record(&app2, &id2, &r).map_err(|e| format!("無法儲存課程：{e}"))
               }
-              if let Some(o) = r.as_object_mut() {
-                o.remove("draft");
-              }
-              r["model"] = ev["model"].clone();
-              r["cost"] = add_cost(&r["cost"], &ev["cost"]);
-              write_record(&app2, &id2, &r).map_err(|e| format!("無法儲存課程：{e}"))
+              Err(e) => Err(format!("課程紀錄不見了：{e}")),
             }
-            Err(e) => Err(format!("課程紀錄不見了：{e}")),
-          }
           };
           match saved {
-            Ok(()) => { let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "ready" })); }
+            Ok(()) => {
+              emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
+            }
             Err(m) => return fail(m),
           }
         }
@@ -481,43 +1510,99 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
             }
           }
         }
-        Some("lesson") | Some("part") => {
+        Some("replace") => {
           got_result = true;
           let saved = {
-          let _g = records();
-          match read_record(&app2, &id2) {
-            Ok(mut r) => {
-              if ev["type"] == "part" {
-                let mut part = ev["part"].clone();
-                part["model"] = ev["model"].clone();
-                part["cost"] = ev["cost"].clone();
-                match r["more"].as_array_mut() {
-                  Some(m) => m.push(part),
-                  None => r["more"] = json!([part]),
+            let _g = records();
+            match read_record(&app2, &id2) {
+              Ok(mut r) => {
+                let rp = ev["replacePart"].as_u64().unwrap_or(0) as usize;
+                if rp == 0 {
+                  r["lesson"] = ev["lesson"].clone();
+                  r["model"] = ev["model"].clone();
+                  r["cost"] = add_cost(&r["cost"], &ev["cost"]);
+                } else if let Some(more) = r["more"].as_array_mut() {
+                  if let Some(slot) = more.get_mut(rp - 1) {
+                    slot["lesson"] = ev["lesson"].clone();
+                    slot["suggestions"] = ev["lesson"]["suggestions"].clone();
+                    slot["model"] = ev["model"].clone();
+                    slot["cost"] = add_cost(&slot["cost"], &ev["cost"]);
+                  }
                 }
                 if let Some(o) = r.as_object_mut() {
                   o.remove("pending");
                 }
-              } else {
-                r["status"] = json!("ready");
-                r["lesson"] = ev["lesson"].clone();
-                if let Some(o) = r.as_object_mut() {
-                  o.remove("draft");
+                // Clamp step in case the rewritten chapter has fewer steps.
+                let total = r["lesson"]["steps"].as_array().map_or(0, |a| a.len()) + more_steps(&r);
+                let cur_step = r["step"].as_u64().unwrap_or(0) as usize;
+                if total > 0 && cur_step >= total {
+                  r["step"] = json!(total - 1);
                 }
-                r["model"] = ev["model"].clone();
-                r["cost"] = add_cost(&r["cost"], &ev["cost"]);
+                write_record(&app2, &id2, &r).map_err(|e| format!("無法儲存課程：{e}"))
               }
-              // a course goes straight on to its next chapter
-              if ev["next"].is_object() {
-                r["pending"] = json!({ "question": ev["next"]["question"], "status": "generating", "at": ev["next"]["at"], "course": true });
-              }
-              write_record(&app2, &id2, &r).map_err(|e| format!("無法儲存課程：{e}"))
+              Err(e) => Err(format!("課程紀錄不見了：{e}")),
             }
-            Err(e) => Err(format!("課程紀錄不見了：{e}")),
-          }
           };
           match saved {
-            Ok(()) => { let _ = app2.emit("lesson-event", json!({ "id": id2, "type": "ready" })); }
+            Ok(()) => {
+              emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
+            }
+            Err(m) => return fail(m),
+          }
+        }
+        Some("lesson") | Some("part") => {
+          got_result = true;
+          let saved = {
+            let _g = records();
+            match read_record(&app2, &id2) {
+              Ok(mut r) => {
+                if ev["type"] == "part" {
+                  let mut part = ev["part"].clone();
+                  part["model"] = ev["model"].clone();
+                  part["cost"] = ev["cost"].clone();
+                  // Carry over pending quote / attachments / atStep metadata onto the saved part.
+                  if r["pending"]["quote"].is_string() && !part["quote"].is_string() {
+                    part["quote"] = r["pending"]["quote"].clone();
+                  }
+                  if r["pending"]["refs"].is_array() && !part["refs"].is_array() {
+                    part["refs"] = r["pending"]["refs"].clone();
+                  }
+                  if r["pending"]["atStep"].is_number() && !part["atStep"].is_number() {
+                    part["atStep"] = r["pending"]["atStep"].clone();
+                  }
+                  match r["more"].as_array_mut() {
+                    Some(m) => m.push(part),
+                    None => r["more"] = json!([part]),
+                  }
+                  if let Some(o) = r.as_object_mut() {
+                    o.remove("pending");
+                  }
+                } else {
+                  r["status"] = json!("ready");
+                  r["lesson"] = ev["lesson"].clone();
+                  if let Some(o) = r.as_object_mut() {
+                    o.remove("draft");
+                  }
+                  r["model"] = ev["model"].clone();
+                  r["cost"] = add_cost(&r["cost"], &ev["cost"]);
+                }
+                if ev["next"].is_object() {
+                  r["pending"] = json!({
+                    "question": ev["next"]["question"],
+                    "status": "generating",
+                    "at": ev["next"]["at"],
+                    "course": true
+                  });
+                }
+                write_record(&app2, &id2, &r).map_err(|e| format!("無法儲存課程：{e}"))
+              }
+              Err(e) => Err(format!("課程紀錄不見了：{e}")),
+            }
+          };
+          match saved {
+            Ok(()) => {
+              emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
+            }
             Err(m) => return fail(m),
           }
         }
@@ -528,7 +1613,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
         _ => {
           let mut e = ev.clone();
           e["id"] = json!(id2);
-          let _ = app2.emit("lesson-event", e);
+          emit_lesson(&app2, e);
         }
       }
     }
@@ -549,17 +1634,38 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
   });
 }
 
+/// Runs this window's commands, then tells the other windows and devices about what changed.
+/// Synchronous commands have finished by the time the handler returns.
+fn with_notify<F>(handler: F) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static
+where
+  F: Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
+{
+  move |invoke| {
+    let cmd = invoke.message.command().to_string();
+    let app = invoke.message.webview().app_handle().clone();
+    let args = match invoke.message.payload() {
+      tauri::ipc::InvokeBody::Json(v) => v.clone(),
+      _ => Value::Null,
+    };
+    let handled = handler(invoke);
+    after_call(&app, &cmd, &args);
+    handled
+  }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .manage(Jobs::default())
+    .manage(KnownRefs::default())
+    .manage(remote::Remote::default())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())
     .setup(|app| {
-      // A lesson left "generating" by a previous run can never finish; mark it so the UI can offer a retry.
       let handle = app.handle().clone();
+      library::boot(&handle);
       if let Ok(dir) = lessons_dir(&handle) {
         if let Ok(entries) = fs::read_dir(dir) {
           for entry in entries.flatten() {
@@ -577,9 +1683,52 @@ pub fn run() {
           }
         }
       }
+      remote::boot(&handle);
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![open_link, inspect_ref, list_lessons, get_lesson, set_progress, rename_chapter, delete_lesson, claude_status, start_lesson, answer_lesson, continue_lesson, continue_course, cancel_lesson])
+    .invoke_handler(with_notify(tauri::generate_handler![
+      open_link,
+      inspect_ref,
+      save_clipboard_image,
+      open_path,
+      reveal_path,
+      list_folders,
+      create_folder,
+      rename_folder,
+      delete_folder,
+      list_lessons,
+      search_lessons,
+      get_lesson,
+      set_progress,
+      save_quiz,
+      update_lesson_meta,
+      rename_chapter,
+      delete_lesson,
+      delete_part,
+      dismiss_pending,
+      claude_status,
+      start_lesson,
+      retry_lesson,
+      answer_lesson,
+      continue_lesson,
+      continue_course,
+      regenerate_chapter,
+      cancel_lesson,
+      remote::remote_status,
+      remote::remote_configure,
+      remote::remote_set_password,
+      remote::remote_sign_out_all,
+      library::get_settings,
+      library::set_settings,
+      library::library_status,
+      library::library_set_dir,
+      library::library_git_status,
+      library::library_git_init,
+      library::library_git_remote,
+      library::library_git,
+      library::export_lessons,
+      library::import_lessons
+    ]))
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
 }

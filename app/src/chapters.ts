@@ -16,6 +16,10 @@ export interface Item {
   part: number;
   /** set on the first item of a follow-up: the question it answers */
   asked?: string;
+  /** set on the first item of a follow-up: the highlighted snippet quoted */
+  quote?: string;
+  /** set on the first item of a follow-up: newly attached files/images */
+  attachments?: string[];
   /** set on the last item of an answer: the reference files read to write it */
   sources?: string[];
   /** index among all items */
@@ -29,6 +33,8 @@ export interface Chapter {
   written: string;
   /** the question that opened the chapter (a planned course chapter: its goal) */
   question: string;
+  /** the part index (0 = lesson, >= 1 = more[part - 1]) that created this chapter */
+  part: number;
   /** one of the course's planned chapters, not opened by a question */
   planned?: boolean;
   /** still being written: only the steps finished so far, played while the rest arrives */
@@ -97,15 +103,15 @@ export function chaptersOf(r: LessonRecord, live = false): Chapter[] {
   const first = r.lesson ?? (live && r.status === 'generating' ? playable(r.draft) : undefined);
   if (!first) return [];
   const parts: (Part & { live?: boolean })[] = [{ question: r.question, mode: 'chapter', lesson: first, live: !r.lesson }, ...(r.more ?? [])];
-  const pend = live && r.lesson && r.pending?.status === 'generating' ? playable(r.pending.draft) : undefined;
-  if (pend) parts.push({ question: r.pending!.question, mode: 'chapter', lesson: pend, course: r.pending!.course, live: true });
+  const pend = live && r.lesson && r.pending?.status === 'generating' && r.pending.replacePart == null ? playable(r.pending.draft) : undefined;
+  if (pend) parts.push({ question: r.pending!.question, mode: 'chapter', lesson: pend, course: r.pending!.course, quote: r.pending!.quote, refs: r.pending!.refs, live: true });
   parts.forEach((p, part) => {
     const mode = modeOf(p);
     if (mode === 'chapter' && p.lesson) {
       const c = out.length;
       const L = p.lesson;
       const ch: Chapter = {
-        title: r.names?.[c] || L.title, written: L.title, question: p.question, planned: p.course, ...(p.live ? { live: true } : {}),
+        title: r.names?.[c] || L.title, written: L.title, question: p.question, part, planned: p.course, ...(p.live ? { live: true } : {}),
         versions: [], from: [], steps: [], tasks: [], boards: [], items: [],
       };
       // saved before scenes existed: one visual for every step, and one task
@@ -113,7 +119,11 @@ export function chaptersOf(r: LessonRecord, live = false): Chapter[] {
       addSteps(ch, L.steps, (st, local, version) => ({ kind: 'step', text: st.text, chapter: c, local, version, part, i: 0 }));
       if (L.task) ch.tasks = ch.tasks.map((t) => t || L.task!);
       out.push(ch);
-      if (part > 0 && !p.course) ch.items[0].asked = p.question;
+      if (part > 0 && !p.course) {
+        ch.items[0].asked = p.question;
+        if (p.quote) ch.items[0].quote = p.quote;
+        if (p.refs?.length) ch.items[0].attachments = p.refs;
+      }
       if (L.sources?.length) ch.items[ch.items.length - 1].sources = L.sources;
       return;
     }
@@ -128,10 +138,17 @@ export function chaptersOf(r: LessonRecord, live = false): Chapter[] {
       addSteps(ch, p.steps, (st, local, version) => ({ kind: 'step', text: st.text, chapter: c, local, version, part, i: 0 }));
       if (task) for (let k = first; k < ch.steps.length; k++) if (!ch.steps[k].task) ch.tasks[k] = task;
       ch.items[first].asked = p.question;
+      if (p.quote) ch.items[first].quote = p.quote;
+      if (p.refs?.length) ch.items[first].attachments = p.refs;
       if (p.sources?.length) ch.items[ch.items.length - 1].sources = p.sources;
     } else if (mode === 'text' && p.text) {
       const last = ch.items[ch.items.length - 1];
-      ch.items.push({ kind: 'text', text: p.text, chapter: c, local: last.local, version: last.version, part, asked: p.question, i: 0, ...(p.sources?.length ? { sources: p.sources } : {}) });
+      ch.items.push({
+        kind: 'text', text: p.text, chapter: c, local: last.local, version: last.version, part, asked: p.question, i: 0,
+        ...(p.quote ? { quote: p.quote } : {}),
+        ...(p.refs?.length ? { attachments: p.refs } : {}),
+        ...(p.sources?.length ? { sources: p.sources } : {}),
+      });
     }
   });
   let i = 0;

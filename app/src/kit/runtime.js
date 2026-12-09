@@ -40,8 +40,14 @@
   // ---------- steps & live theme ----------
   const handlers = [];
   const replayHandlers = [];
+  const quizHydrators = [];
   U.step = -1;
   U.onStep = (fn) => { handlers.push(fn); if (U.step >= 0) safe(fn, U.step, false); };
+  addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const sel = String((window.getSelection && window.getSelection()) || '').trim();
+    try { parent.postMessage({ type: 'widget-contextmenu', x: e.clientX, y: e.clientY, selection: sel }, '*'); } catch (_) {}
+  });
   const go = (index, animate) => {
     U.finish();
     U.step = index;
@@ -65,6 +71,7 @@
     if (!d) return;
     if (d.type === 'step') go(d.index | 0, !!d.animate);
     else if (d.type === 'theme') applyTheme(d.vars);
+    else if (d.type === 'quiz-state') quizHydrators.forEach((fn) => safe(fn, d.state || {}));
     else if (d.type === 'replay') {
       const idx = d.index != null ? d.index | 0 : Math.max(0, U.step);
       if (replayHandlers.length) replayHandlers.forEach((fn) => safe(fn, idx));
@@ -375,6 +382,13 @@
   .u-qbtn.pri:disabled{opacity:.42;cursor:default}
   .u-qbtn.ghost{background:var(--sub);color:var(--fg-2);font-weight:500}
   .u-qbtn.ghost:hover{background:var(--hover);color:var(--fg)}
+  .u-qbtn.ask{background:var(--acc-soft);color:var(--acc-ink,var(--acc));font-weight:600}
+  .u-qbtn.ask:hover{filter:brightness(.97);transform:translateY(-1px)}
+  .u-qnav-r{display:flex;align-items:center;gap:8px}
+  .u-qwrong{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:0;cursor:pointer;background:var(--acc-soft);color:var(--acc-ink,var(--acc));transition:filter .15s,transform .15s}
+  .u-qwrong:hover{filter:brightness(.96);transform:translateY(-1px)}
+  .u-math{display:inline-block;vertical-align:middle}
+  .u-math-block{display:block;text-align:center;margin:6px 0;font-size:1.08em}
   .u-qhint{font-size:13px;color:var(--fg-2);background:var(--sub);padding:9px 13px;border-radius:var(--u-r-s);line-height:1.55;animation:u-pop .22s ease both}
   .u-qexp{font-size:13.5px;line-height:1.65;color:var(--fg);background:var(--sub);padding:12px 14px;border-radius:var(--u-r-s);box-shadow:inset 3px 0 0 var(--acc);animation:u-pop .26s ease both}
   .u-qexp.bad{box-shadow:inset 3px 0 0 var(--u-bad)}
@@ -430,9 +444,27 @@
   const put = (reg, id, n) => { if (id == null) return; n.setAttribute('data-u', ''); (reg[id] = reg[id] || []).push(n); };
   const h = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const md = (s) => esc(s)
-    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/`([^`]+)`/g, '<code class="u-code-inline">$1</code>');
+  const md = (s) => {
+    let raw = String(s == null ? '' : s);
+    const mathMap = window.__UNFOLD_MATH;
+    const slots = [];
+    if (mathMap && raw.includes('$')) {
+      const keys = Object.keys(mathMap).sort((a, b) => b.length - a.length);
+      for (const k of keys) {
+        if (!raw.includes(k)) continue;
+        const idx = slots.length;
+        slots.push(mathMap[k]);
+        raw = raw.split(k).join(`\uE000${idx}\uE001`);
+      }
+    }
+    let out = esc(raw)
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/`([^`]+)`/g, '<code class="u-code-inline">$1</code>');
+    if (slots.length) {
+      out = out.replace(/\uE000(\d+)\uE001/g, (_, n) => slots[Number(n)] || '');
+    }
+    return out;
+  };
   function sized(box, draw) {
     let last = '';
     const run = () => {
@@ -1546,6 +1578,37 @@
     let cur = 0;
     const LETTERS = 'ABCDEFGH';
 
+    const serialize = () => {
+      const out = {};
+      qs.forEach((q, k) => {
+        const st = state[k];
+        if (st.picked.size || st.checked) {
+          out[q.id] = { picked: [...st.picked].sort((a, b) => a - b), checked: st.checked, ok: st.ok };
+        }
+      });
+      return out;
+    };
+    const emitUpdate = () => {
+      try { parent.postMessage({ type: 'quiz-update', state: serialize() }, '*'); } catch (_) {}
+    };
+    const emitAsk = (questionIds) => {
+      try { parent.postMessage({ type: 'quiz-ask', questionIds }, '*'); } catch (_) {}
+    };
+    const hydrate = (saved) => {
+      if (!saved || typeof saved !== 'object') return;
+      let changed = false;
+      qs.forEach((q, k) => {
+        const entry = saved[q.id];
+        if (!entry) return;
+        state[k].picked = new Set(Array.isArray(entry.picked) ? entry.picked : []);
+        state[k].checked = !!entry.checked;
+        state[k].ok = !!entry.ok;
+        changed = true;
+      });
+      if (changed) render();
+    };
+    quizHydrators.push(hydrate);
+
     const render = () => {
       box.innerHTML = '';
       if (!qs.length) return;
@@ -1553,6 +1616,7 @@
       const st = state[cur];
       const multi = (q.answer || []).length > 1;
       const ansSet = new Set(q.answer || []);
+      const wrongIds = qs.filter((_, k) => state[k].checked && !state[k].ok).map((x) => x.id);
 
       if (qs.length > 1) {
         const nav = h('div', 'u-qnav');
@@ -1567,9 +1631,16 @@
         });
         const done = state.filter((s) => s.checked).length;
         const rightCount = state.filter((s) => s.checked && s.ok).length;
-        const score = h('span', 'u-qscore', done ? `已答對 ${rightCount} / ${qs.length}` : `共 ${qs.length} 題`);
+        const rightBox = h('div', 'u-qnav-r');
+        rightBox.appendChild(h('span', 'u-qscore', done ? `已答對 ${rightCount} / ${qs.length}` : `共 ${qs.length} 題`));
+        if (wrongIds.length > 0) {
+          const askWrong = h('button', 'u-qwrong', `針對答錯的 ${wrongIds.length} 題再講一次`);
+          askWrong.type = 'button';
+          askWrong.addEventListener('click', () => emitAsk(wrongIds));
+          rightBox.appendChild(askWrong);
+        }
         nav.appendChild(tabs);
-        nav.appendChild(score);
+        nav.appendChild(rightBox);
         box.appendChild(nav);
       }
 
@@ -1595,6 +1666,7 @@
         btn.addEventListener('click', () => {
           if (multi) { if (st.picked.has(oi)) st.picked.delete(oi); else st.picked.add(oi); }
           else { st.picked.clear(); st.picked.add(oi); }
+          emitUpdate();
           render();
         });
         list.appendChild(btn);
@@ -1613,6 +1685,7 @@
         checkBtn.addEventListener('click', () => {
           st.checked = true;
           st.ok = st.picked.size === ansSet.size && [...ansSet].every((x) => st.picked.has(x));
+          emitUpdate();
           render();
         });
         act.appendChild(checkBtn);
@@ -1627,9 +1700,16 @@
         retryBtn.type = 'button';
         retryBtn.addEventListener('click', () => {
           st.picked.clear(); st.checked = false; st.ok = false;
+          emitUpdate();
           render();
         });
         act.appendChild(retryBtn);
+        if (!st.ok) {
+          const askBtn = h('button', 'u-qbtn ask', '請 Claude 解說這題');
+          askBtn.type = 'button';
+          askBtn.addEventListener('click', () => emitAsk([q.id]));
+          act.appendChild(askBtn);
+        }
         if (cur < qs.length - 1) {
           const nextBtn = h('button', 'u-qbtn pri', '下一題');
           nextBtn.type = 'button';
@@ -1644,6 +1724,8 @@
       }
       box.appendChild(card);
     };
+
+    if (window.__UNFOLD_QUIZ_STATE) hydrate(window.__UNFOLD_QUIZ_STATE);
 
     const apply = (i) => {
       const s = steps && steps[i];

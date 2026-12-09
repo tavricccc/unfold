@@ -1,10 +1,18 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { api } from '../api';
+import {
+  Fragment, useCallback, useEffect, useMemo, useRef, useState,
+  type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
+} from 'react';
+import { api, inferRefKind, type FollowOpts, type Ref } from '../api';
 import { Composer } from '../components/Composer';
+import { useContextMenu, type MenuItem } from '../components/ContextMenu';
 import { GenPicker } from '../components/GenPicker';
-import { Icon, rich } from '../icons';
+import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
+import { Icon, rich, stripRich } from '../icons';
 import { chaptersOf, courseWritten, itemsOf, lastSuggestions, sceneOf, type Chapter, type Item } from '../chapters';
-import { KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft, type KitKind, type LessonRecord, type Step, type Widget } from '../lesson';
+import {
+  KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
+  type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
+} from '../lesson';
 import { kitBody } from '../kit/doc';
 import { DEFAULT_NARR_WIDTH, EFFORT_LABEL, MAX_NARR_WIDTH, MIN_NARR_WIDTH, MODEL_LABEL, type Gen, type Settings } from '../settings';
 import { BubbleSort } from '../widgets/BubbleSort';
@@ -15,19 +23,21 @@ import type { WidgetHandle } from '../widgets/types';
 /**
  * A lesson reads as one narration beside its visual: the paragraph being read is bright, the ones
  * before it fade, the next one shows faintly. A follow-up's answer lands where Claude chose: a new
- * chapter, more steps in the chapter being read, or a text reply in it. Chapters other than the
- * current one fold into a row; the chapter menu and the progress ticks jump anywhere.
+ * chapter, more steps in the chapter being read, or a text reply in it.
  */
-export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDelete, onHome }: {
+export function LessonView({ id, initialStep, gen, settings, update, onAsk, onProgress, onDelete, onHome, onNotify }: {
   id: string;
+  initialStep?: number;
   gen: Gen;
   settings?: Settings;
   update?: (p: Partial<Settings>) => void;
-  onAsk: (q: string) => void;
+  onAsk: (q: string, refs?: string[]) => void;
   onProgress: () => void;
   onDelete?: (id: string) => void;
   onHome?: () => void;
+  onNotify?: (text: string, tone?: 'info' | 'ok' | 'err') => void;
 }) {
+  const ctx = useContextMenu();
   const [rec, setRec] = useState<LessonRecord | null>(null);
   const [loadError, setLoadError] = useState('');
   const [status, setStatus] = useState('正在讀你的問題…');
@@ -36,30 +46,49 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
   const [stageDirty, setStageDirty] = useState(false);
   const [stageExpanded, setStageExpanded] = useState(false);
   const [draggingSplit, setDraggingSplit] = useState(false);
+  const [draggingFile, setDraggingFile] = useState(false);
+  const [quote, setQuote] = useState('');
+  const [followRefs, setFollowRefs] = useState<Ref[]>([]);
+  const [focusSignal, setFocusSignal] = useState(0);
+  const [selPop, setSelPop] = useState<{ text: string; left: number; top: number } | null>(null);
   const widget = useRef<WidgetHandle>(null);
   const narr = useRef<HTMLDivElement>(null);
+  const stageEl = useRef<HTMLDivElement>(null);
+  const appliedInitial = useRef(false);
   /** the part a follow-up will be written as; the view moves to its first item when it arrives */
   const jump = useRef<number | null>(null);
+
+  const reportErr = useCallback((msg: string) => {
+    onNotify ? onNotify(msg, 'err') : setStatus(msg);
+  }, [onNotify]);
 
   const load = useCallback(() => {
     api.getLesson(id).then((r) => {
       setRec(r);
       const j = jump.current;
-      const landed = j == null || r.pending ? undefined : itemsOf(chaptersOf(r)).find((it) => it.part === j);
+      const allItems = itemsOf(chaptersOf(r));
+      const landed = j == null || r.pending ? undefined : allItems.find((it) => it.part === j);
       if (landed) {
         jump.current = null;
         setStep(landed.i); setAnimate(true);
         api.setProgress(id, landed.i).then(onProgress, (e) => console.error('save progress failed', e));
+      } else if (!appliedInitial.current && initialStep != null && allItems.length > 0) {
+        appliedInitial.current = true;
+        const target = Math.max(0, Math.min(initialStep, allItems.length - 1));
+        setStep(target); setAnimate(false);
+        api.setProgress(id, target).then(onProgress, (e) => console.error('save progress failed', e));
       } else {
         if (r.pending?.status !== 'generating') jump.current = null;
-        setStep(r.step); setAnimate(false);
+        const clamped = allItems.length ? Math.min(r.step, allItems.length - 1) : r.step;
+        setStep(clamped); setAnimate(false);
       }
     }, (e) => setLoadError(String(e)));
-  }, [id, onProgress]);
+  }, [id, initialStep, onProgress]);
 
   useEffect(() => {
     load();
     return api.onLessonEvent((e) => {
+      if (e.type === 'resync') return load();
       if (e.id !== id) return;
       if (e.type === 'status') setStatus(e.text);
       else if (e.type === 'partial') setRec((r) => {
@@ -70,6 +99,23 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
     });
   }, [id, load]);
 
+  const pushFollowRefs = useCallback((got: Ref[]) => {
+    setFollowRefs((cur) => [...cur, ...got.filter((g) => !cur.some((c) => c.path.toLowerCase() === g.path.toLowerCase()))].slice(0, 8));
+  }, []);
+
+  const attachFollowPaths = useCallback(async (paths: string[]) => {
+    const got: Ref[] = [];
+    for (const p of paths) {
+      try { got.push(await api.inspectRef(p)); } catch (e) { reportErr(`沒辦法附上：${e}`); }
+    }
+    if (got.length) pushFollowRefs(got);
+  }, [pushFollowRefs, reportErr]);
+
+  useEffect(() => api.onDrop((e) => {
+    setDraggingFile(e.phase === 'over');
+    if (e.phase === 'drop' && e.paths.length) void attachFollowPaths(e.paths);
+  }), [attachFollowPaths]);
+
   // a chapter still being written plays as far as it is written
   const chs = rec ? chaptersOf(rec, true) : [];
   const flat = itemsOf(chs);
@@ -79,15 +125,29 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
     if (n < 0 || n >= total) return;
     setAnimate(anim);
     setStep(n);
+    setSelPop(null);
     api.setProgress(id, n).then(onProgress, (e) => console.error('save progress failed', e));
   }, [id, total, onProgress]);
 
   const parts = 1 + (rec?.more?.length ?? 0);
-  const follow = useCallback((q: string, chapter: number) => {
+  const cur = flat[Math.min(step, Math.max(0, total - 1))];
+
+  const follow = useCallback((q: string, chapter: number, extra?: FollowOpts) => {
     jump.current = parts;
     setStatus('正在讀你的追問…');
-    api.continueLesson(id, q, gen, chapter).then(load, (e) => { jump.current = null; setStatus(`沒辦法追問：${e}`); load(); });
-  }, [id, gen, parts, load]);
+    const opts: FollowOpts = {
+      step: extra?.step ?? cur?.local,
+      quote: extra?.quote ?? (quote.trim() || undefined),
+      refs: extra?.refs ?? (followRefs.length ? followRefs.map((r) => r.path) : undefined),
+    };
+    setQuote('');
+    setFollowRefs([]);
+    api.continueLesson(id, q, gen, chapter, opts).then(load, (e) => {
+      jump.current = null;
+      reportErr(`沒辦法追問：${e}`);
+      load();
+    });
+  }, [id, gen, parts, cur?.local, quote, followRefs, load, reportErr]);
 
   // a follow-up written as a new chapter is opened as soon as its first steps can be played
   const liveLanding = jump.current == null ? undefined : flat.find((it) => it.part === jump.current);
@@ -103,7 +163,6 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
     else go(step + 1, true);
   }, [go, step]);
   const prev = useCallback(() => go(step - 1, false), [go, step]);
-  const cur = flat[Math.min(step, total - 1)];
   const toChapter = useCallback((c: number) => {
     const first = chs[c]?.items[0];
     if (first) go(first.i, false);
@@ -133,10 +192,9 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [next, prev, toChapter, replay, cur, chs, rec?.status, stageExpanded]);
+  }, [next, prev, toChapter, replay, cur, chs, rec?.status, stageExpanded, total]);
 
-  // The narration moves by scrolling: the wheel steps through it, and whatever brings a new
-  // paragraph in (the wheel, 繼續, a key, a click) glides it to the bottom of the column.
+  // The narration moves by scrolling: the wheel steps through it.
   const wheel = useRef({ acc: 0, until: 0 });
   useEffect(() => {
     const el = narr.current;
@@ -156,12 +214,38 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
     return () => el.removeEventListener('wheel', onWheel);
   }, [next, prev, rec?.status]);
 
-  // Nothing past the next paragraph is rendered, so the newest text is always at the end: keep the
-  // column pinned to its bottom.
+  // Keep the narration column pinned to its bottom when the active step advances.
   useEffect(() => {
     const box = narr.current;
     box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [step, rec]);
+
+  // Floating "針對這段追問" button when highlighting text in narration or board
+  const updateSelectionPop = useCallback(() => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { setSelPop(null); return; }
+    const txt = sel.toString().trim();
+    if (txt.length < 2) { setSelPop(null); return; }
+    const range = sel.getRangeAt(0);
+    const anc = range.commonAncestorContainer;
+    const el = anc instanceof Element ? anc : anc.parentElement;
+    if (!el || (!narr.current?.contains(el) && !el.closest('.board'))) { setSelPop(null); return; }
+    const rect = range.getBoundingClientRect();
+    if (rect.width < 2 && rect.height < 2) { setSelPop(null); return; }
+    const left = Math.max(110, Math.min(window.innerWidth - 110, rect.left + rect.width / 2));
+    const top = Math.max(54, rect.top - 10);
+    setSelPop({ text: txt.slice(0, 280), left, top });
+  }, []);
+
+  useEffect(() => {
+    const onUp = () => requestAnimationFrame(updateSelectionPop);
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest('.sel-pop')) setSelPop(null);
+    };
+    addEventListener('mouseup', onUp);
+    addEventListener('mousedown', onDown);
+    return () => { removeEventListener('mouseup', onUp); removeEventListener('mousedown', onDown); };
+  }, [updateSelectionPop]);
 
   // Reset dirty state when switching chapter/version
   const widgetKey = cur ? `${cur.chapter}-${cur.version}` : '';
@@ -189,22 +273,55 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
     addEventListener('pointercancel', onUp);
   };
 
+  const askWithQuote = useCallback((text: string) => {
+    setQuote(text.trim().slice(0, 280));
+    setSelPop(null);
+    window.getSelection()?.removeAllRanges();
+    setStageExpanded(false);
+    setFocusSignal((n) => n + 1);
+  }, []);
+
+  const pickFollowFiles = () => api.pickFiles().then(attachFollowPaths, (e) => reportErr(`沒辦法開啟檔案：${e}`));
+  const pasteFollowImage = async (b64: string, ext: string, name?: string) => {
+    try {
+      const ref = await api.saveClipboardImage(b64, ext, name);
+      pushFollowRefs([ref]);
+    } catch (e) {
+      reportErr(`沒辦法貼上圖片：${e}`);
+    }
+  };
+
   if (loadError) return <main className="panel plain view-in"><header className="bar" /><div className="empty">讀不到這一課：{loadError}</div></main>;
   if (!rec) return <main className="panel plain"><header className="bar" /></main>;
 
-  const stop = () => api.cancelLesson(id).catch((e) => setStatus(`停不下來：${e}`));
+  const stop = () => api.cancelLesson(id).catch((e) => reportErr(`停不下來：${e}`));
   const foot = <GenFoot gen={gen} settings={settings} update={update} cost={costOf(rec)} />;
-  const resumeCourse = () => { setStatus('正在接著寫…'); api.continueCourse(id, gen).then(load, (e) => setStatus(`沒辦法接著寫：${e}`)); };
+  const resumeCourse = () => { setStatus('正在接著寫…'); api.continueCourse(id, gen).then(load, (e) => reportErr(`沒辦法接著寫：${e}`)); };
+  const retryFirst = () => { setStatus('正在重新準備這一課…'); api.retryLesson(id, gen).then(load, (e) => { reportErr(`沒辦法重試：${e}`); load(); }); };
+  const regenerate = (chapter: number) => {
+    setStatus('正在重新生成這一章…');
+    api.regenerateChapter(id, chapter, gen).then(load, (e) => { reportErr(`沒辦法重新生成：${e}`); load(); });
+  };
+  const removePart = (part: number) => {
+    api.deletePart(id, part).then(() => {
+      onNotify?.('已撤銷追問內容', 'ok');
+      load();
+      onProgress();
+    }, (e) => reportErr(`沒辦法撤銷：${e}`));
+  };
+  const dismissPending = () => {
+    api.dismissPending(id).then(() => { load(); onProgress(); }, (e) => reportErr(`沒辦法關閉：${e}`));
+  };
 
   // Claude asked before teaching: the learner answers (or skips) here.
   if (rec.status === 'asking' && rec.ask) {
     const send = (answers: Answer[]) => {
       setStatus(answers.length ? '正在讀你的回答…' : '正在想怎麼教…');
-      api.answerLesson(id, answers, gen).then(load, (e) => setStatus(`沒辦法開始：${e}`));
+      api.answerLesson(id, answers, gen).then(load, (e) => reportErr(`沒辦法開始：${e}`));
     };
     return (
       <main className="panel view-in">
-        <header className="bar"><div className="crumb"><b>開始之前</b></div></header>
+        <header className="bar"><div className="crumb"><b>開始之前</b></div><Refs refs={rec.refs} onError={reportErr} /></header>
         <div className="qbody">
           <QuestionCard key={id} question={rec.question} ask={rec.ask} onSend={send} />
         </div>
@@ -224,7 +341,7 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
             {d?.crumbs?.map((c) => <Fragment key={c}>{c}<Icon.chevron /></Fragment>)}
             <b>{failed ? '沒有生成成功' : '正在準備這一課'}</b>
           </div>
-          <Refs refs={rec.refs} />
+          <Refs refs={rec.refs} onError={reportErr} />
         </header>
         <div className="body">
           <div className="narr" ref={narr}><div className="narr-in">
@@ -239,7 +356,7 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
               <div className="empty">
                 <p>{rec.error}</p>
                 <div className="empty-act">
-                  <button type="button" className="btn" onClick={() => onAsk(rec.question)}><Icon.retry />再試一次</button>
+                  <button type="button" className="btn" onClick={retryFirst}><Icon.retry />再試一次</button>
                   {onDelete && <button type="button" className="btn danger" onClick={() => onDelete(id)}><Icon.trash />刪除這堂課</button>}
                 </div>
               </div>
@@ -252,33 +369,106 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
   }
 
   const crumbs = rec.lesson?.crumbs ?? rec.draft?.crumbs ?? [];
-  const short = (rec.course?.title ?? chs[0].written).split(/[：:]/)[0];
+  const short = (rec.customTitle ?? rec.course?.title ?? chs[0].written).split(/[：:]/)[0];
   const ch = chs[cur.chapter];
   const pend = rec.pending;
   const writing = rec.status === 'generating' || pend?.status === 'generating';
+  const replacingThis = pend?.replacePart != null && pend.at === cur.chapter;
   /** the chapter being written already plays as the last chapter */
   const liveTail = !!chs[chs.length - 1].live;
   const liveDraft = !rec.lesson ? rec.draft : liveTail ? pend?.draft : undefined;
   const pendAt = Math.min(pend?.at ?? chs.length - 1, chs.length - 1);
   const atEnd = ch.items[ch.items.length - 1].i <= step + 1;
-  const shownPend = !!pend && !liveTail && pendAt === cur.chapter && atEnd;
+  const shownPend = !!pend && pend.replacePart == null && !liveTail && pendAt === cur.chapter && atEnd;
   const drafting = (shownPend || (liveTail && !!rec.lesson)) && !!pend?.course;
   const writtenCourse = courseWritten(rec);
   const todo = rec.course ? rec.course.outline.slice(writtenCourse + (drafting ? 1 : 0)) : [];
   const allUnwritten = rec.course ? rec.course.outline.slice(writtenCourse + (liveTail && pend?.course ? 1 : 0)) : [];
   const after = flat[step + 1];
   const scene = sceneOf(ch, cur.version);
-  const rename = (name: string) => api.renameChapter(id, cur.chapter, name).then(load, (e) => setStatus(`沒辦法改名：${e}`));
+  const rename = (name: string) => api.renameChapter(id, cur.chapter, name).then(load, (e) => reportErr(`沒辦法改名：${e}`));
   const showChapterMenu = chs.length > 1 || !!rec.course;
+  const lastPartIdx = rec.more?.length ?? 0;
+
+  const handleQuizChange = (state: Record<string, QuizEntry>) => {
+    setRec((prevRec) => prevRec ? { ...prevRec, quiz: { ...prevRec.quiz, [widgetKey]: state } } : prevRec);
+    api.saveQuiz(id, widgetKey, state).catch((e) => console.error('save quiz failed', e));
+  };
+
+  const handleQuizAsk = (questionIds: string[]) => {
+    if (writing || scene.widget.kind !== 'quiz' || !scene.widget.quiz) return;
+    const saved = rec.quiz?.[widgetKey] ?? {};
+    const lines = scene.widget.quiz.questions
+      .filter((q) => questionIds.includes(q.id))
+      .map((q) => {
+        const st = saved[q.id];
+        const picked = st?.picked?.map((i) => q.options[i]).filter(Boolean).join('、') || '未作答';
+        const ans = q.answer.map((i) => q.options[i]).filter(Boolean).join('、');
+        return `「${q.prompt}」（我選了「${picked}」，正解是「${ans}」）`;
+      });
+    if (!lines.length) return;
+    const prompt = lines.length === 1
+      ? `我在測驗答錯了這題：${lines[0]}。請再換個方式幫我講清楚關鍵觀念。`
+      : `我在測驗答錯了這幾題，請幫我重點釐清：\n${lines.map((l) => `- ${l}`).join('\n')}`;
+    follow(prompt, cur.chapter, { step: cur.local });
+  };
+
+  const openNarrMenu = (e: ReactMouseEvent, item?: Item) => {
+    const sel = window.getSelection()?.toString().trim() ?? '';
+    const items: MenuItem[] = [];
+    if (sel) {
+      items.push(
+        { label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(sel) },
+        { label: '複製選取文字', icon: <Icon.copy />, kbd: 'Ctrl C', onClick: () => { navigator.clipboard.writeText(sel).catch(() => {}); } },
+        { type: 'sep' },
+      );
+    } else if (item) {
+      items.push(
+        { label: '引用這段來追問', icon: <Icon.quote />, onClick: () => askWithQuote(stripRich(item.text)) },
+        { label: '複製這段文字', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(stripRich(item.text)).catch(() => {}); } },
+        { type: 'sep' },
+      );
+    }
+    items.push(
+      { label: '上一步', icon: <Icon.left />, kbd: '←', disabled: step === 0, onClick: prev },
+      { label: '下一步', icon: <Icon.right />, kbd: '→', disabled: !after, onClick: next },
+      { type: 'sep' },
+      { label: '重新生成這一章', icon: <Icon.retry />, disabled: writing || !!ch.live, onClick: () => regenerate(cur.chapter) },
+    );
+    if (item && item.part > 0 && !writing) {
+      items.push({ label: '刪除此追問回覆', icon: <Icon.undo />, danger: true, onClick: () => removePart(item.part) });
+    } else if (lastPartIdx > 0 && !writing) {
+      items.push({ label: '撤銷上次追問', icon: <Icon.undo />, danger: true, onClick: () => removePart(lastPartIdx) });
+    }
+    ctx.open(e, items);
+  };
+
+  const openStageMenu = (at: { x: number; y: number } | ReactMouseEvent, selection = '') => {
+    const items: MenuItem[] = [];
+    if (selection) {
+      items.push(
+        { label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(selection) },
+        { label: '複製選取文字', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(selection).catch(() => {}); } },
+        { type: 'sep' },
+      );
+    }
+    items.push(
+      { label: '重播這一步的動畫', icon: <Icon.retry />, kbd: 'R', onClick: replay },
+      ...(stageDirty ? [{ label: '還原這一步的狀態', icon: <Icon.restart />, onClick: () => widget.current?.reset?.() }] : []),
+      { label: stageExpanded ? '還原雙欄檢視' : '全畫面展開舞台', icon: stageExpanded ? <Icon.shrink /> : <Icon.expand />, kbd: 'F', onClick: () => setStageExpanded((v) => !v) },
+    );
+    ctx.open(at, items);
+  };
 
   return (
-    <main className={`panel view-in${stageExpanded ? ' expanded' : ''}`}>
+    <main className={`panel view-in${stageExpanded ? ' expanded' : ''}${draggingFile ? ' dropping' : ''}`}>
+      {draggingFile && <div className="drop-hint" aria-hidden="true"><Icon.paperclip />放開來，附上檔案或圖片一起追問</div>}
       <header className="bar">
         <div className="crumb">
           {crumbs.filter((c) => c !== short).map((c) => <Fragment key={c}>{c}<Icon.chevron /></Fragment>)}
           <b>{short}</b>
         </div>
-        <Refs refs={rec.refs} />
+        <Refs refs={rec.refs} onError={reportErr} />
         {showChapterMenu && (
           <ChapterMenu
             chs={chs} step={step} current={cur.chapter} onPick={toChapter}
@@ -292,24 +482,55 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
         <button type="button" className="ib" onClick={prev} disabled={step === 0} aria-label="上一步" title="上一步（←）"><Icon.left /></button>
         {after
           ? <button type="button" className="go" onClick={next} title="繼續（→）">{after.chapter !== cur.chapter ? '下一章' : '繼續'}<Icon.right /></button>
-          : writing ? <span className="fin wait">{ch.live ? '正在寫下一步' : pend?.course ? '正在寫下一章' : '正在回答'}</span>
+          : writing ? <span className="fin wait">{ch.live ? '正在寫下一步' : replacingThis ? '正在重寫這章' : pend?.course ? '正在寫下一章' : '正在回答'}</span>
           : <span className="fin"><Icon.check />學完了</span>}
       </header>
       <div className={`body${stageExpanded ? ' stage-full' : ' split'}${draggingSplit ? ' dragging' : ''}`}>
         {!stageExpanded && (
           <>
-            <div className="narr" ref={narr}><div className="narr-in">
+            <div className="narr" ref={narr} onContextMenu={(e) => openNarrMenu(e)}><div className="narr-in">
               {chs.slice(0, cur.chapter).map((c, n) => <Folded key={n} n={n} ch={c} onClick={() => toChapter(n)} />)}
-              {ch.planned ? <p className="goal">{ch.question}</p> : <Ask question={ch.question} />}
-              <Title key={cur.chapter} ch={ch} onRename={rename} />
+              {ch.planned ? <p className="goal">{ch.question}</p> : (
+                <>
+                  {ch.items[0]?.quote && <QuoteTag text={ch.items[0].quote} />}
+                  {!!ch.items[0]?.attachments?.length && <AttachmentRow paths={ch.items[0].attachments} onError={reportErr} />}
+                  <Ask question={ch.question} />
+                </>
+              )}
+              <Title
+                key={cur.chapter} ch={ch} onRename={rename}
+                onRegenerate={!writing && !ch.live ? () => regenerate(cur.chapter) : undefined}
+                onDelete={!writing && !ch.live && ch.part > 0 && !ch.planned ? () => removePart(ch.part) : undefined}
+              />
+              {replacingThis && pend && (
+                pend.status === 'generating' ? (
+                  <div className="regen-bar"><span className="dots"><i /><i /><i /></span><span>{status}</span></div>
+                ) : (
+                  <div className="perr">
+                    <span>{pend.error}</span>
+                    <button type="button" className="btn" onClick={() => regenerate(cur.chapter)}><Icon.retry />再試一次</button>
+                    <button type="button" className="go muted" onClick={dismissPending}>關閉</button>
+                  </div>
+                )
+              )}
               {ch.items.map((it) => it.i <= step + 1 && (
                 <Fragment key={it.i}>
-                  {it.asked && it.part > 0 && it.i !== ch.items[0].i && <Ask question={it.asked} />}
+                  {it.asked && it.part > 0 && it.i !== ch.items[0].i && (
+                    <>
+                      {it.quote && <QuoteTag text={it.quote} />}
+                      {!!it.attachments?.length && <AttachmentRow paths={it.attachments} onError={reportErr} />}
+                      <Ask question={it.asked} />
+                    </>
+                  )}
                   <p
                     className={`para ${it.kind === 'text' ? 'reply ' : ''}${it.i < step ? 'past' : it.i === step ? 'now' : 'next'}`}
-                    onClick={() => it.i !== step && go(it.i, it.i === step + 1)}
+                    onContextMenu={(e) => openNarrMenu(e, it)}
+                    onClick={() => {
+                      if (window.getSelection()?.toString().trim()) return;
+                      if (it.i !== step) go(it.i, it.i === step + 1);
+                    }}
                   >{rich(it.text)}</p>
-                  {it.sources && it.i <= step && <Sources files={it.sources} />}
+                  {it.sources && it.i <= step && <Sources files={it.sources} refs={rec.refs} onError={reportErr} />}
                 </Fragment>
               ))}
               {ch.live && !after && liveDraft && (
@@ -338,11 +559,25 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
               )}
               {shownPend && pend && (
                 <div className="chap-pending">
-                  {pend.course ? <p className="goal">{pend.question}</p> : <Ask question={pend.question} />}
+                  {pend.course ? <p className="goal">{pend.question}</p> : (
+                    <>
+                      {pend.quote && <QuoteTag text={pend.quote} />}
+                      {!!pend.refs?.length && <AttachmentRow paths={pend.refs} onError={reportErr} />}
+                      <Ask question={pend.question} />
+                    </>
+                  )}
                   {pend.draft?.mode === 'chapter' && pend.draft.title && <h2 className="chap-t">{pend.draft.title}</h2>}
                   {writing
                     ? <Drafting draft={pend.draft} />
-                    : <div className="perr"><span>{pend.error}</span><button type="button" className="btn" onClick={() => (pend.course ? resumeCourse() : follow(pend.question, pendAt))}><Icon.retry />再試一次</button></div>}
+                    : (
+                      <div className="perr">
+                        <span>{pend.error}</span>
+                        <button type="button" className="btn" onClick={() => (pend.course ? resumeCourse() : follow(pend.question, pendAt, { step: pend.atStep, quote: pend.quote, refs: pend.refs }))}>
+                          <Icon.retry />再試一次
+                        </button>
+                        <button type="button" className="go muted" onClick={dismissPending}>關閉</button>
+                      </div>
+                    )}
                 </div>
               )}
               {chs.slice(cur.chapter + 1).map((c, n) => <Folded key={n} n={cur.chapter + 1 + n} ch={c} onClick={() => toChapter(cur.chapter + 1 + n)} />)}
@@ -367,7 +602,7 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
             />
           </>
         )}
-        <div className="stage">
+        <div className="stage" ref={stageEl} onContextMenu={(e) => openStageMenu(e, window.getSelection()?.toString().trim() ?? '')}>
           <div className="stage-hd">
             <p className="task" key={ch.tasks[cur.local]}>{ch.tasks[cur.local]}</p>
             <div className={`stage-tools${stageDirty || stageExpanded ? ' show' : ''}`}>
@@ -393,7 +628,11 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
             <WidgetFor
               widget={scene.widget} steps={scene.steps} step={cur.local - ch.from[cur.version]} animate={animate}
               handle={widget} onDirtyChange={setStageDirty}
-              onFix={writing ? undefined : (msg) => follow(`（視覺出錯，請修好它並保持原本的內容）錯誤訊息：${msg}`, cur.chapter)}
+              quizState={rec.quiz?.[widgetKey]}
+              onQuizChange={handleQuizChange}
+              onQuizAsk={writing ? undefined : handleQuizAsk}
+              onContextMenu={(pos) => openStageMenu({ x: pos.clientX, y: pos.clientY }, pos.selection)}
+              onFix={writing ? undefined : (msg) => follow(`（視覺出錯，請修好它並保持原本的內容）錯誤訊息：${msg}`, cur.chapter, { step: cur.local })}
             />
           </div>
           {stageExpanded && (
@@ -408,35 +647,189 @@ export function LessonView({ id, gen, settings, update, onAsk, onProgress, onDel
           )}
         </div>
       </div>
+      {selPop && (
+        <div className="sel-pop" style={{ left: `${selPop.left}px`, top: `${selPop.top}px` }}>
+          <button type="button" className="sel-ask" onMouseDown={(e) => e.preventDefault()} onClick={() => askWithQuote(selPop.text)}>
+            <Icon.sparkles />針對這段追問
+          </button>
+          <button
+            type="button" className="sel-cp" aria-label="複製" title="複製"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { navigator.clipboard.writeText(selPop.text).catch(() => {}); setSelPop(null); }}
+          >
+            <Icon.copy />
+          </button>
+        </div>
+      )}
       {!stageExpanded && (
         <Composer
-          busy={writing} status={status} suggestions={lastSuggestions(rec)} focusOnSlash
-          onSubmit={(q) => follow(q, cur.chapter)} placeholder={chs.length > 1 ? `追問第 ${cur.chapter + 1} 章…` : '追問這一課…'} onStop={stop} foot={foot}
+          busy={writing} status={status} suggestions={lastSuggestions(rec)} focusOnSlash focusSignal={focusSignal}
+          onPasteImage={pasteFollowImage}
+          onSubmit={(q) => follow(q, cur.chapter)}
+          placeholder={quote ? '針對上面引用的內容發問…' : chs.length > 1 ? `追問第 ${cur.chapter + 1} 章第 ${cur.local + 1} 步…` : `追問第 ${cur.local + 1} 步…`}
+          onStop={stop}
+          head={(quote || followRefs.length > 0) && (
+            <>
+              {quote && (
+                <div className="quote-bar">
+                  <Icon.quote />
+                  <span>{quote}</span>
+                  <button type="button" className="ref-x" aria-label="取消引用" onClick={() => setQuote('')}><Icon.x /></button>
+                </div>
+              )}
+              {followRefs.length > 0 && (
+                <div className="refs">
+                  {followRefs.map((r) => (
+                    <RefChip
+                      key={r.path} item={r} compact onError={reportErr}
+                      onRemove={() => setFollowRefs((c) => c.filter((x) => x.path !== r.path))}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          foot={
+            <GenFoot gen={gen} settings={settings} update={update} cost={costOf(rec)}>
+              <button type="button" className="chip pb add-ref" onClick={pickFollowFiles} title="附上檔案或圖片一起追問（也可直接 Ctrl+V 貼截圖）">
+                <Icon.paperclip />附檔
+              </button>
+              {lastPartIdx > 0 && !writing && (
+                <button type="button" className="chip pb" onClick={() => removePart(lastPartIdx)} title="撤銷最後一次追問回覆">
+                  <Icon.undo />撤銷上次
+                </button>
+              )}
+            </GenFoot>
+          }
         />
       )}
     </main>
   );
 }
 
-const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+function QuoteTag({ text }: { text: string }) {
+  return <p className="asked-q"><Icon.quote /><span>{text}</span></p>;
+}
 
-/** The folders the lesson reads from, as one quiet badge in the top bar. */
-function Refs({ refs }: { refs?: string[] }) {
-  if (!refs?.length) return null;
+function AttachmentRow({ paths, onError }: { paths: string[]; onError?: (msg: string) => void }) {
   return (
-    <span className="refs-badge" title={refs.join('\n')}>
-      <Icon.folder />{refs.map(baseName).join('、')}
-    </span>
+    <div className="asked-refs">
+      {paths.map((p) => (
+        <RefChip key={p} compact item={{ path: p, name: baseName(p), kind: inferRefKind(p) }} onError={onError} />
+      ))}
+    </div>
   );
 }
 
-/** The reference files an answer was written from. */
-function Sources({ files }: { files: string[] }) {
+/** Interactive reference materials popover in the top bar: click any item to open it directly. */
+function Refs({ refs, onError }: { refs?: string[]; onError?: (msg: string) => void }) {
+  const ctx = useContextMenu();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('mousedown', away);
+    addEventListener('keydown', esc);
+    return () => { removeEventListener('mousedown', away); removeEventListener('keydown', esc); };
+  }, [open]);
+
+  if (!refs?.length) return null;
+  const items: Ref[] = refs.map((p) => ({ path: p, name: baseName(p), kind: inferRefKind(p) }));
+  const openOne = (p: string) => api.openPath(p).catch((e) => onError?.(`無法開啟：${e}`));
+  const revealOne = (p: string) => api.revealPath(p).catch((e) => onError?.(`無法開啟檔案總管：${e}`));
+
+  if (items.length === 1) {
+    const it = items[0];
+    return (
+      <button
+        type="button" className="refs-badge clickable" title={`${it.path}\n點擊直接開啟`}
+        onClick={() => openOne(it.path)}
+        onContextMenu={(e) => ctx.open(e, [
+          { label: it.kind === 'dir' ? '開啟資料夾' : '開啟檔案', icon: refIcon(it.kind), onClick: () => openOne(it.path) },
+          { label: '在檔案總管中顯示', icon: <Icon.folderOpen />, onClick: () => revealOne(it.path) },
+          { label: '複製路徑', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(it.path).catch(() => {}); } },
+        ])}
+      >
+        {refIcon(it.kind)}<span>{it.name}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="refs-w" ref={box}>
+      <button type="button" className={`refs-badge clickable${open ? ' on' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {refIcon(items[0].kind)}
+        <span>{items.map((i) => i.name).join('、')}</span>
+        <Icon.down />
+      </button>
+      {open && (
+        <div className="refs-pop" role="menu">
+          <div className="ph">參考附件（{items.length}）</div>
+          {items.map((it) => (
+            <div key={it.path} className="rp-row">
+              <button
+                type="button" className="rp-open" title={it.path}
+                onClick={() => { openOne(it.path); setOpen(false); }}
+                onContextMenu={(e) => ctx.open(e, [
+                  { label: it.kind === 'dir' ? '開啟資料夾' : '開啟檔案', icon: refIcon(it.kind), onClick: () => openOne(it.path) },
+                  { label: '在檔案總管中顯示', icon: <Icon.folderOpen />, onClick: () => revealOne(it.path) },
+                  { label: '複製路徑', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(it.path).catch(() => {}); } },
+                ])}
+              >
+                {refIcon(it.kind)}
+                <span>{it.name}</span>
+              </button>
+              <button type="button" className="rp-rev" title="在檔案總管中顯示" aria-label="在檔案總管中顯示" onClick={() => { revealOne(it.path); setOpen(false); }}>
+                <Icon.folderOpen />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The reference files an answer was written from; clickable to open directly. */
+function Sources({ files, refs, onError }: { files: string[]; refs?: string[]; onError?: (msg: string) => void }) {
+  const ctx = useContextMenu();
   const [all, setAll] = useState(false);
   const shown = all ? files : files.slice(0, 4);
   return (
     <div className="srcs" aria-label="參考的檔案">
-      {shown.map((f) => <span key={f} className="src" title={f}><Icon.file />{baseName(f)}</span>)}
+      {shown.map((f) => {
+        const full = resolveSourcePath(f, refs);
+        const kind = inferRefKind(full ?? f);
+        const open = () => {
+          if (!full) return;
+          api.openPath(full).catch((e) => onError?.(`無法開啟 ${f}：${e}`));
+        };
+        const reveal = () => {
+          if (!full) return;
+          api.revealPath(full).catch((e) => onError?.(`無法在檔案總管顯示：${e}`));
+        };
+        return (
+          <button
+            key={f}
+            type="button"
+            className={`src${full ? ' link' : ''}`}
+            title={full ? `${full}\n點擊打開檔案` : f}
+            onClick={open}
+            onContextMenu={(e) => {
+              if (!full) return;
+              ctx.open(e, [
+                { label: '開啟檔案', icon: refIcon(kind), onClick: open },
+                { label: '在檔案總管中顯示', icon: <Icon.folderOpen />, onClick: reveal },
+                { label: '複製路徑', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(full).catch(() => {}); } },
+              ]);
+            }}
+          >
+            {refIcon(kind)}{baseName(f)}
+          </button>
+        );
+      })}
       {files.length > shown.length && <button type="button" className="src more" onClick={() => setAll(true)}>+{files.length - shown.length}</button>}
     </div>
   );
@@ -535,7 +928,7 @@ function Board({ board }: { board?: BoardSpec }) {
           {values.map((v) => (
             <div key={v.label} className="bd-v">
               <span>{v.label}</span>
-              <b key={v.value} className="tnum">{v.value}</b>
+              <b key={v.value} className="tnum">{rich(v.value)}</b>
             </div>
           ))}
         </div>
@@ -544,8 +937,13 @@ function Board({ board }: { board?: BoardSpec }) {
   );
 }
 
-/** The chapter title; the learner can rename it (Claude's title comes back when the name is cleared). */
-function Title({ ch, onRename }: { ch: Chapter; onRename: (name: string) => void }) {
+/** The chapter title with hover actions: rename, regenerate, and (for follow-up chapters) delete. */
+function Title({ ch, onRename, onRegenerate, onDelete }: {
+  ch: Chapter;
+  onRename: (name: string) => void;
+  onRegenerate?: () => void;
+  onDelete?: () => void;
+}) {
   const [edit, setEdit] = useState(false);
   const [val, setVal] = useState(ch.title);
   const save = () => { setEdit(false); if (val.trim() !== ch.title) onRename(val.trim() === ch.written ? '' : val); };
@@ -563,8 +961,16 @@ function Title({ ch, onRename }: { ch: Chapter; onRename: (name: string) => void
   }
   return (
     <h2 className="chap-t" onDoubleClick={() => { setVal(ch.title); setEdit(true); }}>
-      {ch.title}
-      <button type="button" className="ren" onClick={() => { setVal(ch.title); setEdit(true); }} aria-label="重新命名這一章" title="重新命名"><Icon.pencil /></button>
+      <span className="chap-tx">{ch.title}</span>
+      <span className="chap-acts">
+        <button type="button" className="ren" onClick={() => { setVal(ch.title); setEdit(true); }} aria-label="重新命名這一章" title="重新命名"><Icon.pencil /></button>
+        {onRegenerate && (
+          <button type="button" className="ren" onClick={onRegenerate} aria-label="重新生成這一章" title="重新生成這一章"><Icon.retry /></button>
+        )}
+        {onDelete && (
+          <button type="button" className="ren danger" onClick={onDelete} aria-label="刪除此追問章節" title="刪除此追問章節"><Icon.trash /></button>
+        )}
+      </span>
     </h2>
   );
 }
@@ -642,8 +1048,6 @@ function ChapterMenu({ chs, step, current, onPick, course, unwritten, writingCou
   );
 }
 
-const stripRich = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
-
 /** Progress ticks, grouped by chapter; hovering previews the step snippet. */
 function Ticks({ chs, step, go }: { chs: Chapter[]; step: number; go: (n: number) => void }) {
   const [hover, setHover] = useState<{ it: Item; chTitle: string; x: number } | null>(null);
@@ -685,15 +1089,16 @@ function Ticks({ chs, step, go }: { chs: Chapter[]; step: number; go: (n: number
   );
 }
 
-/** Interactive model & effort picker on the left, live cost popover on the right. */
-function GenFoot({ gen, settings, update, cost }: {
-  gen: Gen; settings?: Settings; update?: (p: Partial<Settings>) => void; cost?: Cost;
+/** Interactive model & effort picker on the left, optional extra chips, live cost popover on the right. */
+function GenFoot({ gen, settings, update, cost, children }: {
+  gen: Gen; settings?: Settings; update?: (p: Partial<Settings>) => void; cost?: Cost; children?: ReactNode;
 }) {
   return (
     <>
       {settings && update
         ? <GenPicker settings={settings} update={update} showAskFirst={false} up />
         : <span className="chip"><i />{MODEL_LABEL[gen.model]}{` · ${EFFORT_LABEL[gen.effort]}`}</span>}
+      {children}
       {cost && <CostTag cost={cost} />}
     </>
   );
@@ -743,7 +1148,10 @@ function costOf(r: LessonRecord): Cost | undefined {
   }));
 }
 
-function WidgetFor({ widget: w, steps, step, animate, handle, onDirtyChange, onFix }: {
+function WidgetFor({
+  widget: w, steps, step, animate, handle, onDirtyChange, onFix,
+  quizState, onQuizChange, onQuizAsk, onContextMenu,
+}: {
   widget: Widget;
   steps: Step[];
   step: number;
@@ -751,14 +1159,32 @@ function WidgetFor({ widget: w, steps, step, animate, handle, onDirtyChange, onF
   handle: React.RefObject<WidgetHandle | null>;
   onDirtyChange?: (dirty: boolean) => void;
   onFix?: (message: string) => void;
+  quizState?: Record<string, QuizEntry>;
+  onQuizChange?: (state: Record<string, QuizEntry>) => void;
+  onQuizAsk?: (questionIds: string[]) => void;
+  onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
 }) {
   const [err, setErr] = useState('');
+  const isKit = (KIT_KINDS as readonly string[]).includes(w.kind) && !!(w as unknown as Record<string, unknown>)[w.kind as KitKind];
+  const kitHtml = useMemo(() => (isKit ? kitBody(w, steps) : ''), [isKit, w, steps]);
+
   const body = (() => {
     if (w.kind === 'bubble-sort' && w.values?.length) return <BubbleSort ref={handle} values={w.values} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
     if (w.kind === 'plot' && w.plot) return <PlotWidget ref={handle} spec={w.plot} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
-    if (w.kind === 'html' && w.html) return <HtmlWidget ref={handle} html={w.html} step={step} animate={animate} onError={(m) => setErr((e) => e || m)} />;
-    if ((KIT_KINDS as readonly string[]).includes(w.kind) && w[w.kind as KitKind]) {
-      return <HtmlWidget ref={handle} html={kitBody(w, steps)} kit step={step} animate={animate} onError={(m) => setErr((e) => e || m)} />;
+    if (w.kind === 'html' && w.html) {
+      return <HtmlWidget ref={handle} html={w.html} step={step} animate={animate} onContextMenu={onContextMenu} onError={(m) => setErr((e) => e || m)} />;
+    }
+    if (isKit) {
+      return (
+        <HtmlWidget
+          ref={handle} html={kitHtml} kit step={step} animate={animate}
+          quizState={w.kind === 'quiz' ? quizState : undefined}
+          onQuizChange={w.kind === 'quiz' ? onQuizChange : undefined}
+          onQuizAsk={w.kind === 'quiz' ? onQuizAsk : undefined}
+          onContextMenu={onContextMenu}
+          onError={(m) => setErr((e) => e || m)}
+        />
+      );
     }
     return null;
   })();

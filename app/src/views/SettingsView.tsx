@@ -1,8 +1,13 @@
 import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
-import { api, isMacApp } from '../api';
+import { api, inTauri, isMacApp, remoteMode } from '../api';
+import { LibrarySettings } from '../components/LibrarySettings';
+import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
 import { Icon } from '../icons';
-import { EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, MODEL_LABEL, type Accent, type FontSize, type Model, type Settings, type Theme } from '../settings';
+import {
+  EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, LEARNER_LEVELS, LEVEL_LABEL, MODEL_LABEL, STYLE_LABEL, TEACH_STYLES,
+  type Accent, type FontSize, type Model, type Settings, type Theme,
+} from '../settings';
 
 const GITHUB = 'tavricccc';
 const THEMES: [Theme, string][] = [['light', '淺色'], ['dark', '深色'], ['system', '跟隨系統']];
@@ -10,8 +15,9 @@ const ACCENTS: [Accent, string, string][] = [['orange', '橘', '#c4521b'], ['tea
 const SIZES: FontSize[] = ['sm', 'md', 'lg'];
 const MODELS: [Model, string][] = [['sonnet', '快，適合大部分問題'], ['opus', '最強，適合難題，比較慢'], ['haiku', '最快，講解比較簡短']];
 
-export function SettingsView({ settings, update, claude, onRecheck, onShowShortcuts }: {
+export function SettingsView({ settings, update, claude, onRecheck, onShowShortcuts, onNotify }: {
   settings: Settings;
+  onNotify: (text: string, tone: 'ok' | 'err') => void;
   update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string };
   onRecheck?: () => Promise<void>;
@@ -76,6 +82,60 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
+
+        <section className="sec">
+          <h2>學習者設定</h2>
+          <div className="card">
+            <div className="row">
+              <div className="k">程度與身分<span className="kd">調整新課程的深度與預設背景</span></div>
+              <div className="v">
+                <div className="seg">
+                  {LEARNER_LEVELS.map((lv) => (
+                    <button
+                      key={lv} type="button"
+                      className={settings.profile.level === lv ? 'on' : ''}
+                      onClick={() => update({ profile: { ...settings.profile, level: lv } })}
+                    >{LEVEL_LABEL[lv]}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="row">
+              <div className="k">講解風格<span className="kd">偏好直覺比喻、公式推導或例題練習</span></div>
+              <div className="v">
+                <div className="seg">
+                  {TEACH_STYLES.map((st) => (
+                    <button
+                      key={st} type="button"
+                      className={settings.profile.style === st ? 'on' : ''}
+                      onClick={() => update({ profile: { ...settings.profile, style: st } })}
+                    >{STYLE_LABEL[st]}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="row top">
+              <div className="k">自訂教學指示<span className="kd">新開的課都會照你的習慣教</span></div>
+              <div className="v v-col">
+                <textarea
+                  className="prof-ta"
+                  rows={3}
+                  maxLength={600}
+                  value={settings.profile.custom}
+                  placeholder="例如：專有名詞保留英文、不要跳過推導步驟、每次講完重點出一題隨堂測驗…"
+                  onChange={(e) => update({ profile: { ...settings.profile, custom: e.target.value } })}
+                />
+                {settings.profile.custom.trim() && (
+                  <div className="prof-foot">
+                    <span className="tnum">{settings.profile.custom.length} / 600</span>
+                    <button type="button" className="go muted" onClick={() => update({ profile: { ...settings.profile, custom: '' } })}>清除</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="sec">
           <h2>Claude Code</h2>
           <div className="card">
@@ -114,6 +174,8 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
+        {inTauri && <LibrarySettings onNotify={onNotify} />}
+        {inTauri && <RemoteHostSettings onNotify={onNotify} />}
         <section className="sec">
           <h2>其他</h2>
           <div className="card">
@@ -129,15 +191,16 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
               <div className="k">版本{!isMacApp && <span className="kd">{upd.s === 'latest' ? '已是最新版' : upd.s === 'error' ? `檢查失敗：${upd.msg}` : upd.s === 'found' ? `有新版本 ${upd.version}` : ''}</span>}</div>
               <div className="v">
                 <span className="ver tnum">{version}</span>
-                {!isMacApp && (upd.s === 'found' ? (
+                {remoteMode || isMacApp ? null : upd.s === 'found' ? (
                   <button type="button" className="btn" onClick={() => install(upd.install)}><Icon.retry />更新並重新啟動</button>
                 ) : (
                   <button type="button" className={`btn conn-re${upd.s === 'checking' || upd.s === 'installing' ? ' spin' : ''}`} onClick={checkUpdate} disabled={upd.s === 'checking' || upd.s === 'installing'}>
                     <Icon.retry />{upd.s === 'checking' ? '檢查中…' : upd.s === 'installing' ? '正在更新…' : '檢查更新'}
                   </button>
-                ))}
+                )}
               </div>
             </div>
+            {remoteMode && <RemoteDeviceSettings />}
             <div className="row one">
               <div className="author">
                 <img src={author} alt="" width={36} height={36} />
