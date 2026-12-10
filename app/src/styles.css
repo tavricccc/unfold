@@ -750,7 +750,18 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
 .setup-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--fg-2); }
 .setup-t b { font-size: 14px; color: var(--fg); font-weight: 600; }
 .setup-cmd { font-family: var(--mono); font-size: 12.5px; color: var(--fg); user-select: all; overflow-wrap: anywhere; }
-.setup-act { display: flex; gap: 8px; flex: none; }
+.setup-act { display: flex; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
+
+/* first run: open the lessons that ship with the app */
+.sample-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 22px; padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--raise); box-shadow: 0 0 0 1px var(--line); text-align: left; transition: transform .18s var(--ease), box-shadow .18s;
+}
+.sample-card:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px var(--line-2), 0 10px 22px -12px rgb(16 32 40 / .25); }
+.sample-card .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--acc-soft); color: var(--acc-ink); display: grid; place-items: center; flex: none; }
+.sample-card b { font-weight: 500; color: var(--fg); }
+.sample-card span span { color: var(--fg-3); font-size: 12.5px; }
+.sample-card .go { margin-left: auto; }
 .conn { display: flex; align-items: center; gap: 12px; }
 .conn-t { flex: 1; min-width: 0; }
 .conn .ok { width: 32px; height: 32px; border-radius: 50%; background: var(--acc-soft); color: var(--acc-ink); display: grid; place-items: center; font-weight: 700; flex: none; }
