@@ -67,6 +67,21 @@ export default function App() {
       .then((n) => { if (n != null) notify('已匯出課程', 'ok'); }, (e) => notify(`沒辦法匯出：${e}`, 'err'));
   }, [notify]);
 
+  /** The learning-portfolio report for these lessons; `scope` names what was picked (all, a folder, one lesson). */
+  const exportReport = useCallback((ids: string[], scope: string) => {
+    import('./portfolio')
+      .then((m) => m.exportPortfolio(ids, scope))
+      .then((r) => {
+        if (!r) return;
+        const open = r.open;
+        notify(
+          `已匯出學習歷程（${r.count} 堂課）`, 'ok',
+          open ? { label: '開啟', onClick: () => { open().catch((e) => notify(`沒辦法開啟：${e}`, 'err')); } } : undefined,
+        );
+      }, (e) => notify(`沒辦法匯出學習歷程：${e instanceof Error ? e.message : e}`, 'err'));
+  }, [notify]);
+  const exportAllReport = useCallback(() => exportReport(lessons.map((l) => l.id), '全部課程'), [exportReport, lessons]);
+
   const checkClaude = useCallback(async () => {
     try {
       const v = await api.claudeStatus();
@@ -198,6 +213,7 @@ export default function App() {
           onCreateFolder={createFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder}
           onUpdateLesson={updateLessonMeta}
           onExport={inTauri ? exportLesson : undefined}
+          onExportReport={exportReport}
         />
         {view.name === 'home' && (
           <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} />
@@ -218,6 +234,7 @@ export default function App() {
         <CommandPalette
           open={cmdOpen} onClose={() => setCmdOpen(false)} lessons={lessons} folders={folders}
           settings={settings} update={update} go={setView} onShowShortcuts={() => setKeysOpen(true)}
+          onExportReport={exportAllReport}
         />
         <ShortcutsModal open={keysOpen} onClose={() => setKeysOpen(false)} />
         <ToastStack items={toasts} dismiss={dismissToast} />
