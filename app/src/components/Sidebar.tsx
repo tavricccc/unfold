@@ -24,7 +24,7 @@ function loadCollapsed(): Record<string, boolean> {
 
 export function Sidebar({
   lessons, folders = [], view, go, claude, onDelete, onSearch, collapsed,
-  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport,
+  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport, dueCount = 0,
 }: {
   lessons: LessonMeta[];
   folders?: Folder[];
@@ -39,6 +39,8 @@ export function Sidebar({
   onDeleteFolder?: (id: string) => Promise<void>;
   onUpdateLesson?: (id: string, patch: { pinned?: boolean; folderId?: string; title?: string }) => Promise<void>;
   onExport?: (l: LessonMeta) => void;
+  /** missed quiz questions due for review today */
+  dueCount?: number;
 }) {
   const ctx = useContextMenu();
   const [filter, setFilter] = useState('');
@@ -294,6 +296,12 @@ export function Sidebar({
           <Icon.folderPlus />
         </button>
       </div>
+      <button
+        type="button" className={`newb side-rv${view.name === 'review' ? ' on' : ''}`} onClick={() => go({ name: 'review' })}
+        aria-label={dueCount ? `複習，今天 ${dueCount} 題` : '複習'}
+      >
+        <Icon.cards />複習{dueCount > 0 && <span className="n tnum">{dueCount}</span>}
+      </button>
       {(lessons.length > 3 || folders.length > 0) && (
         <div className="side-find">
           <Icon.search />

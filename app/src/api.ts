@@ -1,7 +1,7 @@
 // Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
 // remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
 // screenshots) an in-memory store seeded with recorded lessons.
-import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, SearchHit } from './lesson';
+import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, ReviewEntry, SearchHit } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
 import bubble from '../fixtures/bubble.json';
@@ -37,6 +37,8 @@ export interface Api {
   getLesson(id: string): Promise<LessonRecord>;
   setProgress(id: string, step: number): Promise<void>;
   saveQuiz(id: string, sceneKey: string, state: Record<string, QuizEntry>): Promise<void>;
+  /** where a missed quiz question stands in spaced review; null takes it out of the deck */
+  saveReview(id: string, key: string, entry: ReviewEntry | null): Promise<void>;
   updateLessonMeta(id: string, patch: { pinned?: boolean; folderId?: string; title?: string }): Promise<void>;
   listFolders(): Promise<Folder[]>;
   createFolder(name: string): Promise<Folder>;
@@ -96,6 +98,7 @@ function tauriApi(): Api {
     getLesson: (id) => call('get_lesson', { id }),
     setProgress: (id, step) => call('set_progress', { id, step }),
     saveQuiz: (id, sceneKey, state) => call('save_quiz', { id, sceneKey, state }),
+    saveReview: (id, key, entry) => call('save_review', { id, key, entry }),
     updateLessonMeta: (id, patch) => call('update_lesson_meta', { id, pinned: patch.pinned, folderId: patch.folderId, title: patch.title }),
     listFolders: () => call('list_folders'),
     createFolder: (name) => call('create_folder', { name }),
@@ -407,6 +410,12 @@ function mockApi(): Api {
     const id = `demo${i}`;
     store.set(id, { id, question: questions[i], status: 'ready', createdAt: now - (i + 1) * 3600e3, step: 0, lesson: f.lesson, model: f.model, cost: PREVIEW_COST });
   });
+  // A quiz taken yesterday with one miss, so the review deck has something to show.
+  store.set('demo-quiz', {
+    id: 'demo-quiz', question: '用隨堂測驗考考我導數觀念', status: 'ready', createdAt: now - 26 * 3600e3, step: 1,
+    lesson: PREVIEW_QUIZ, model: 'preview', cost: PREVIEW_COST,
+    quiz: { '0-0': { q1: { picked: [0], checked: true, ok: true }, q2: { picked: [0, 2], checked: true, ok: false } } },
+  });
   const bus = new EventTarget();
   const emit = (e: LessonEvent) => bus.dispatchEvent(new CustomEvent('e', { detail: e }));
   const meta = (r: LessonRecord): LessonMeta => ({
@@ -487,6 +496,13 @@ function mockApi(): Api {
     async saveQuiz(id, sceneKey, state) {
       const r = store.get(id);
       if (r) r.quiz = { ...r.quiz, [sceneKey]: state };
+    },
+    async saveReview(id, key, entry) {
+      const r = store.get(id);
+      if (!r) return;
+      const next = { ...r.review };
+      if (entry) next[key] = entry; else delete next[key];
+      r.review = next;
     },
     async updateLessonMeta(id, patch) {
       const r = store.get(id);

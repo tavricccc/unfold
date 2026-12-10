@@ -95,6 +95,7 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
     "get_lesson" => get_lesson(app2, id()?)?,
     "set_progress" => set_progress(app2, id()?, req(a, "step")?).map(unit)?,
     "save_quiz" => save_quiz(app2, id()?, req(a, "sceneKey")?, req(a, "state")?).map(unit)?,
+    "save_review" => save_review(app2, id()?, req(a, "key")?, req(a, "entry")?).map(unit)?,
     "update_lesson_meta" => update_lesson_meta(app2, id()?, opt(a, "pinned")?, opt(a, "folderId")?, opt(a, "title")?).map(unit)?,
     "rename_chapter" => rename_chapter(app2, id()?, req(a, "chapter")?, req(a, "name")?).map(unit)?,
     "delete_lesson" => delete_lesson(app2, id()?).map(unit)?,
@@ -810,6 +811,27 @@ fn save_quiz(app: AppHandle, id: String, scene_key: String, state: Value) -> Res
   }
   if let Some(q) = rec["quiz"].as_object_mut() {
     q.insert(scene_key, state);
+  }
+  write_record(&app, &id, &rec)
+}
+
+/// Saves where one missed quiz question stands in spaced review (`key` is `sceneKey/questionId`).
+#[tauri::command]
+fn save_review(app: AppHandle, id: String, key: String, entry: Value) -> Result<(), String> {
+  if key.is_empty() || key.len() > 200 {
+    return Err("複習紀錄格式不正確".into());
+  }
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  if !rec["review"].is_object() {
+    rec["review"] = json!({});
+  }
+  if let Some(r) = rec["review"].as_object_mut() {
+    if entry.is_null() {
+      r.remove(&key);
+    } else {
+      r.insert(key, entry);
+    }
   }
   write_record(&app, &id, &rec)
 }
@@ -1693,6 +1715,7 @@ pub fn run() {
       get_lesson,
       set_progress,
       save_quiz,
+      save_review,
       update_lesson_meta,
       rename_chapter,
       delete_lesson,

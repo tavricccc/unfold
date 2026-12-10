@@ -90,6 +90,11 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
         run: () => { go({ name: 'home' }); onClose(); },
       },
       {
+        id: 'a:review', group: '動作', label: '複習答錯的題目', icon: <Icon.cards />,
+        keywords: 'review 複習 錯題 測驗 quiz 記憶',
+        run: () => { go({ name: 'review' }); onClose(); },
+      },
+      {
         id: 'a:side', group: '動作', label: settings.sidebarOpen ? '收合側邊欄' : '展開側邊欄', kbd: 'Ctrl B', icon: <Icon.sidebar />,
         keywords: 'sidebar 側邊欄 專注 focus',
         run: () => { update({ sidebarOpen: !settings.sidebarOpen }); onClose(); },

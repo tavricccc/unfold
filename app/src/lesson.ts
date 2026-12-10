@@ -267,6 +267,20 @@ export interface QuizEntry {
 /** Saved quiz attempts per scene key (`chapter-version`), keyed by question id. */
 export type QuizState = Record<string, Record<string, QuizEntry>>;
 
+/** Where a missed quiz question stands in spaced review (see review.ts). */
+export interface ReviewEntry {
+  /** 0 = due today; each right answer moves it up a box and further out */
+  box: number;
+  /** when it comes back (ms) */
+  due: number;
+  /** times reviewed */
+  seen: number;
+  /** times answered wrong, the miss in the lesson included */
+  lapses: number;
+  /** last answered (ms) */
+  last?: number;
+}
+
 /** A user-created folder for organizing lessons in the sidebar. */
 export interface Folder {
   id: string;
@@ -360,6 +374,8 @@ export interface LessonRecord {
   profile?: LearnerProfile;
   /** persisted quiz answers per scene key (`chapter-version`) */
   quiz?: QuizState;
+  /** spaced review of missed quiz questions, keyed `${sceneKey}/${questionId}` */
+  review?: Record<string, ReviewEntry>;
   /** user folder id for sidebar organization */
   folderId?: string;
   /** pinned to top of sidebar */
