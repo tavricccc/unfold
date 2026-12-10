@@ -20,7 +20,7 @@ interface Entry {
 
 const ACCENTS: [Accent, string][] = [['orange', '橘'], ['teal', '青'], ['coral', '珊瑚'], ['mono', '石板']];
 
-export function CommandPalette({ open, onClose, lessons, folders, settings, update, go, onShowShortcuts }: {
+export function CommandPalette({ open, onClose, lessons, folders, settings, update, go, onShowShortcuts, onExportReport }: {
   open: boolean;
   onClose: () => void;
   lessons: LessonMeta[];
@@ -29,6 +29,8 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
   update: (p: Partial<Settings>) => void;
   go: (v: View) => void;
   onShowShortcuts: () => void;
+  /** exports the learning-portfolio report for every lesson */
+  onExportReport?: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [idx, setIdx] = useState(0);
@@ -99,6 +101,11 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
         keywords: 'shortcuts keyboard 快捷鍵 鍵盤',
         run: () => { onClose(); onShowShortcuts(); },
       },
+      ...(onExportReport && lessons.length ? [{
+        id: 'a:report', group: '動作' as const, label: '匯出學習歷程報告', icon: <Icon.file />,
+        keywords: 'portfolio report export pdf 學習歷程 歷程 報告 匯出 測驗 成績 自主學習',
+        run: () => { onClose(); onExportReport(); },
+      }] : []),
       {
         id: 'a:settings', group: '動作', label: '開啟設定', kbd: 'Ctrl ,', icon: <Icon.gear />,
         keywords: 'settings preferences 設定 學習者',
@@ -135,7 +142,7 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
       }));
     const matchedActions = actions.filter((e) => terms.every((t) => e.keywords.includes(t) || e.label.toLowerCase().includes(t)));
     return [...matchedLessons, ...contentEntries, ...matchedActions];
-  }, [folderName, go, hits, lessons, onClose, onShowShortcuts, query, settings.accent, settings.sidebarOpen, update]);
+  }, [folderName, go, hits, lessons, onClose, onExportReport, onShowShortcuts, query, settings.accent, settings.sidebarOpen, update]);
 
   useEffect(() => { setIdx(0); }, [query]);
 

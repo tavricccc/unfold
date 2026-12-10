@@ -24,7 +24,7 @@ function loadCollapsed(): Record<string, boolean> {
 
 export function Sidebar({
   lessons, folders = [], view, go, claude, onDelete, onSearch, collapsed,
-  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport,
+  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport, onExportReport,
 }: {
   lessons: LessonMeta[];
   folders?: Folder[];
@@ -39,6 +39,8 @@ export function Sidebar({
   onDeleteFolder?: (id: string) => Promise<void>;
   onUpdateLesson?: (id: string, patch: { pinned?: boolean; folderId?: string; title?: string }) => Promise<void>;
   onExport?: (l: LessonMeta) => void;
+  /** the learning-portfolio report for these lessons, `scope` naming them */
+  onExportReport?: (ids: string[], scope: string) => void;
 }) {
   const ctx = useContextMenu();
   const [filter, setFilter] = useState('');
@@ -155,6 +157,9 @@ export function Sidebar({
         ...(moveChildren.length ? [{ label: '移至資料夾', icon: <Icon.folder />, children: moveChildren }] : []),
       ] : []),
       ...(onExport ? [{ label: '匯出課程…', icon: <Icon.out />, onClick: () => onExport(l) }] : []),
+      ...(onExportReport && l.status !== 'generating' ? [{
+        label: '匯出學習歷程…', icon: <Icon.file />, onClick: () => onExportReport([l.id], l.customTitle ?? l.title ?? l.question),
+      }] : []),
       ...(onDelete ? [
         { type: 'sep' as const },
         { label: '刪除課程', icon: <Icon.trash />, danger: true, onClick: () => setConfirmId(l.id) },
@@ -171,6 +176,10 @@ export function Sidebar({
         label: '重新命名資料夾', icon: <Icon.pencil />,
         onClick: () => { setRenamingFolderId(f.id); setRenameVal(f.name); },
       }] : []),
+      ...(onExportReport && byFolder.get(f.id)?.length ? [{
+        label: '匯出這個資料夾的學習歷程…', icon: <Icon.file />,
+        onClick: () => onExportReport(byFolder.get(f.id)!.map((l) => l.id), f.name),
+      }] : []),
       ...(onDeleteFolder ? [
         { type: 'sep' as const },
         { label: '刪除資料夾', icon: <Icon.trash />, danger: true, onClick: () => { void onDeleteFolder(f.id); } },
@@ -182,6 +191,9 @@ export function Sidebar({
     ctx.open(e, [
       { label: '問一問（新課）', icon: <Icon.plus />, kbd: 'Ctrl N', onClick: () => go({ name: 'home' }) },
       { label: '新增資料夾', icon: <Icon.folderPlus />, onClick: () => startNewFolder() },
+      ...(onExportReport && lessons.length ? [{
+        label: '匯出學習歷程…', icon: <Icon.file />, onClick: () => onExportReport(lessons.map((l) => l.id), '全部課程'),
+      }] : []),
       { type: 'sep' },
       { label: '設定', icon: <Icon.gear />, kbd: 'Ctrl ,', onClick: () => go({ name: 'settings' }) },
     ]);

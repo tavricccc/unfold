@@ -451,6 +451,38 @@ pub fn export_lessons(app: AppHandle, path: String, ids: Option<Vec<String>>) ->
   Ok(n)
 }
 
+/// The learning-portfolio report saved last, so the app can open it (and nothing else) afterwards.
+static LAST_REPORT: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Writes the learning-portfolio report the app built (an .html file the learner picked in the save dialog).
+#[tauri::command]
+pub fn save_report(path: String, html: String) -> Result<(), String> {
+  let p = PathBuf::from(&path);
+  let ext = p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
+  if !matches!(ext.as_deref(), Some("html" | "htm")) {
+    return Err("學習歷程只能存成 .html 檔".into());
+  }
+  fs::write(&p, html).map_err(|e| format!("無法寫入檔案：{e}"))?;
+  *LAST_REPORT.lock().unwrap_or_else(|e| e.into_inner()) = Some(p);
+  Ok(())
+}
+
+/// Opens the report saved last in the default browser, where it can be filled in and printed to PDF.
+#[tauri::command]
+pub fn open_report() -> Result<(), String> {
+  let p = LAST_REPORT.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("還沒有匯出學習歷程")?;
+  if !p.is_file() {
+    return Err("找不到剛才匯出的檔案".into());
+  }
+  #[cfg(windows)]
+  let r = Command::new("explorer").arg(&p).spawn();
+  #[cfg(target_os = "macos")]
+  let r = Command::new("open").arg(&p).spawn();
+  #[cfg(all(unix, not(target_os = "macos")))]
+  let r = Command::new("xdg-open").arg(&p).spawn();
+  r.map(|_| ()).map_err(|e| format!("無法開啟檔案：{e}"))
+}
+
 fn valid_id(id: &str) -> bool {
   !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }

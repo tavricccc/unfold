@@ -58,3 +58,17 @@ export async function importLessons(): Promise<{ added: number; skipped: number 
   if (typeof path !== 'string') return null;
   return call('import_lessons', { path });
 }
+
+const REPORT_FILTER = [{ name: '學習歷程（網頁，可另存為 PDF）', extensions: ['html'] }];
+
+/** Asks where to save the learning-portfolio report, then writes it; the path, or null when the learner cancels. */
+export async function saveReport(html: string, fileName: string): Promise<string | null> {
+  const { save } = await import('@tauri-apps/plugin-dialog');
+  const path = await save({ title: '匯出學習歷程', defaultPath: fileName, filters: REPORT_FILTER });
+  if (!path) return null;
+  await call('save_report', { path, html });
+  return path;
+}
+
+/** Opens the report just saved in the system's default browser. */
+export const openReport = () => call<void>('open_report');
