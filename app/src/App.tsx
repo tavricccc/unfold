@@ -11,9 +11,10 @@ import { Icon } from './icons';
 import { genOf, profileOf, useSettings } from './settings';
 import { Home } from './views/Home';
 import { LessonView } from './views/LessonView';
+import { ReviewView, useDueCount } from './views/ReviewView';
 import { SettingsView } from './views/SettingsView';
 
-export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number } | { name: 'settings' };
+export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number } | { name: 'settings' } | { name: 'review' };
 
 /** A phone-sized screen: the sidebar becomes a drawer over the page. */
 const COMPACT = '(max-width: 760px)';
@@ -47,6 +48,7 @@ export default function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const toastSeq = useRef(1);
+  const dueCount = useDueCount(lessons, view.name);
 
   const notify = useCallback((text: string, tone: ToastItem['tone'] = 'info', action?: ToastItem['action'], sticky?: boolean) => {
     const id = toastSeq.current++;
@@ -193,11 +195,12 @@ export default function App() {
   const fallbackMenu = useCallback((): MenuItem[] => [
     { label: '問一問（新課）', icon: <Icon.plus />, kbd: 'Ctrl N', onClick: () => setView({ name: 'home' }) },
     { label: '快速搜尋與指令', icon: <Icon.search />, kbd: 'Ctrl K', onClick: () => setCmdOpen(true) },
+    { label: dueCount ? `今天的複習（${dueCount} 題）` : '複習錯題', icon: <Icon.cards />, onClick: () => setView({ name: 'review' }) },
     { label: sideOpen ? '收合側邊欄' : '展開側邊欄', icon: <Icon.sidebar />, kbd: 'Ctrl B', onClick: toggleSide },
     { type: 'sep' },
     { label: '鍵盤快捷鍵', icon: <Icon.keyboard />, kbd: '?', onClick: () => setKeysOpen(true) },
     { label: '設定', icon: <Icon.gear />, kbd: 'Ctrl ,', onClick: () => setView({ name: 'settings' }) },
-  ], [sideOpen, toggleSide, setView]);
+  ], [sideOpen, toggleSide, setView, dueCount]);
 
   return (
     <ContextMenuProvider fallbackItems={fallbackMenu}>
@@ -210,15 +213,22 @@ export default function App() {
           onCreateFolder={createFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder}
           onUpdateLesson={updateLessonMeta}
           onExport={inTauri ? exportLesson : undefined}
+          dueCount={dueCount}
         />
         {view.name === 'home' && (
-          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
+          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} dueCount={dueCount} onReview={() => setView({ name: 'review' })} onSamples={inTauri ? addSampleLessons : undefined} />
         )}
         {view.name === 'lesson' && (
           <LessonView
             key={view.id} id={view.id} initialStep={view.step} gen={genOf(settings)} settings={settings} update={update}
             onAsk={ask} onProgress={refresh} onDelete={deleteLesson} onHome={() => setView({ name: 'home' })}
             onNotify={notify}
+          />
+        )}
+        {view.name === 'review' && (
+          <ReviewView
+            lessons={lessons} onHome={() => setView({ name: 'home' })} onNotify={notify}
+            onOpen={(id, step) => setView({ name: 'lesson', id, step })}
           />
         )}
         {view.name === 'settings' && (

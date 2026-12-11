@@ -9,6 +9,7 @@ import { GenPicker } from '../components/GenPicker';
 import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
 import { Icon, rich, stripRich } from '../icons';
 import { chaptersOf, courseWritten, itemsOf, lastSuggestions, sceneOf, type Chapter, type Item } from '../chapters';
+import { missedNow, reviewKey } from '../review';
 import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
   type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
@@ -391,8 +392,16 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const lastPartIdx = rec.more?.length ?? 0;
 
   const handleQuizChange = (state: Record<string, QuizEntry>) => {
-    setRec((prevRec) => prevRec ? { ...prevRec, quiz: { ...prevRec.quiz, [widgetKey]: state } } : prevRec);
-    api.saveQuiz(id, widgetKey, state).catch((e) => console.error('save quiz failed', e));
+    // A question missed here joins the review deck (once): it comes back on the review screen until learned.
+    const now = Date.now();
+    const missed = Object.entries(state)
+      .filter(([qid, st]) => st.checked && !st.ok && !rec.review?.[reviewKey(widgetKey, qid)])
+      .map(([qid]) => reviewKey(widgetKey, qid));
+    const review = missed.length ? { ...rec.review, ...Object.fromEntries(missed.map((k) => [k, missedNow(now)])) } : rec.review;
+    setRec((prevRec) => prevRec ? { ...prevRec, quiz: { ...prevRec.quiz, [widgetKey]: state }, review } : prevRec);
+    api.saveQuiz(id, widgetKey, state)
+      .then(() => Promise.all(missed.map((k) => api.saveReview(id, k, missedNow(now)))))
+      .catch((e) => console.error('save quiz failed', e));
   };
 
   const handleQuizAsk = (questionIds: string[]) => {

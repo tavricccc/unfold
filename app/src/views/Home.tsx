@@ -19,9 +19,11 @@ const IMG_TRY = ['一步步教我解這張圖裡的題目', '解釋這張圖在�
 
 const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
 
-export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, onSamples }: {
+export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, dueCount = 0, onReview, onSamples }: {
   lessons: LessonMeta[]; settings: Settings; update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string }; onRecheck: () => void;
+  /** missed quiz questions due for review today */
+  dueCount?: number; onReview?: () => void;
   /** adds the lessons that ship with the app and opens the first (desktop only) */
   onSamples?: () => void;
   /** refs: folders, files or pasted images attached to the new lesson */
@@ -150,6 +152,13 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               </button>
             )}
           </div>
+          {dueCount > 0 && onReview && (
+            <button type="button" className="rv-card" onClick={onReview}>
+              <span className="ic"><Icon.cards /></span>
+              <span><b>今天有 {dueCount} 題要複習</b><br /><span>之前測驗答錯的題目，現在再考一次最容易記住</span></span>
+              <span className="go">開始<Icon.right /></span>
+            </button>
+          )}
           {claude.ok && lessons.length === 0 && onSamples && (
             <button type="button" className="sample-card" onClick={onSamples}>
               <span className="ic"><Icon.book /></span>
