@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, inTauri } from './api';
+import { api, inTauri, isMacApp } from './api';
 import type { Folder, LessonMeta } from './lesson';
 import { CommandPalette } from './components/CommandPalette';
 import { ContextMenuProvider, type MenuItem } from './components/ContextMenu';
@@ -201,7 +201,7 @@ export default function App() {
 
   return (
     <ContextMenuProvider fallbackItems={fallbackMenu}>
-      <div className={`app${sideOpen ? '' : ' side-off'}${compact ? ' compact' : ''}`}>
+      <div className={`app${isMacApp ? ' mac' : ''}${sideOpen ? '' : ' side-off'}${compact ? ' compact' : ''}`}>
         <TitleBar sidebarOpen={sideOpen} onToggleSidebar={toggleSide} />
         {compact && drawer && <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
         <Sidebar

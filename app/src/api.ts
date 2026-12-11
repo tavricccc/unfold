@@ -27,6 +27,7 @@ export interface FollowOpts {
 }
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const isMacApp = inTauri && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 /** A browser on another device, talking to a host over remote access (the host marks its pages). */
 export const remoteMode = !inTauri && typeof window !== 'undefined'
   && ('__UNFOLD_REMOTE__' in window || import.meta.env.VITE_UNFOLD_REMOTE === '1');
@@ -147,6 +148,7 @@ function tauriApi(): Api {
     claudeStatus: () => call('claude_status'),
     appVersion: async () => (await import('@tauri-apps/api/app')).getVersion(),
     async checkUpdate() {
+      if (isMacApp) return null;
       const { check } = await import('@tauri-apps/plugin-updater');
       const u = await check();
       if (!u) return null;
