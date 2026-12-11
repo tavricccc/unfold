@@ -461,6 +461,22 @@ fn valid_id(id: &str) -> bool {
 pub fn import_lessons(app: AppHandle, path: String) -> Result<Value, String> {
   let raw = fs::read_to_string(&path).map_err(|e| format!("無法讀取檔案：{e}"))?;
   let v: Value = serde_json::from_str(&raw).map_err(|_| "這不是 Unfold 的課程檔".to_string())?;
+  import_bundle(&app, v, false)
+}
+
+/// Adds the sample lessons that ship with the app (a bundle the UI builds from its own recorded
+/// lessons), so Unfold can be tried before Claude Code is set up. Adding them again changes nothing.
+#[tauri::command]
+pub fn import_samples(app: AppHandle, bundle: Value) -> Result<Value, String> {
+  if bundle["format"] != BUNDLE {
+    return Err("範例課程格式不正確".into());
+  }
+  import_bundle(&app, bundle, true)
+}
+
+/// `keep_existing`: a lesson whose id is already here is left alone (the learner may have moved on in it).
+fn import_bundle(app: &AppHandle, v: Value, keep_existing: bool) -> Result<Value, String> {
+  let app = app.clone();
   let (lessons, folders) = if v["format"] == BUNDLE {
     (v["lessons"].as_array().cloned().unwrap_or_default(), v["folders"].as_array().cloned().unwrap_or_default())
   } else if v["id"].is_string() && v["question"].is_string() {
@@ -505,7 +521,7 @@ pub fn import_lessons(app: AppHandle, path: String) -> Result<Value, String> {
     }
     let mut new_id = id.clone();
     if let Ok(existing) = crate::read_record(&app, &id) {
-      if existing == rec {
+      if keep_existing || existing == rec {
         skipped += 1;
         continue;
       }
