@@ -228,12 +228,12 @@ function previewScenes(): Lesson {
   );
   return { ...L, steps };
 }
-const PREVIEW_SCENES = previewScenes();
+export const PREVIEW_SCENES = previewScenes();
 
 const PREVIEW_COST = { usd: 0.0214, input: 3, output: 2870, cacheRead: 11200, cacheWrite: 4100 };
 
 /** Preview-only lessons demonstrating the code walkthrough and interactive quiz kit visuals. */
-const PREVIEW_CODE: Lesson = {
+export const PREVIEW_CODE: Lesson = {
   title: '二分搜尋：每次砍掉一半',
   subject: 'algorithm',
   crumbs: ['演算法', '搜尋'],
@@ -275,7 +275,7 @@ const PREVIEW_CODE: Lesson = {
   },
 };
 
-const PREVIEW_QUIZ: Lesson = {
+export const PREVIEW_QUIZ: Lesson = {
   title: '隨堂檢核：導數與斜率觀念',
   subject: 'math',
   crumbs: ['數學', '微積分'],

@@ -19,11 +19,13 @@ const IMG_TRY = ['一步步教我解這張圖裡的題目', '解釋這張圖在�
 
 const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
 
-export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, dueCount = 0, onReview }: {
+export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, dueCount = 0, onReview, onSamples }: {
   lessons: LessonMeta[]; settings: Settings; update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string }; onRecheck: () => void;
   /** missed quiz questions due for review today */
   dueCount?: number; onReview?: () => void;
+  /** adds the lessons that ship with the app and opens the first (desktop only) */
+  onSamples?: () => void;
   /** refs: folders, files or pasted images attached to the new lesson */
   onAsk: (q: string, refs?: string[]) => void; open: (id: string) => void; onError: (msg: string) => void;
 }) {
@@ -101,12 +103,14 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
             <div className="setup" role="alert">
               <div className="setup-t">
                 <b>先裝好 Claude Code</b>
-                <span>在 PowerShell 執行下面這行，裝好後跑一次 <code>claude</code> 登入</span>
+                <span>在 PowerShell 執行下面這行，裝好後跑一次 <code>claude</code> 登入（需要 Claude 付費方案或 API 帳號）</span>
                 <code className="setup-cmd">{INSTALL}</code>
+                {onSamples && <span>還沒裝好也沒關係，可以先看做好的範例課程。</span>}
               </div>
               <div className="setup-act">
                 <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
                 <button type="button" className="btn" onClick={onRecheck}><Icon.retry />重新檢查</button>
+                {onSamples && <button type="button" className="btn" onClick={onSamples}><Icon.book />看範例課程</button>}
               </div>
             </div>
           )}
@@ -153,6 +157,13 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               <span className="ic"><Icon.cards /></span>
               <span><b>今天有 {dueCount} 題要複習</b><br /><span>之前測驗答錯的題目，現在再考一次最容易記住</span></span>
               <span className="go">開始<Icon.right /></span>
+            </button>
+          )}
+          {claude.ok && lessons.length === 0 && onSamples && (
+            <button type="button" className="sample-card" onClick={onSamples}>
+              <span className="ic"><Icon.book /></span>
+              <span><b>第一次用？先看五堂做好的範例課</b><br /><span>導數、畢氏定理、泡泡排序、二分搜尋和一份隨堂測驗，不用等生成</span></span>
+              <span className="go">打開<Icon.right /></span>
             </button>
           )}
           {recent.length > 0 && (

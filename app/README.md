@@ -48,6 +48,7 @@ bun run tauri build
   - `HtmlWidget`：Claude 寫的 HTML，在 sandbox iframe 裡執行，透過 `postMessage({ type: 'step', index, animate })` 驅動。
 - 課程資料（`src-tauri/src/library.rs`）：`lessons/` 和 `folders.json` 可以放在自己選的資料夾（設定 →「課程資料」，位置記在 app 資料夾的 `storage.json`）。換位置時會把新位置沒有的課程複製過去，不覆寫，舊的檔案留在原處。session、暫存圖片和遠端存取設定仍留在 app 資料夾，屬於這台電腦。偏好設定（學習者設定、模型、思考深度、先問我、主題、強調色、字級、減少動態）存在課程資料夾的 `settings.json`，跟著 git 同步，遠端裝置也用同一份；側欄、欄寬這類版面設定留在各裝置的 localStorage。設定一改就寫入（400ms 防抖），其他視窗、裝置或 git 拉取後會收到 `settings` 事件重新讀取。資料夾可以設成 git 儲存庫，用系統的 `git` 提交、拉取（`rebase --autostash`，有衝突就整個還原）、推送或一鍵同步。課程可以整批或單堂匯出成 JSON（`format: "unfold-lessons"`），匯入時一樣的課程略過，內容不同的另存一份新 id。
 - 錯題複習（`src/review.ts`、`src/views/ReviewView.tsx`）：測驗答錯的題目（`quiz` 裡 `checked` 但沒 `ok` 的）進入複習，狀態存在課程檔的 `review`，鍵是 `畫面鍵/題目 id`。用萊特納盒子排程：答對升一盒，間隔 1、3、7、16、35 天，第 6 盒算記牢；答錯回到第 0 盒（今天）。複習時答錯的題目會排回今天的最後，所以每次複習結束時每題都答對過一次。`bun run dev` 的範例裡有一題昨天答錯的題目。
+- 範例課程（`src/samples.ts`）：把錄好的課程（`fixtures/` 和瀏覽器預覽用的二分搜尋、隨堂測驗）包成匯出格式，用 `import_samples` 存進課程資料夾的「範例課程」資料夾。已經存在的範例不會被覆寫（學生可能已經讀到一半）。首頁在找不到 Claude Code 或還沒有任何課程時提供這個入口，讓沒登入的人也能先試。
 - 安全：主視窗有 CSP，只能連 Tauri IPC；sandbox iframe 另有自己的 CSP，不能連網。
 - 更新：啟動時用 `tauri-plugin-updater` 檢查 GitHub Releases 的 `latest.json`，有新版就提示安裝並重新啟動。
 - 停止：輸入框的停止鍵會結束整個 sidecar 程序樹。

@@ -69,6 +69,18 @@ export default function App() {
       .then((n) => { if (n != null) notify('已匯出課程', 'ok'); }, (e) => notify(`沒辦法匯出：${e}`, 'err'));
   }, [notify]);
 
+  const addSampleLessons = useCallback(async () => {
+    try {
+      const { addSamples, FIRST_SAMPLE } = await import('./samples');
+      const r = await addSamples();
+      refresh();
+      setView({ name: 'lesson', id: FIRST_SAMPLE });
+      notify(r.added ? `已加入 ${r.added} 堂範例課程，在側欄的「範例課程」` : '範例課程已經在側欄的「範例課程」裡', 'ok');
+    } catch (e) {
+      notify(`沒辦法加入範例課程：${e}`, 'err');
+    }
+  }, [refresh, notify, setView]);
+
   const checkClaude = useCallback(async () => {
     try {
       const v = await api.claudeStatus();
@@ -204,7 +216,7 @@ export default function App() {
           dueCount={dueCount}
         />
         {view.name === 'home' && (
-          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} dueCount={dueCount} onReview={() => setView({ name: 'review' })} />
+          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} dueCount={dueCount} onReview={() => setView({ name: 'review' })} onSamples={inTauri ? addSampleLessons : undefined} />
         )}
         {view.name === 'lesson' && (
           <LessonView
