@@ -27,6 +27,8 @@
 2. 到 [Releases](https://github.com/tavricccc/unfold/releases/latest) 下載 `Unfold_<版本>_x64-setup.exe` 並安裝（目前只支援 Windows，免系統管理員）。
 3. 打開 Unfold，問第一個問題。之後有新版本時，app 會提示你更新。
 
+還沒裝好 Claude Code，或只是想先看看？首頁的「看範例課程」會加入五堂做好的課（導數、畢氏定理、泡泡排序、二分搜尋、隨堂測驗），放在側欄的「範例課程」資料夾，不用登入也能一步一步播放、拖曳視覺、作答。
+
 安裝檔目前沒有程式碼簽章，Windows SmartScreen 可能會跳出警告，按「其他資訊 → 仍要執行」即可。
 
 ## 遠端存取

@@ -1731,7 +1731,8 @@ pub fn run() {
       library::library_git_remote,
       library::library_git,
       library::export_lessons,
-      library::import_lessons
+      library::import_lessons,
+      library::import_samples
     ]))
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
