@@ -103,7 +103,7 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
     "delete_part" => delete_part(app2, jobs(), id()?, req(a, "part")?).map(unit)?,
     "dismiss_pending" => dismiss_pending(app2, jobs(), id()?).map(unit)?,
     "cancel_lesson" => cancel_lesson(app2, jobs(), id()?).map(unit)?,
-    "claude_status" => json!(claude_status()?),
+    "claude_status" => json!(claude_version()?),
     "get_settings" => library::get_settings(app2)?,
     "set_settings" => library::set_settings(app2, req(a, "settings")?).map(unit)?,
     "start_lesson" => {
@@ -1033,18 +1033,22 @@ fn delete_part(app: AppHandle, jobs: tauri::State<Jobs>, id: String, part: usize
   write_record(&app, &id, &rec)
 }
 
+/// `claude --version`, blocking; remote `dispatch` calls this directly.
+fn claude_version() -> Result<String, String> {
+  let bin = claude_path().ok_or("找不到 claude")?;
+  let out = hidden(&mut Command::new(&bin)).arg("--version").output().map_err(|e| format!("找不到 claude：{e}"))?;
+  if !out.status.success() {
+    return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+  }
+  Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// Runs the check off the main thread so the window stays responsive while `claude` starts.
 #[tauri::command]
 async fn claude_status() -> Result<String, String> {
-  tauri::async_runtime::spawn_blocking(|| {
-    let bin = claude_path().ok_or("找不到 claude")?;
-    let out = hidden(&mut Command::new(&bin)).arg("--version").output().map_err(|e| format!("找不到 claude：{e}"))?;
-    if !out.status.success() {
-      return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-  })
-  .await
-  .map_err(|e| format!("檢查 claude 失敗：{e}"))?
+  tauri::async_runtime::spawn_blocking(claude_version)
+    .await
+    .map_err(|e| format!("檢查 claude 失敗：{e}"))?
 }
 
 fn more_steps(rec: &Value) -> usize {
