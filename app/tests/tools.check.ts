@@ -1,6 +1,7 @@
 import { calculate, show } from '../sidecar/calc.ts';
 import { progressReport } from '../sidecar/progress.ts';
 import type { LessonRecord } from '../src/lesson.ts';
+import { publicRecord } from '../src/publicRecord.ts';
 
 let bad = 0;
 const eq = (what: string, got: unknown, want: unknown) => {
@@ -51,6 +52,17 @@ eq('progress answers', one.thisLesson.answers, [
 const all = progressReport(rec, [other], 'all') as { otherLessons: { asked: string; missed: string[] }[] };
 eq('progress others', all.otherLessons.map((o) => [o.asked, o.missed.length]), [['舊課', 2]]);
 eq('progress without library', (progressReport(rec, undefined, 'all') as { otherLessons: unknown }).otherLessons, 'the lesson library is not available');
+
+// a demo lesson keeps what it teaches and drops what points back at its author
+const mine = {
+  ...rec, step: 4, session: 's1', refs: ['C:\\Users\\me\\notes'], folderId: 'f1', pinned: true,
+  profile: { level: 'high' }, askFirst: true, more: [{ question: '追問', refs: ['C:\\Users\\me\\a.png'] }],
+} as LessonRecord;
+const pub = publicRecord(mine) as unknown as Record<string, unknown>;
+eq('public keys', Object.keys(pub).sort(), ['createdAt', 'id', 'lesson', 'more', 'question', 'status', 'step']);
+eq('public step', pub.step, 0);
+eq('public parts', pub.more, [{ question: '追問' }]);
+eq('public leaves the original', mine.session, 's1');
 
 console.log(bad ? `${bad} failed` : 'tool checks ok');
 if (bad) process.exit(1);

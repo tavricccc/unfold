@@ -70,7 +70,7 @@ export default function App() {
   const checkClaude = useCallback(async () => {
     try {
       const v = await api.claudeStatus();
-      setClaude({ ok: true, text: v === 'preview' ? '瀏覽器預覽' : 'Claude Code 已連線' });
+      setClaude({ ok: true, text: v === 'demo' ? '示範版' : v === 'preview' ? '瀏覽器預覽' : 'Claude Code 已連線' });
     } catch {
       setClaude({ ok: false, text: '找不到 Claude Code' });
     }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Ref } from '../api';
 import { Composer } from '../components/Composer';
+import { DEMO_NOTE, demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { RefChip } from '../components/RefChips';
 import { Icon, subjectIcon } from '../icons';
@@ -18,6 +19,7 @@ const REF_TRY = ['這個專案的架構長怎樣？', '從啟動到畫面出來�
 const IMG_TRY = ['一步步教我解這張圖裡的題目', '解釋這張圖在講什麼觀念', '整理這張圖的重點並出題考我'];
 
 const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
+const RELEASES = 'https://github.com/tavricccc/unfold/releases/latest';
 
 export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck }: {
   lessons: LessonMeta[]; settings: Settings; update: (p: Partial<Settings>) => void;
@@ -65,8 +67,8 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
   const active = lessons
     .filter((l) => l.status === 'asking' || l.status === 'generating' || (l.status === 'ready' && l.total && l.step < l.total - 1))
     .slice(0, 3);
-  const recent = active.length > 0 ? active : lessons.filter((l) => l.status === 'ready').slice(0, 3);
-  const sectionLabel = active.length > 0 ? '接著學' : '最近學過';
+  const recent = demoMode ? lessons : active.length > 0 ? active : lessons.filter((l) => l.status === 'ready').slice(0, 3);
+  const sectionLabel = demoMode ? '示範課程' : active.length > 0 ? '接著學' : '最近學過';
 
   return (
     <main className={`panel plain view-in${dragging ? ' dropping' : ''}`}>
@@ -95,6 +97,14 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           </svg>
           <h1>今天想<em>弄懂</em>什麼？</h1>
           <p className="lead">問一個問題、貼一張截圖或丟進檔案，它會一步一步展開成一堂可以動手玩的課。</p>
+          {demoMode && (
+            <div className="setup demo">
+              <div className="setup-t"><span>{DEMO_NOTE}</span></div>
+              <div className="setup-act">
+                <button type="button" className="btn" onClick={() => api.openLink(RELEASES)}>下載 Unfold<Icon.out /></button>
+              </div>
+            </div>
+          )}
           {!claude.ok && (
             <div className="setup" role="alert">
               <div className="setup-t">
@@ -108,6 +118,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               </div>
             </div>
           )}
+          {!demoMode && <>
           <Composer
             big autoFocus focusOnSlash onSubmit={ask} onPasteImage={pasteImage}
             placeholder={refs.length ? (hasImage && !hasDir ? '問這張圖：解題、觀念、哪裡看不懂…' : '問這些資料：架構、原理、某份文件在講什麼…') : '一個問題、一個好奇、或直接 Ctrl+V 貼上題目截圖…'}
@@ -146,6 +157,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               </button>
             )}
           </div>
+          </>}
           {recent.length > 0 && (
             <div className="cont">
               <h2>{sectionLabel}</h2>

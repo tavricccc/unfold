@@ -1,6 +1,6 @@
 // Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
 // remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
-// screenshots) an in-memory store seeded with recorded lessons.
+// screenshots) an in-memory store seeded with recorded lessons, which the demo build (demo.ts) only reads.
 import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, SearchHit } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
@@ -10,6 +10,7 @@ import pyth from '../fixtures/pyth.json';
 import { playableSteps } from '../sidecar/check';
 import { httpApi } from './remoteApi';
 import { PREVIEW_ARCH, PREVIEW_CODE, PREVIEW_FLOW, PREVIEW_QUIZ, PREVIEW_SCENES, withScenes } from './preview';
+import { DEMO_NOTE, demoLessons, demoMode } from './demo';
 
 /** A reference folder, file or pasted image as the UI shows it. */
 export interface Ref { path: string; name: string; kind: 'dir' | 'file' | 'image' }
@@ -203,7 +204,8 @@ function mockApi(): Api {
   const now = Date.now();
   const store = new Map<string, LessonRecord>();
   const folders = new Map<string, Folder>();
-  fixtures.forEach((f, i) => {
+  if (demoMode) for (const r of demoLessons(now)) store.set(r.id, r);
+  else fixtures.forEach((f, i) => {
     const id = `demo${i}`;
     store.set(id, { id, question: questions[i], status: 'ready', createdAt: now - (i + 1) * 3600e3, step: 0, lesson: f.lesson, model: f.model, cost: PREVIEW_COST });
   });
@@ -258,7 +260,7 @@ function mockApi(): Api {
     }
     t.push(window.setTimeout(() => timers.delete(id), at));
   };
-  return {
+  const preview: Api = {
     async listLessons() { return [...store.values()].sort((a, b) => b.createdAt - a.createdAt).map(meta); },
     async searchLessons(query) {
       const q = query.trim().toLowerCase();
@@ -493,6 +495,15 @@ function mockApi(): Api {
       bus.addEventListener('e', h);
       return () => bus.removeEventListener('e', h);
     },
+  };
+  if (!demoMode) return preview;
+  // the demo only plays finished lessons: anything that would ask Claude says so instead
+  const no = async () => { throw new Error(DEMO_NOTE); };
+  return {
+    ...preview,
+    startLesson: no, retryLesson: no, answerLesson: no, continueCourse: no, continueLesson: no, regenerateChapter: no,
+    async claudeStatus() { return 'demo'; },
+    async appVersion() { return 'demo'; },
   };
 }
 

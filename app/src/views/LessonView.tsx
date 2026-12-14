@@ -5,6 +5,7 @@ import {
 import { api, inferRefKind, type FollowOpts, type Ref } from '../api';
 import { Composer } from '../components/Composer';
 import { useContextMenu, type MenuItem } from '../components/ContextMenu';
+import { demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
 import { Icon, rich, stripRich } from '../icons';
@@ -675,7 +676,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
           </button>
         </div>
       )}
-      {!stageExpanded && (
+      {!stageExpanded && !demoMode && (
         <Composer
           busy={writing} status={status} suggestions={lastSuggestions(rec)} focusOnSlash focusSignal={focusSignal}
           onPasteImage={pasteFollowImage}
