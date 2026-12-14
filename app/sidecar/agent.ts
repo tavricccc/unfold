@@ -186,7 +186,7 @@ const chapterAsk = (course: Course, k: number) =>
 
 /** Turns a follow-up answer into a part, with any html edits applied to the chapter's current visual. */
 function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
-  if (a.mode === 'ask' || a.mode === 'course') throw new Fixable([`"${a.mode}" is only for the first answer of a new lesson; answer this follow-up with "chapter", "extend" or "text"`]);
+  if (a.mode === 'ask' || a.mode === 'course') throw new Fixable([`"${a.mode}" is only for the first answer of a new lesson; answer this follow-up with "chapter", "extend" or "text" (to ask the learner something, use "text" with the likely answers as "suggestions")`]);
   const base = { question: q, mode: a.mode, suggestions: a.suggestions ?? [] };
   if (a.mode === 'chapter') return { ...base, lesson: toLesson(a) };
   if (a.mode === 'text') {
