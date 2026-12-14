@@ -448,11 +448,19 @@
   .u-qshort{width:100%;min-height:76px;resize:vertical;line-height:1.6;display:block}
   .u-qsent{font-size:12.5px;color:var(--fg-3)}
   .u-qmatch{display:flex;flex-direction:column;gap:8px}
-  .u-qpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:var(--u-r-s);background:var(--bg);box-shadow:0 0 0 1px var(--line);font-size:calc(var(--para-fs,15px) * 0.94);line-height:1.48}
+  .u-qpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px 12px;padding:7px 8px 7px 14px;border-radius:var(--u-r-s);background:var(--bg);box-shadow:0 0 0 1px var(--line);font-size:calc(var(--para-fs,15px) * 0.94);line-height:1.48;transition:background-color .18s,box-shadow .18s}
   .u-qpair.ok{background:var(--acc-soft);box-shadow:0 0 0 1.5px var(--acc)}
   .u-qpair.no{background:color-mix(in srgb,var(--u-bad) 12%,var(--bg));box-shadow:0 0 0 1.5px var(--u-bad)}
-  .u-qpair select{width:100%;padding:6px 9px;cursor:pointer}
-  .u-qpair .u-qfix{grid-column:2;margin:0}
+  .u-qpair .u-qfix{grid-column:2;margin:0;font-weight:500}
+  .u-qslot{font:inherit;min-height:36px;padding:6px 12px;border:0;border-radius:var(--u-r-s);background:transparent;color:var(--fg-3);box-shadow:inset 0 0 0 1.5px var(--line-2,var(--line));text-align:left;cursor:pointer;transition:box-shadow .16s,background-color .16s,color .16s}
+  .u-qslot:not(:disabled):hover{box-shadow:inset 0 0 0 1.5px var(--fg-4,var(--line-2))}
+  .u-qslot.on{box-shadow:inset 0 0 0 2px var(--acc);color:var(--acc-ink,var(--acc))}
+  .u-qslot.full{background:var(--raise,var(--bg));color:var(--fg);box-shadow:0 0 0 1px var(--line),0 1px 2px rgb(16 32 40 / .06)}
+  .u-qslot:disabled{cursor:default;background:transparent;box-shadow:none;padding-left:0}
+  .u-qbank{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
+  .u-qchip{font:inherit;font-size:calc(var(--para-fs,15px) * 0.92);padding:6px 13px;border:0;border-radius:999px;background:var(--sub);color:var(--fg);cursor:pointer;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s,opacity .2s}
+  .u-qchip:hover{background:var(--hover);transform:translateY(-1px)}
+  .u-qchip.used{opacity:.4}
   .u-qtab.sent::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--fg-3)}
   @media (max-width:520px){.u-qpair{grid-template-columns:1fr}.u-qpair .u-qfix{grid-column:1}}
   .u-qexp b{display:block;font-size:12.5px;margin-bottom:3px;color:var(--acc-ink,var(--acc))}
@@ -1767,7 +1775,7 @@
     };
     /** short without accepted answers: Claude grades it */
     const byClaude = (q) => typeOf(q) === 'short' && !(q.accept || []).length;
-    const fresh = (q) => ({ picked: new Set(), typed: [], matched: (q.pairs || []).map(() => -1), checked: false, ok: false, graded: false, hint: false, at: 0, tries: 0 });
+    const fresh = (q) => ({ picked: new Set(), typed: [], matched: (q.pairs || []).map(() => -1), active: -1, checked: false, ok: false, graded: false, hint: false, at: 0, tries: 0 });
     const state = qs.map(fresh);
     let cur = 0;
     const LETTERS = 'ABCDEFGH';
@@ -1952,33 +1960,47 @@
         if (st.graded) card.appendChild(h('div', 'u-qsent', '已交給 Claude 批改，回覆會出現在左邊。'));
       }
       if (t === 'match') {
-        const order = orderOf(q);
+        // pick a slot (the first empty one is picked for you), then tap the answer that goes there
+        const pairs = q.pairs || [];
+        if (!(st.active >= 0 && st.matched[st.active] < 0)) st.active = st.matched.findIndex((m) => m < 0);
         const list = h('div', 'u-qmatch');
-        (q.pairs || []).forEach((pair, i) => {
+        pairs.forEach((pair, i) => {
           const ok = st.checked && pairRight(q, st, i);
           const row = h('div', `u-qpair${st.checked ? (ok ? ' ok' : ' no') : ''}`);
-          row.appendChild(h('div', '', md(pair.left)));
-          const sel = document.createElement('select');
-          sel.className = 'u-qin';
-          sel.disabled = st.checked;
-          sel.setAttribute('aria-label', String(pair.left));
-          const none = document.createElement('option');
-          none.value = '-1';
-          none.textContent = '選擇…';
-          sel.appendChild(none);
-          order.forEach((m) => {
-            const o = document.createElement('option');
-            o.value = String(m);
-            o.textContent = String(q.pairs[m].right);
-            sel.appendChild(o);
+          row.appendChild(h('div', 'u-qleft', md(pair.left)));
+          const m = st.matched[i];
+          const slot = h('button', `u-qslot${m >= 0 ? ' full' : ''}${!st.checked && st.active === i ? ' on' : ''}`, m >= 0 ? md(pairs[m].right) : '選一個');
+          slot.type = 'button';
+          slot.disabled = st.checked;
+          slot.addEventListener('click', () => {
+            if (st.matched[i] >= 0) { st.matched[i] = -1; emitUpdate(); }
+            st.active = i;
+            render();
           });
-          sel.value = String(st.matched[i] >= 0 ? st.matched[i] : -1);
-          sel.addEventListener('change', () => { st.matched[i] = Number(sel.value); sync(); emitUpdate(); });
-          row.appendChild(sel);
-          if (st.checked && !ok) row.appendChild(h('span', 'u-qfix', esc(pair.right)));
+          row.appendChild(slot);
+          if (st.checked && !ok) row.appendChild(h('span', 'u-qfix', `正解：${md(pair.right)}`));
           list.appendChild(row);
         });
         card.appendChild(list);
+        if (!st.checked) {
+          const bank = h('div', 'u-qbank');
+          orderOf(q).forEach((m) => {
+            const chip = h('button', `u-qchip${st.matched.includes(m) ? ' used' : ''}`, md(pairs[m].right));
+            chip.type = 'button';
+            chip.addEventListener('click', () => {
+              const at = st.active >= 0 ? st.active : st.matched.findIndex((x) => x < 0);
+              if (at < 0) return;
+              const was = st.matched.indexOf(m);
+              if (was >= 0) st.matched[was] = -1;
+              st.matched[at] = m;
+              st.active = st.matched.findIndex((x) => x < 0);
+              emitUpdate();
+              render();
+            });
+            bank.appendChild(chip);
+          });
+          card.appendChild(bank);
+        }
       }
 
       if (st.hint && q.hint && !st.checked) {
