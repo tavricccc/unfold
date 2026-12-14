@@ -1,7 +1,7 @@
 // Scenes, boards and live playback: how chapters read stored lessons, old and new, and how many
 // streamed steps may play.
 import { chaptersOf, sceneAt, sceneOf } from '../src/chapters.ts';
-import { playableSteps } from '../sidecar/check.ts';
+import { playableSteps, sceneProblems } from '../sidecar/check.ts';
 import { parsePartial } from '../sidecar/partial.ts';
 import type { LessonRecord, Step, Widget } from '../src/lesson.ts';
 
@@ -83,6 +83,32 @@ for (let n = 1; n <= full.length; n++) {
   last = r;
 }
 eq('streamed to the end', last, steps.length);
+
+// reuseScene: clean passage -> quiz -> return to passage with focus (validates ids and streams cleanly)
+const passW: Widget = {
+  kind: 'passage',
+  passage: { text: 'Hello [[a|world]] and [[b|friends]].', notes: [{ id: 'a', text: '世界' }, { id: 'b', text: '朋友' }] },
+};
+const quizW: Widget = {
+  kind: 'quiz',
+  quiz: { questions: [{ id: 'q1', prompt: 'Q?', options: ['A', 'B'], answer: [0], explanation: 'A' }] },
+};
+const practiceSteps: Step[] = [
+  { text: 'read first', scene: passW, task: 'read' },
+  { text: 'answer quiz', scene: quizW, task: 'quiz' },
+  { text: 'unpack a', reuseScene: 0, task: 'review', focus: ['a'] },
+  { text: 'unpack b', focus: ['b'] },
+];
+eq('reuseScene valid', sceneProblems(practiceSteps), []);
+eq('reuseScene bad id', sceneProblems([...practiceSteps, { text: 'bad', focus: ['ghost'] }]).length > 0, true);
+eq('reuseScene out of bounds', sceneProblems([{ text: 'a', scene: passW }, { text: 'b', reuseScene: 3 }]).length > 0, true);
+eq('reuseScene both fields', sceneProblems([{ text: 'a', scene: passW }, { text: 'b', scene: quizW, reuseScene: 0 }]).length > 0, true);
+eq('reuseScene playable', playableSteps(practiceSteps, true), 4);
+const practiceRec: LessonRecord = { ...base, status: 'ready', lesson: { title: 'P', subject: 'language', crumbs: [], steps: practiceSteps, suggestions: [] } };
+const pch = chaptersOf(practiceRec)[0];
+eq('reuseScene versions', pch.versions.map((w) => w.kind), ['passage', 'quiz', 'passage']);
+eq('reuseScene from', pch.from, [0, 1, 2]);
+eq('reuseScene scene 2 steps', sceneOf(pch, 2).steps.map((s) => s.text), ['unpack a', 'unpack b']);
 
 console.log(bad ? `${bad} failed` : 'scene checks ok');
 if (bad) process.exit(1);

@@ -137,7 +137,7 @@ class Fixable extends Error {
 }
 
 /** Checks every scene the steps open; `base` is the scene the steps before the first one continue. */
-function checkScenes(steps: Step[], base?: { widget: Widget; steps: Step[] }) {
+function checkScenes(steps: Step[], base?: { widget: Widget; steps: Step[]; scenes?: Widget[] }) {
   const bad = sceneProblems(steps, base);
   if (bad.length) throw new Fixable(bad);
 }
@@ -193,7 +193,7 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
   const lastV = ch.versions.length - 1;
   const from = ch.from[lastV];
   let edited: Widget | undefined;
-  if (a.edits?.length && !a.steps[0].scene) {
+  if (a.edits?.length && !a.steps[0].scene && a.steps[0].reuseScene == null) {
     const cur = ch.versions[lastV];
     if (cur.kind !== 'html' || !cur.html) throw new Fixable(['edits only apply to an html scene; open a new scene on the first new step instead']);
     let html = cur.html;
@@ -204,8 +204,11 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
     }
     edited = { kind: 'html', html };
   }
+  const starts = [...new Set(ch.from)].sort((a, b) => a - b);
+  const priorScenes = starts.map((f) => ch.versions[ch.from.lastIndexOf(f)]);
+  if (edited && priorScenes.length) priorScenes[priorScenes.length - 1] = edited;
   // new steps before the first scene they open continue the chapter's last scene, so they must fit it
-  checkScenes(a.steps, { widget: edited ?? ch.versions[lastV], steps: ch.steps.slice(from) });
+  checkScenes(a.steps, { widget: edited ?? ch.versions[lastV], steps: ch.steps.slice(from), scenes: priorScenes });
   return { ...base, at, steps: a.steps, ...(edited ? { edited } : {}) };
 }
 
@@ -282,17 +285,17 @@ async function main() {
         model,
         ...(effort ? { effort } : {}),
         ...(resume ? { resume } : {}),
-        tools: refs.length ? [...REF_TOOLS, WEB_SEARCH] : [WEB_SEARCH],
+        tools: refs.length ? [...REF_TOOLS, ...WEB_TOOLS] : [...WEB_TOOLS],
         mcpServers: { unfold },
-        allowedTools: [READ_TOOL, WEB_SEARCH],
+        allowedTools: [READ_TOOL, ...WEB_TOOLS],
         settingSources: [],
-        // reading a project, or searching for current facts, takes turns of its own
-        maxTurns: refs.length ? 48 : 16,
+        // reading a project, or searching & fetching real articles, takes turns of its own
+        maxTurns: refs.length ? 48 : 20,
         ...(refs.length ? {
           additionalDirectories: addDirs,
           hooks: { PreToolUse: [{ matcher: REF_TOOLS.join('|'), hooks: [guard] }] },
           canUseTool: async (name: string, input: Record<string, unknown>) => {
-            if (name === WEB_SEARCH) return { behavior: 'allow' as const, updatedInput: input };
+            if (WEB_TOOLS.includes(name)) return { behavior: 'allow' as const, updatedInput: input };
             const t = REF_TOOLS.includes(name) ? refTarget(name, input, refs) : { deny: `${name} is not available` };
             return 'deny' in t ? { behavior: 'deny' as const, message: t.deny } : { behavior: 'allow' as const, updatedInput: input };
           },
@@ -316,9 +319,10 @@ async function main() {
           json = '';
           if (block === READ_TOOL) setPhase('正在看前面寫過的內容…');
           if (block === WEB_SEARCH) setPhase('正在網路上查最新資料…');
+          if (block === WEB_FETCH) setPhase('正在讀取網頁內容…');
           if (REF_TOOLS.includes(block)) setPhase(block === 'Read' ? '正在讀資料…' : block === 'Glob' ? '正在看資料夾裡有什麼…' : '正在資料裡搜尋…');
         }
-        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && (REF_TOOLS.includes(block) || block === WEB_SEARCH)) {
+        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && (REF_TOOLS.includes(block) || WEB_TOOLS.includes(block))) {
           json += ev.delta.partial_json;
           continue;
         }
@@ -326,6 +330,17 @@ async function main() {
           try {
             const inp = JSON.parse(json || '{}');
             if (typeof inp.query === 'string') setPhase(`正在網路上查「${inp.query.slice(0, 40)}」…`);
+          } catch { /* the call itself is checked by Claude Code */ }
+          block = '';
+          continue;
+        }
+        if (ev?.type === 'content_block_stop' && block === WEB_FETCH) {
+          try {
+            const inp = JSON.parse(json || '{}');
+            if (typeof inp.url === 'string') {
+              const host = new URL(inp.url).hostname.replace(/^www\./, '');
+              setPhase(`正在讀 ${host} 的內容…`);
+            }
           } catch { /* the call itself is checked by Claude Code */ }
           block = '';
           continue;
@@ -505,8 +520,10 @@ async function main() {
   emit({ type: 'part', part: value.lesson ? { ...value, lesson: sourced(value.lesson) } : sourced(value), model, cost });
 }
 
-/** Claude Code's own web search, offered in every lesson for facts that change over time. */
+/** Claude Code's web tools, offered in every lesson for current facts and real-world articles. */
 const WEB_SEARCH = 'WebSearch';
+const WEB_FETCH = 'WebFetch';
+const WEB_TOOLS = [WEB_SEARCH, WEB_FETCH];
 
 /** Problems with the learner's Claude account: retrying or a new session cannot fix them. */
 class AccountError extends Error {}

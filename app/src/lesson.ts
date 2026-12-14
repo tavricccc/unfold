@@ -27,6 +27,8 @@ export interface Step {
    * chapter always opens one (chapters saved before scenes existed keep theirs in Lesson.widget).
    */
   scene?: Widget;
+  /** re-opens an earlier scene of this chapter (0-based scene index) without repeating its visual */
+  reuseScene?: number;
   /** what to look at or try now, shown above the visual until a later step changes it */
   task?: string;
   /** words beside the visual for this step; kept on later steps of the scene until one gives its own */

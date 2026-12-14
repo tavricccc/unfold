@@ -19,8 +19,10 @@ export function isolate(html: string): string {
     /\bsrc\s*=|type\s*=\s*["']?module/i.test(attrs) ? all : `<script${attrs}>{\n${code}\n}</script>`);
 }
 
+export interface QuizRef { text: string; source?: string }
+
 /** The markup of a declarative kit visual, driven by the chapter's steps. */
-export function kitBody(w: Widget, steps: Step[], initialQuiz?: Record<string, QuizEntry>): string {
+export function kitBody(w: Widget, steps: Step[], initialQuiz?: Record<string, QuizEntry>, quizRef?: QuizRef): string {
   const kind = w.kind as KitKind;
   const spec = w[kind];
   const lean = steps.map((s) => ({ reveal: s.reveal, focus: s.focus }));
@@ -28,5 +30,6 @@ export function kitBody(w: Widget, steps: Step[], initialQuiz?: Record<string, Q
   const pre: string[] = [];
   if (Object.keys(math).length) pre.push(`window.__UNFOLD_MATH=${js(math)};`);
   if (initialQuiz && Object.keys(initialQuiz).length) pre.push(`window.__UNFOLD_QUIZ_STATE=${js(initialQuiz)};`);
+  if (quizRef?.text) pre.push(`window.__UNFOLD_QUIZ_REF=${js(quizRef)};`);
   return `<script>${pre.join('')}U.mount(${js(kind)}, ${js(spec)}, ${js(lean)})</script>`;
 }

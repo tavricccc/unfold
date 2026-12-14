@@ -66,11 +66,27 @@
       for (const k in vars) root.setProperty(k, vars[k]);
     }
   };
+  const loadedFonts = new Set();
+  const applyFonts = (faces) => {
+    if (!Array.isArray(faces) || typeof FontFace === 'undefined' || !document.fonts) return;
+    for (const f of faces) {
+      if (!f || !f.family || !f.data || (f.key && loadedFonts.has(f.key))) continue;
+      if (f.key) loadedFonts.add(f.key);
+      try {
+        const desc = { weight: f.weight || '400', style: f.style || 'normal' };
+        if (f.range) desc.unicodeRange = f.range;
+        const face = new FontFace(f.family, f.data, desc);
+        document.fonts.add(face);
+        face.load().catch(() => {});
+      } catch (_) {}
+    }
+  };
   addEventListener('message', (e) => {
     const d = e.data;
     if (!d) return;
     if (d.type === 'step') go(d.index | 0, !!d.animate);
     else if (d.type === 'theme') applyTheme(d.vars);
+    else if (d.type === 'fonts') applyFonts(d.faces);
     else if (d.type === 'quiz-state') quizHydrators.forEach((fn) => safe(fn, d.state || {}));
     else if (d.type === 'replay') {
       const idx = d.index != null ? d.index | 0 : Math.max(0, U.step);
@@ -295,23 +311,32 @@
   .u-pt small{display:block;color:var(--fg-2);font-size:13px}
   .u-center{text-align:center;font-weight:600;font-size:15px}
   /* passage */
-  .u-ps{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:18px;overflow-y:auto;scrollbar-width:none}
-  .u-ps.side{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:24px}
-  .u-ps.side .src{grid-column:1}
-  .u-ps.side .u-notes{grid-column:2;grid-row:1 / span 2;align-self:center;min-height:0}
-  .u-ps.side .u-note{flex-direction:column;gap:4px}
+  .u-ps{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:16px;overflow-y:auto;scrollbar-width:thin;padding:4px 0}
+  .u-ps-body{width:100%;max-width:66ch;display:flex;flex-direction:column;gap:14px}
+  .u-ps.side{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start;gap:24px;overflow:hidden;padding:0}
+  .u-ps.side .u-ps-body{max-width:none;height:100%;overflow-y:auto;scrollbar-width:thin;padding-right:6px;justify-content:safe center}
+  .u-ps.side .u-notes{height:100%;overflow-y:auto;scrollbar-width:thin;justify-content:safe center;padding:2px 2px 2px 0;min-height:0}
+  .u-ps.side .u-note{flex-direction:column;gap:5px}
   .u-ps.side .u-note q{white-space:normal}
-  .u-ps .txt{font-size:20px;line-height:2.1;letter-spacing:.02em;text-align:justify}
-  .u-ps .txt.long{font-size:16px;line-height:1.95}
+  .u-ps .txt{font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 1.24);line-height:2;letter-spacing:.01em;text-align:left;text-wrap:pretty;color:var(--fg)}
+  .u-ps .txt.long{font-size:calc(var(--para-fs,15px) * 1.07);line-height:1.88}
+  .u-ps .txt p{margin:0 0 .92em;transition:opacity .35s cubic-bezier(.2,.7,.2,1),filter .35s cubic-bezier(.2,.7,.2,1)}
+  .u-ps .txt p:last-child{margin-bottom:0}
+  .u-ps .txt p.u-ps-hd{font-size:1.15em;font-weight:600;line-height:1.45;letter-spacing:-.01em;margin-bottom:.75em;color:var(--fg)}
+  .u-ps .txt p.u-p-dim{opacity:.42;filter:blur(.85px)}
+  .u-ps .txt p.u-ps-hd.u-p-dim{opacity:.62;filter:none}
+  .u-ps .txt p.u-p-dim:hover,.u-ps .txt p.u-p-dim:focus-within{opacity:.94;filter:none}
   .u-ps .src{font-size:12.5px;color:var(--fg-3);text-align:right}
   .u-hl{border-radius:4px;padding:1px 3px;margin:0 -2px;background-image:linear-gradient(var(--acc-soft),var(--acc-soft));background-size:100% 0;background-repeat:no-repeat;background-position:0 100%;transition:background-size .45s cubic-bezier(.2,.7,.2,1),color .25s,box-shadow .2s}
   .u-hl.on{background-size:100% 38%;cursor:pointer}
   .u-hl.on:hover{background-size:100% 65%}
   .u-hl.u-focus,.u-hl.u-pin{background-size:100% 100%;color:var(--fg)}
   .u-hl.u-pin{box-shadow:0 0 0 1px var(--acc)}
-  .u-notes{display:flex;flex-direction:column;gap:8px;min-height:64px}
-  .u-note{padding:10px 14px;font-size:14px;line-height:1.55;display:flex;gap:10px;animation:u-pop .28s cubic-bezier(.2,.7,.2,1) both}
+  .u-notes{display:flex;flex-direction:column;gap:8px;min-height:0}
+  .u-ps:not(.side) .u-notes{width:100%;max-width:66ch}
+  .u-note{padding:11px 14px;font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 0.93);line-height:1.62;display:flex;gap:10px;animation:u-pop .28s cubic-bezier(.2,.7,.2,1) both}
   .u-note q{quotes:none;font-weight:600;color:var(--acc);white-space:nowrap}
+  .u-note-hint{font-size:12.5px;color:var(--fg-3);text-align:center;padding:12px 8px}
   @keyframes u-pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
   /* code walkthrough */
   .u-code-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(200px,.85fr);gap:12px}
@@ -348,6 +373,25 @@
   .u-stbtn.on{background:var(--raise,var(--bg));color:var(--fg);font-weight:600;box-shadow:0 0 0 1.5px var(--acc)}
   /* interactive quiz */
   .u-quiz{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto;scrollbar-width:thin}
+  .u-quiz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:stretch;overflow:hidden}
+  .u-quiz.split.collapsed{display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto}
+  .u-qref{display:flex;flex-direction:column;min-height:0;border-radius:var(--u-r);background:var(--raise,var(--bg));box-shadow:0 0 0 1px var(--line);overflow:hidden}
+  .u-qref-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--fg-3);flex:none}
+  .u-qref-hd b{font-weight:600;color:var(--fg-2)}
+  .u-qref-tog{font:inherit;font-size:12px;color:var(--fg-2);background:var(--sub);border:0;border-radius:999px;padding:3px 10px;cursor:pointer;transition:background-color .15s,color .15s}
+  .u-qref-tog:hover{background:var(--hover);color:var(--fg)}
+  .u-qref-body{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:14px 16px;font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 0.96);line-height:1.82;color:var(--fg);text-align:left;text-wrap:pretty}
+  .u-qref-body p{margin:0 0 .85em}
+  .u-qref-body p:last-child{margin-bottom:0}
+  .u-qref-body p.u-ps-hd{font-size:1.1em;font-weight:600;line-height:1.45;margin-bottom:.7em}
+  .u-qref-src{padding:8px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--fg-3);text-align:right;flex:none}
+  .u-quiz-col{min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto;scrollbar-width:thin;width:100%}
+  .u-qref-pill{align-self:flex-start;margin-bottom:8px}
+  @media (max-width:680px){
+    .u-quiz.split{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;overflow-y:auto;gap:12px}
+    .u-qref{width:100%;max-width:560px;max-height:42vh;flex:none}
+    .u-quiz-col{overflow:visible;flex:none}
+  }
   .u-qbox{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;animation:u-pop .3s cubic-bezier(.2,.7,.2,1) both}
   .u-qnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .u-qtabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -358,10 +402,10 @@
   .u-qtab.no::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--u-bad)}
   .u-qscore{font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
   .u-qcard{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
-  .u-qprompt{font-size:16px;font-weight:500;line-height:1.6;color:var(--fg)}
+  .u-qprompt{font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 1.05);font-weight:500;line-height:1.62;color:var(--fg)}
   .u-qmulti{display:inline-block;margin-left:8px;font-size:11.5px;font-weight:500;color:var(--fg-3);background:var(--sub);padding:1px 8px;border-radius:999px;vertical-align:middle}
   .u-qlist{display:flex;flex-direction:column;gap:8px}
-  .u-qopt{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--u-r-s);border:0;background:var(--bg);color:var(--fg);font:inherit;font-size:14px;line-height:1.45;cursor:pointer;box-shadow:0 0 0 1px var(--line);transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .18s,box-shadow .18s,color .18s}
+  .u-qopt{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--u-r-s);border:0;background:var(--bg);color:var(--fg);font:inherit;font-size:calc(var(--para-fs,15px) * 0.94);line-height:1.48;cursor:pointer;box-shadow:0 0 0 1px var(--line);transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .18s,box-shadow .18s,color .18s}
   .u-qopt:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--line-2),0 4px 12px -8px rgb(16 32 40 / .2)}
   .u-qopt:not(:disabled):active{transform:scale(.99)}
   .u-qopt .key{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--sub);color:var(--fg-2);transition:background-color .18s,color .18s}
@@ -459,6 +503,7 @@
     }
     let out = esc(raw)
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[^*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)/g, '$1<em>$2</em>')
       .replace(/`([^`]+)`/g, '<code class="u-code-inline">$1</code>');
     if (slots.length) {
       out = out.replace(/\uE000(\d+)\uE001/g, (_, n) => slots[Number(n)] || '');
@@ -1373,21 +1418,39 @@
   }
 
   // ---------- passage ----------
+  function formatPassageHTML(raw, withSpans) {
+    const clean = String(raw || '').replace(/\r\n/g, '\n').trim();
+    if (!clean) return '';
+    const paras = clean.split(/\n{2,}/);
+    const strip = (s) => s.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
+    const firstPlain = strip(paras[0]).trim();
+    const isHeadline = paras.length >= 2 && !firstPlain.includes('\n') && firstPlain.length <= 120 && !/[。！？.!?]$/.test(firstPlain);
+    return paras.map((p, idx) => {
+      const inner = (withSpans
+        ? esc(p).replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, id, t) => `<span class="u-hl" data-id="${id.trim()}">${t}</span>`)
+        : esc(strip(p))
+      ).replace(/\n/g, '<br>');
+      return `<p${idx === 0 && isHeadline ? ' class="u-ps-hd"' : ''}>${inner}</p>`;
+    }).join('');
+  }
   function passage(root, spec, steps) {
     const reg = {};
     const notes = {};
     (spec.notes || []).forEach((n) => (notes[n.id] = n.text));
     const plain = String(spec.text || '').replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
-    const wrap = h('div', `u-ps${plain.length > 120 && (spec.notes || []).length ? ' side' : ''}`);
+    const hasActiveNotes = (steps || []).some((s) => [...((s && s.focus) || []), ...((s && s.reveal) || [])].some((id) => notes[id]));
+    const side = plain.length > 120 && hasActiveNotes;
+    const wrap = h('div', `u-ps${side ? ' side' : ''}`);
+    const body = h('div', 'u-ps-body');
     const txt = h('div', `txt${plain.length > 90 ? ' long' : ''}`);
-    if (plain.length > 240) txt.style.fontSize = '14.5px';
     const spans = {};
-    txt.innerHTML = esc(spec.text || '').replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, id, t) => `<span class="u-hl" data-id="${id.trim()}">${t}</span>`).replace(/\n/g, '<br>');
+    txt.innerHTML = formatPassageHTML(spec.text || '', true);
     txt.querySelectorAll('.u-hl').forEach((s) => { const id = s.dataset.id; spans[id] = s; put(reg, id, s); s.dataset.dim = 'no'; });
-    wrap.appendChild(txt);
-    if (spec.source) wrap.appendChild(h('div', 'src', esc(spec.source)));
-    const nb = h('div', 'u-notes');
-    wrap.appendChild(nb);
+    body.appendChild(txt);
+    if (spec.source) body.appendChild(h('div', 'src', esc(spec.source)));
+    wrap.appendChild(body);
+    const nb = hasActiveNotes ? h('div', 'u-notes') : null;
+    if (nb) wrap.appendChild(nb);
     root.appendChild(wrap);
     for (const id in notes) if (!spans[id]) report(`note "${id}" has no [[${id}|...]] span in the text`);
     const firstAt = {};
@@ -1395,13 +1458,21 @@
     let pinned = null;
     let curStep = 0;
     const renderNotes = (ids) => {
+      if (!nb) return;
       nb.innerHTML = '';
-      ids.filter((id) => notes[id]).forEach((id) => {
-        nb.appendChild(h('div', 'u-note u-card', `<q>${spans[id] ? spans[id].textContent : ''}</q><span>${md(notes[id])}</span>`));
-      });
+      const active = ids.filter((id) => notes[id]);
+      if (active.length) {
+        active.forEach((id) => {
+          nb.appendChild(h('div', 'u-note u-card', `<q>${spans[id] ? spans[id].textContent : ''}</q><span>${md(notes[id])}</span>`));
+        });
+      } else if (Object.keys(spans).some((id) => spans[id].classList.contains('on'))) {
+        nb.appendChild(h('div', 'u-note-hint', '點擊文章裡畫線的詞句可重看註解'));
+      }
     };
+    const paras = [...txt.querySelectorAll('p')];
     const render = () => {
       const focus = (steps && steps[curStep] && steps[curStep].focus) || [];
+      const activeIds = pinned ? [pinned] : focus;
       for (const id in spans) {
         const revealed = id in firstAt && curStep >= firstAt[id];
         spans[id].classList.toggle('on', revealed);
@@ -1409,7 +1480,22 @@
         spans[id].classList.toggle('u-pin', pinned === id);
         if (revealed && notes[id]) spans[id].setAttribute('tabindex', '0'); else spans[id].removeAttribute('tabindex');
       }
-      renderNotes(pinned ? [pinned] : focus);
+      const activeParas = new Set();
+      activeIds.forEach((id) => {
+        const p = spans[id] && spans[id].closest('p');
+        if (p) activeParas.add(p);
+      });
+      const dimOthers = paras.length > 1 && activeParas.size > 0;
+      let firstActive = null;
+      paras.forEach((p) => {
+        const dim = dimOthers && !activeParas.has(p);
+        p.classList.toggle('u-p-dim', dim);
+        if (!dim && activeParas.has(p) && !firstActive) firstActive = p;
+      });
+      if (firstActive && firstActive.scrollIntoView) {
+        firstActive.scrollIntoView({ block: 'nearest', behavior: document.documentElement.classList.contains('u-instant') ? 'auto' : 'smooth' });
+      }
+      renderNotes(activeIds);
     };
     for (const id in spans) {
       const toggle = () => {
@@ -1569,10 +1655,45 @@
     if (bad.size) report(`steps name quiz questions that do not exist: ${[...bad].join(', ')}`);
 
     if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
-    const wrap = h('div', 'u-quiz');
+    const ref = spec.reference || window.__UNFOLD_QUIZ_REF;
+    const hasRef = !!(ref && ref.text);
+    let refOpen = hasRef;
+    const wrap = h('div', `u-quiz${hasRef ? ' split' : ''}`);
+    let refPane = null;
+    let expandBtn = null;
+    const syncRef = () => {
+      if (!hasRef) return;
+      wrap.classList.toggle('collapsed', !refOpen);
+      if (refPane) refPane.style.display = refOpen ? '' : 'none';
+      if (expandBtn) expandBtn.style.display = refOpen ? 'none' : '';
+    };
+    if (hasRef) {
+      refPane = h('div', 'u-qref');
+      const rhd = h('div', 'u-qref-hd', '<b>原文對照</b>');
+      const hideBtn = h('button', 'u-qref-tog', '收合原文');
+      hideBtn.type = 'button';
+      hideBtn.addEventListener('click', () => { refOpen = false; syncRef(); });
+      rhd.appendChild(hideBtn);
+      refPane.appendChild(rhd);
+      const rbody = h('div', 'u-qref-body');
+      rbody.innerHTML = formatPassageHTML(ref.text, false);
+      refPane.appendChild(rbody);
+      if (ref.source) refPane.appendChild(h('div', 'u-qref-src', esc(ref.source)));
+      wrap.appendChild(refPane);
+    }
+    const col = hasRef ? h('div', 'u-quiz-col') : wrap;
+    if (hasRef) {
+      expandBtn = h('button', 'u-qref-tog u-qref-pill', '展開原文對照');
+      expandBtn.type = 'button';
+      expandBtn.style.display = 'none';
+      expandBtn.addEventListener('click', () => { refOpen = true; syncRef(); });
+      col.appendChild(expandBtn);
+      wrap.appendChild(col);
+    }
     const box = h('div', 'u-qbox');
-    wrap.appendChild(box);
+    col.appendChild(box);
     root.appendChild(wrap);
+    syncRef();
 
     const state = qs.map(() => ({ picked: new Set(), checked: false, ok: false, hint: false }));
     let cur = 0;

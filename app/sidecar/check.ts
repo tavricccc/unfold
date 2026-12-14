@@ -111,7 +111,11 @@ export function problems(w: Widget, steps: Step[]): string[] {
   }
   if (w.kind === 'passage') {
     const spans = ids;
-    w.passage!.notes?.forEach((n) => { if (!spans.has(n.id)) out.push(`note "${n.id}" has no [[${n.id}|...]] in the text`); });
+    const notes = w.passage!.notes ?? [];
+    notes.forEach((n) => { if (!spans.has(n.id)) out.push(`note "${n.id}" has no [[${n.id}|...]] in the text`); });
+    if (spans.size > 0 && !notes.length) {
+      out.push('passage wraps [[id|...]] spans but has no "notes"; add a concise reference note for each highlighted span');
+    }
   }
   if (w.kind === 'code') {
     const c = w.code!;
@@ -134,6 +138,8 @@ export function problems(w: Widget, steps: Step[]): string[] {
   return out;
 }
 
+const opensScene = (st: Step) => !!st.scene || st.reuseScene != null;
+
 /**
  * How many of a streamed chapter's first steps can be played: whole steps (one is whole once the
  * next has begun, or the steps are done), on scenes that pass the checks. A kit scene waits for all
@@ -142,14 +148,19 @@ export function problems(w: Widget, steps: Step[]): string[] {
 export function playableSteps(steps: Step[], closed: boolean): number {
   const done = closed ? steps.length : Math.max(0, steps.length - 1);
   if (!steps[0]?.scene || done === 0) return 0;
-  const starts = steps.flatMap((st, k) => (st.scene && k < done ? [k] : []));
+  const starts = steps.flatMap((st, k) => (opensScene(st) && k < done ? [k] : []));
+  const seen: Widget[] = [];
   let ready = 0;
   for (let n = 0; n < starts.length; n++) {
     const s = starts[n];
-    const next = steps.findIndex((st, k) => k > s && !!st.scene);
+    const next = steps.findIndex((st, k) => k > s && opensScene(st));
     const shut = closed || next >= 0;
     const end = Math.min(next >= 0 ? next : steps.length, done);
-    const w = steps[s].scene!;
+    const st = steps[s];
+    if (st.scene && st.reuseScene != null) break;
+    const w = st.scene ?? (st.reuseScene != null ? seen[st.reuseScene] : undefined);
+    if (!w) break;
+    seen.push(w);
     if (problems(w, steps.slice(s, end)).length) break;
     if (!shut && (KIT_KINDS as readonly string[]).includes(w.kind)) break;
     ready = end;
@@ -161,17 +172,33 @@ export function playableSteps(steps: Step[], closed: boolean): number {
  * Problems with the scenes a run of steps opens; `base` is the scene the steps before the first one
  * continue (a follow-up's steps on the chapter's last scene). Without it the first step must open one.
  */
-export function sceneProblems(steps: Step[], base?: { widget: Widget; steps: Step[] }): string[] {
+export function sceneProblems(steps: Step[], base?: { widget: Widget; steps: Step[]; scenes?: Widget[] }): string[] {
   const bad: string[] = [];
-  const starts = steps.flatMap((st, k) => (st.scene ? [k] : []));
+  const starts = steps.flatMap((st, k) => (opensScene(st) ? [k] : []));
+  const seen: Widget[] = base ? [...(base.scenes ?? [base.widget])] : [];
   if (base) {
     const cont = steps.slice(0, starts[0] ?? steps.length);
     if (cont.length) bad.push(...problems(base.widget, [...base.steps, ...cont]));
   } else if (!steps[0]?.scene) bad.push('the first step must open a scene ("scene")');
   starts.forEach((s, n) => {
+    const st = steps[s];
     const own = steps.slice(s, starts[n + 1] ?? steps.length);
     const where = starts.length > 1 || base ? `the scene opened at step ${s}: ` : '';
-    bad.push(...problems(steps[s].scene!, own).map((p) => where + p));
+    if (st.scene && st.reuseScene != null) {
+      bad.push(`${where}cannot set both "scene" and "reuseScene"`);
+      return;
+    }
+    let w: Widget | undefined = st.scene;
+    if (!w && st.reuseScene != null) {
+      w = seen[st.reuseScene];
+      if (!w) {
+        bad.push(`${where}reuseScene ${st.reuseScene} does not exist (only ${seen.length} earlier scene(s))`);
+        return;
+      }
+    }
+    if (!w) return;
+    seen.push(w);
+    bad.push(...problems(w, own).map((p) => where + p));
   });
   return bad;
 }

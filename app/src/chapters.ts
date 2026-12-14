@@ -75,12 +75,20 @@ export const modeOf = (p: Part) => p.mode ?? 'chapter';
 
 const isEmpty = (b?: Board) => !b || (!b.lines?.length && !b.values?.length);
 
-/** Adds steps to a chapter: a step with a scene starts a new version, and tasks and boards carry on. */
+/** Latest widget of an earlier 0-based scene in this chapter, for `reuseScene`. */
+function sceneWidgetAt(ch: Chapter, sceneIndex: number): Widget | undefined {
+  const starts = [...new Set(ch.from)].sort((a, b) => a - b);
+  if (sceneIndex < 0 || sceneIndex >= starts.length) return undefined;
+  return ch.versions[ch.from.lastIndexOf(starts[sceneIndex])];
+}
+
+/** Adds steps to a chapter: a step with a scene (or reuseScene) starts a new version, and tasks and boards carry on. */
 function addSteps(ch: Chapter, steps: Step[], make: (st: Step, local: number, version: number) => Item) {
   for (const st of steps) {
     const k = ch.steps.length;
-    const opens = !!st.scene;
-    if (st.scene) { ch.versions.push(st.scene); ch.from.push(k); }
+    const opened = st.scene ?? (st.reuseScene != null ? sceneWidgetAt(ch, st.reuseScene) : undefined);
+    const opens = !!opened;
+    if (opened) { ch.versions.push(opened); ch.from.push(k); }
     const version = ch.versions.length - 1;
     const prevTask = k > 0 ? ch.tasks[k - 1] : '';
     ch.tasks.push(st.task?.trim() || prevTask);

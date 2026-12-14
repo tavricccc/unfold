@@ -97,5 +97,9 @@ assert(badArchErrs.some((e) => e.includes('ghost')), 'should catch an edge to a 
 assert(badArchErrs.some((e) => e.includes('no-such-icon')), 'should catch an unknown icon');
 assert(badArchErrs.some((e) => e.includes('web>api')), 'should catch an unknown step id');
 
+// passage with [[id|...]] spans must include notes
+const noNotesPassage: Widget = { kind: 'passage', passage: { text: 'Hello [[a|world]].' } };
+assert(problems(noNotesPassage, [{ text: 'read' }]).some((e) => e.includes('no "notes"')), 'should catch passage spans without notes');
+
 console.log(bad ? `${bad} failed` : 'kit checks ok');
 if (bad) process.exit(1);

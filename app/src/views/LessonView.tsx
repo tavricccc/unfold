@@ -13,7 +13,7 @@ import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
   type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
 } from '../lesson';
-import { kitBody } from '../kit/doc';
+import { kitBody, type QuizRef } from '../kit/doc';
 import { DEFAULT_NARR_WIDTH, EFFORT_LABEL, MAX_NARR_WIDTH, MIN_NARR_WIDTH, MODEL_LABEL, type Gen, type Settings } from '../settings';
 import { BubbleSort } from '../widgets/BubbleSort';
 import { HtmlWidget } from '../widgets/HtmlWidget';
@@ -386,6 +386,18 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const allUnwritten = rec.course ? rec.course.outline.slice(writtenCourse + (liveTail && pend?.course ? 1 : 0)) : [];
   const after = flat[step + 1];
   const scene = sceneOf(ch, cur.version);
+  // If a quiz follows a passage in this chapter, carry the clean unannotated text as a side-by-side reference.
+  const quizRef: QuizRef | undefined = (() => {
+    if (scene.widget.kind !== 'quiz') return undefined;
+    for (let v = cur.version - 1; v >= 0; v--) {
+      const w = ch.versions[v];
+      if (w.kind === 'passage' && w.passage?.text) {
+        const plain = w.passage.text.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
+        return { text: plain, ...(w.passage.source ? { source: w.passage.source } : {}) };
+      }
+    }
+    return undefined;
+  })();
   const rename = (name: string) => api.renameChapter(id, cur.chapter, name).then(load, (e) => reportErr(`沒辦法改名：${e}`));
   const showChapterMenu = chs.length > 1 || !!rec.course;
   const lastPartIdx = rec.more?.length ?? 0;
@@ -629,6 +641,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
               widget={scene.widget} steps={scene.steps} step={cur.local - ch.from[cur.version]} animate={animate}
               handle={widget} onDirtyChange={setStageDirty}
               quizState={rec.quiz?.[widgetKey]}
+              quizRef={quizRef}
               onQuizChange={handleQuizChange}
               onQuizAsk={writing ? undefined : handleQuizAsk}
               onContextMenu={(pos) => openStageMenu({ x: pos.clientX, y: pos.clientY }, pos.selection)}
@@ -1150,7 +1163,7 @@ function costOf(r: LessonRecord): Cost | undefined {
 
 function WidgetFor({
   widget: w, steps, step, animate, handle, onDirtyChange, onFix,
-  quizState, onQuizChange, onQuizAsk, onContextMenu,
+  quizState, quizRef, onQuizChange, onQuizAsk, onContextMenu,
 }: {
   widget: Widget;
   steps: Step[];
@@ -1160,13 +1173,19 @@ function WidgetFor({
   onDirtyChange?: (dirty: boolean) => void;
   onFix?: (message: string) => void;
   quizState?: Record<string, QuizEntry>;
+  quizRef?: QuizRef;
   onQuizChange?: (state: Record<string, QuizEntry>) => void;
   onQuizAsk?: (questionIds: string[]) => void;
   onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
 }) {
   const [err, setErr] = useState('');
   const isKit = (KIT_KINDS as readonly string[]).includes(w.kind) && !!(w as unknown as Record<string, unknown>)[w.kind as KitKind];
-  const kitHtml = useMemo(() => (isKit ? kitBody(w, steps) : ''), [isKit, w, steps]);
+  const quizRefText = quizRef?.text;
+  const quizRefSource = quizRef?.source;
+  const kitHtml = useMemo(
+    () => (isKit ? kitBody(w, steps, undefined, quizRefText ? { text: quizRefText, ...(quizRefSource ? { source: quizRefSource } : {}) } : undefined) : ''),
+    [isKit, w, steps, quizRefText, quizRefSource],
+  );
 
   const body = (() => {
     if (w.kind === 'bubble-sort' && w.values?.length) return <BubbleSort ref={handle} values={w.values} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
