@@ -1,7 +1,7 @@
 // The answer contract shared by the sidecar (what Claude writes) and the app (what it plays).
 // Keep in sync with src/lesson.ts.
 import { ICON_NAMES } from '../src/kit/icons.ts';
-import { COMPONENT_KINDS, NODE_SHAPES, SUBJECTS, type LearnerProfile } from '../src/lesson.ts';
+import { COMPONENT_KINDS, NODE_SHAPES, QUESTION_TYPES, SUBJECTS, type LearnerProfile } from '../src/lesson.ts';
 import { isDirPath } from './refs.ts';
 
 const exprDef = { type: ['string', 'number'], description: 'number or expression in x and parameter names' } as const;
@@ -150,16 +150,21 @@ const QUIZ = obj(['questions'], {
   title: { type: 'string' },
   questions: {
     type: 'array', minItems: 1, maxItems: 8,
-    items: obj(['id', 'prompt', 'options', 'answer', 'explanation'], {
+    items: obj(['id', 'prompt', 'explanation'], {
       id,
-      prompt: { type: 'string', description: 'clear question stem' },
-      options: { ...strs, minItems: 2, maxItems: 5 },
-      answer: { type: 'array', items: { type: 'integer', minimum: 0 }, minItems: 1, description: '0-based correct option index(es); >1 for multi-select' },
-      explanation: { type: 'string', description: 'clear explanation shown after checking: cite exact evidence/reasoning and why tempting distractors fail' },
+      type: { type: 'string', enum: QUESTION_TYPES, description: 'choice (default): pick option(s); blank: fill each ___ in the prompt; short: type an answer; match: pair each left item with its right item' },
+      prompt: { type: 'string', description: 'clear question stem; blank: put ___ (three underscores) where each gap goes' },
+      options: { ...strs, minItems: 2, maxItems: 5, description: 'choice only' },
+      answer: { type: 'array', items: { type: 'integer', minimum: 0 }, minItems: 1, description: 'choice only: 0-based correct option index(es); >1 for multi-select' },
+      blanks: { type: 'array', items: { ...strs, minItems: 1 }, description: 'blank only: for each ___ in order, every answer to accept (the forms a learner might reasonably type)' },
+      accept: { ...strs, description: 'short only: every answer to accept; checked leniently (case, full/half width, spacing, equal numbers). Leave out for an open answer: the learner then sends it to you to grade' },
+      tolerance: { type: 'number', minimum: 0, description: 'blank and short: how far a numeric answer may be from an accepted one' },
+      pairs: { type: 'array', minItems: 2, maxItems: 8, items: obj(['left', 'right'], { left: { type: 'string' }, right: { type: 'string' } }), description: 'match only: the correct pairs; the learner sees the right items shuffled' },
+      explanation: { type: 'string', description: 'clear explanation shown after checking: the reasoning or evidence, and why tempting wrong answers fail' },
       hint: { type: 'string', description: 'optional opt-in hint hidden behind the hint button' },
     }),
   },
-}, 'quiz only: interactive single/multi-choice formative check');
+}, 'quiz only: interactive check; its questions may mix types');
 
 const WIDGET = {
   type: 'object',

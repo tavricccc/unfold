@@ -29,6 +29,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
 import { chaptersOf, courseWritten, sceneAt, type Chapter } from '../src/chapters.ts';
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Part, QuizState, Step, Widget } from '../src/lesson.ts';
+import { attemptLine } from '../src/quiz.ts';
 import { playableSteps, sceneProblems } from './check.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial } from './partial.ts';
@@ -101,11 +102,8 @@ function quizSummary(ch: Chapter, chapterIdx: number, quiz?: QuizState): string 
     const saved = quiz[`${chapterIdx}-${v}`];
     if (!saved) return;
     w.quiz.questions.forEach((q, qi) => {
-      const st = saved[q.id];
-      if (!st?.checked) return;
-      const pickedText = st.picked.map((i) => q.options[i] ?? `#${i + 1}`).join('、') || '未選';
-      const ansText = q.answer.map((i) => q.options[i] ?? `#${i + 1}`).join('、');
-      notes.push(`第 ${qi + 1} 題「${q.prompt}」：${st.ok ? '答對' : `答錯（選了「${pickedText}」，正解為「${ansText}」）`}`);
+      const line = attemptLine(q, saved[q.id]);
+      if (line) notes.push(`第 ${qi + 1} 題，${line}`);
     });
   });
   return notes.length ? `\n學生在這一章測驗的作答狀況：\n- ${notes.join('\n- ')}` : '';

@@ -7,7 +7,7 @@ import { execFileSync } from 'child_process';
 
 const run = process.argv[2];
 const app = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
-const rt = fs.readFileSync(path.join(app, 'src/kit/runtime.js'), 'utf8');
+const rt = fs.readFileSync(path.join(app, 'src/kit/answer.js'), 'utf8') + '\n' + fs.readFileSync(path.join(app, 'src/kit/runtime.js'), 'utf8');
 const iconsSrc = fs.readFileSync(path.join(app, 'src/kit/icons.ts'), 'utf8');
 const icons = iconsSrc.slice(iconsSrc.indexOf('{', iconsSrc.indexOf('ICONS')), iconsSrc.lastIndexOf('};') + 1);
 const edge = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((p) => fs.existsSync(p));

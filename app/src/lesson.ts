@@ -119,18 +119,36 @@ export interface CodeSpec {
     note?: string;
   }[];
 }
-/** Interactive formative check: single or multiple-choice questions with instant feedback and explanations. */
+/**
+ * How a question is answered: choice picks options, blank fills the ___ gaps in the prompt, short
+ * types a free answer, match pairs each left item with its right item.
+ */
+export const QUESTION_TYPES = ['choice', 'blank', 'short', 'match'] as const;
+export type QuestionType = typeof QUESTION_TYPES[number];
+export interface QuizQuestion {
+  id: string;
+  /** missing on questions saved before other types existed: choice */
+  type?: QuestionType;
+  prompt: string;
+  /** choice: the options */
+  options?: string[];
+  /** choice: 0-based indices of correct option(s) */
+  answer?: number[];
+  /** blank: accepted answers for each ___ in the prompt, in order */
+  blanks?: string[][];
+  /** short: accepted answers; none means Claude grades what the learner wrote */
+  accept?: string[];
+  /** blank and short: how far a numeric answer may be from an accepted one */
+  tolerance?: number;
+  /** match: the pairs, each left item shown with the right items shuffled */
+  pairs?: { left: string; right: string }[];
+  explanation: string;
+  hint?: string;
+}
+/** Interactive formative check: questions of any type with instant feedback and explanations. */
 export interface QuizSpec {
   title?: string;
-  questions: {
-    id: string;
-    prompt: string;
-    options: string[];
-    /** 0-based indices of correct option(s) */
-    answer: number[];
-    explanation: string;
-    hint?: string;
-  }[];
+  questions: QuizQuestion[];
 }
 export const KIT_KINDS = ['chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz'] as const;
 export type KitKind = typeof KIT_KINDS[number];
@@ -262,9 +280,21 @@ export interface LearnerProfile {
 
 /** Saved attempt for one quiz question. */
 export interface QuizEntry {
-  picked: number[];
+  /** choice: the picked option indices */
+  picked?: number[];
+  /** blank: one answer per gap; short: the one answer */
+  typed?: string[];
+  /** match: for each pair in order, the index of the pair whose right item the learner chose (-1: none) */
+  matched?: number[];
   checked: boolean;
+  /** right on the last check; a short answer sent to Claude to grade stays false */
   ok: boolean;
+  /** short without accepted answers: sent to Claude to grade */
+  graded?: boolean;
+  /** when it was last checked (ms) */
+  at?: number;
+  /** how many times it was checked */
+  tries?: number;
 }
 /** Saved quiz attempts per scene key (`chapter-version`), keyed by question id. */
 export type QuizState = Record<string, Record<string, QuizEntry>>;

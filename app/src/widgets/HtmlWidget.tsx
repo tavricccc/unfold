@@ -26,7 +26,8 @@ export const HtmlWidget = forwardRef<
     onError?: (message: string) => void;
     quizState?: Record<string, QuizEntry>;
     onQuizChange?: (state: Record<string, QuizEntry>) => void;
-    onQuizAsk?: (questionIds: string[]) => void;
+    /** `state`: the quiz's answers as the frame has them, which may be newer than the saved record */
+    onQuizAsk?: (questionIds: string[], state?: Record<string, QuizEntry>) => void;
     onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
   }
 >(function HtmlWidget({ html, kit, step, animate, onError, quizState, onQuizChange, onQuizAsk, onContextMenu }, ref) {
@@ -89,7 +90,8 @@ ${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
       } else if (d.type === 'quiz-update' && d.state && typeof d.state === 'object') {
         quizChangeRef.current?.(d.state as Record<string, QuizEntry>);
       } else if (d.type === 'quiz-ask' && Array.isArray(d.questionIds)) {
-        quizAskRef.current?.(d.questionIds.map(String));
+        const state = d.state && typeof d.state === 'object' ? (d.state as Record<string, QuizEntry>) : undefined;
+        quizAskRef.current?.(d.questionIds.map(String), state);
       } else if (d.type === 'widget-contextmenu') {
         const rect = frame.current?.getBoundingClientRect();
         if (!rect) return;

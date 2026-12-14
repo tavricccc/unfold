@@ -159,7 +159,7 @@
 
   // ---------- styles ----------
   const css = `
-  .u-root,body{--u-bad:var(--bad,var(--u-bad));--u-r:12px;--u-r-s:10px}
+  .u-root,body{--u-bad:var(--bad,#d23f4a);--u-r:12px;--u-r-s:10px}
   .u-svg{display:block;width:100%;height:100%;overflow:visible}
   .u-root{position:absolute;inset:0;display:flex;flex-direction:column;padding:20px 24px;box-sizing:border-box;gap:14px}
   .u-title{font-size:13px;color:var(--fg-2);font-weight:500;text-align:center;letter-spacing:-.01em}
@@ -436,6 +436,23 @@
   .u-qhint{font-size:13px;color:var(--fg-2);background:var(--sub);padding:9px 13px;border-radius:var(--u-r-s);line-height:1.55;animation:u-pop .22s ease both}
   .u-qexp{font-size:13.5px;line-height:1.65;color:var(--fg);background:var(--sub);padding:12px 14px;border-radius:var(--u-r-s);box-shadow:inset 3px 0 0 var(--acc);animation:u-pop .26s ease both}
   .u-qexp.bad{box-shadow:inset 3px 0 0 var(--u-bad)}
+  .u-qin{box-sizing:border-box;font:inherit;font-size:calc(var(--para-fs,15px) * 0.94);color:var(--fg);background:var(--bg);border:0;border-radius:var(--u-r-s);box-shadow:0 0 0 1px var(--line);padding:7px 11px;outline:none;transition:box-shadow .18s,background-color .18s}
+  .u-qin:focus{box-shadow:0 0 0 1.5px var(--acc)}
+  .u-qin:disabled{cursor:default}
+  .u-qin.ok{background:var(--acc-soft);box-shadow:0 0 0 1.5px var(--acc)}
+  .u-qin.no{background:color-mix(in srgb,var(--u-bad) 12%,var(--bg));box-shadow:0 0 0 1.5px var(--u-bad)}
+  .u-qblank{display:inline-block;width:8em;max-width:100%;margin:0 3px;padding:3px 9px;text-align:center;font-weight:500}
+  .u-qfix{display:inline-block;margin:0 3px;font-size:12.5px;font-weight:600;color:var(--acc-ink,var(--acc))}
+  .u-qshort{width:100%;min-height:76px;resize:vertical;line-height:1.6;display:block}
+  .u-qsent{font-size:12.5px;color:var(--fg-3)}
+  .u-qmatch{display:flex;flex-direction:column;gap:8px}
+  .u-qpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:var(--u-r-s);background:var(--bg);box-shadow:0 0 0 1px var(--line);font-size:calc(var(--para-fs,15px) * 0.94);line-height:1.48}
+  .u-qpair.ok{background:var(--acc-soft);box-shadow:0 0 0 1.5px var(--acc)}
+  .u-qpair.no{background:color-mix(in srgb,var(--u-bad) 12%,var(--bg));box-shadow:0 0 0 1.5px var(--u-bad)}
+  .u-qpair select{width:100%;padding:6px 9px;cursor:pointer}
+  .u-qpair .u-qfix{grid-column:2;margin:0}
+  .u-qtab.sent::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--fg-3)}
+  @media (max-width:520px){.u-qpair{grid-template-columns:1fr}.u-qpair .u-qfix{grid-column:1}}
   .u-qexp b{display:block;font-size:12.5px;margin-bottom:3px;color:var(--acc-ink,var(--acc))}
   .u-qexp.bad b{color:var(--u-bad)}
   `;
@@ -1695,17 +1712,73 @@
     root.appendChild(wrap);
     syncRef();
 
-    const state = qs.map(() => ({ picked: new Set(), checked: false, ok: false, hint: false }));
+    const typeOf = (q) => (q.type === 'blank' || q.type === 'short' || q.type === 'match' ? q.type : 'choice');
+    /** blank: the prompt around its ___ gaps */
+    const partsOf = (q) => String(q.prompt || '').split(/_{3,}/);
+    const accepts = (given, accepted, q) => {
+      try { return typeof unfoldAnswerMatches === 'function' && unfoldAnswerMatches(given, accepted, q.tolerance); } catch (_) { return false; }
+    };
+    /** match: the right items in a shuffled order that stays the same for this question */
+    const orderOf = (q) => {
+      const n = (q.pairs || []).length;
+      let seed = 7;
+      for (const ch of String(q.id)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+      const idx = [...Array(n).keys()];
+      for (let i = n - 1; i > 0; i--) {
+        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+        const j = seed % (i + 1);
+        [idx[i], idx[j]] = [idx[j], idx[i]];
+      }
+      if (n > 1 && idx.every((v, i) => v === i)) idx.push(idx.shift());
+      return idx;
+    };
+    /** short without accepted answers: Claude grades it */
+    const byClaude = (q) => typeOf(q) === 'short' && !(q.accept || []).length;
+    const fresh = (q) => ({ picked: new Set(), typed: [], matched: (q.pairs || []).map(() => -1), checked: false, ok: false, graded: false, hint: false, at: 0, tries: 0 });
+    const state = qs.map(fresh);
     let cur = 0;
     const LETTERS = 'ABCDEFGH';
+
+    const answered = (q, st) => {
+      const t = typeOf(q);
+      if (t === 'choice') return st.picked.size > 0;
+      if (t === 'blank') {
+        const n = partsOf(q).length - 1;
+        return n > 0 && [...Array(n).keys()].every((i) => String(st.typed[i] || '').trim());
+      }
+      if (t === 'short') return !!String(st.typed[0] || '').trim();
+      return st.matched.length > 0 && st.matched.every((m) => m >= 0);
+    };
+    const pairRight = (q, st, i) => {
+      const m = st.matched[i];
+      return m >= 0 && q.pairs[m] && q.pairs[m].right === q.pairs[i].right;
+    };
+    const correct = (q, st) => {
+      const t = typeOf(q);
+      if (t === 'choice') {
+        const ans = new Set(q.answer || []);
+        return st.picked.size === ans.size && [...ans].every((x) => st.picked.has(x));
+      }
+      if (t === 'blank') return (q.blanks || []).every((acc, i) => accepts(st.typed[i], acc, q));
+      if (t === 'short') return accepts(st.typed[0], q.accept, q);
+      return st.matched.every((_, i) => pairRight(q, st, i));
+    };
 
     const serialize = () => {
       const out = {};
       qs.forEach((q, k) => {
         const st = state[k];
-        if (st.picked.size || st.checked) {
-          out[q.id] = { picked: [...st.picked].sort((a, b) => a - b), checked: st.checked, ok: st.ok };
-        }
+        const t = typeOf(q);
+        const touched = st.checked || st.graded || st.picked.size || st.typed.some((x) => x) || st.matched.some((m) => m >= 0);
+        if (!touched) return;
+        const e = { checked: st.checked, ok: st.ok };
+        if (t === 'choice') e.picked = [...st.picked].sort((a, b) => a - b);
+        else if (t === 'match') e.matched = st.matched.slice();
+        else e.typed = st.typed.map((x) => String(x || ''));
+        if (st.graded) e.graded = true;
+        if (st.at) e.at = st.at;
+        if (st.tries) e.tries = st.tries;
+        out[q.id] = e;
       });
       return out;
     };
@@ -1713,7 +1786,7 @@
       try { parent.postMessage({ type: 'quiz-update', state: serialize() }, '*'); } catch (_) {}
     };
     const emitAsk = (questionIds) => {
-      try { parent.postMessage({ type: 'quiz-ask', questionIds }, '*'); } catch (_) {}
+      try { parent.postMessage({ type: 'quiz-ask', questionIds, state: serialize() }, '*'); } catch (_) {}
     };
     const hydrate = (saved) => {
       if (!saved || typeof saved !== 'object') return;
@@ -1721,22 +1794,70 @@
       qs.forEach((q, k) => {
         const entry = saved[q.id];
         if (!entry) return;
-        state[k].picked = new Set(Array.isArray(entry.picked) ? entry.picked : []);
-        state[k].checked = !!entry.checked;
-        state[k].ok = !!entry.ok;
+        const st = state[k];
+        st.picked = new Set(Array.isArray(entry.picked) ? entry.picked : []);
+        st.typed = Array.isArray(entry.typed) ? entry.typed.map((x) => String(x == null ? '' : x)) : [];
+        st.matched = (q.pairs || []).map((_, i) => (Array.isArray(entry.matched) && Number.isInteger(entry.matched[i]) ? entry.matched[i] : -1));
+        st.checked = !!entry.checked;
+        st.ok = !!entry.ok;
+        st.graded = !!entry.graded;
+        st.at = Number(entry.at) || 0;
+        st.tries = Number(entry.tries) || 0;
         changed = true;
       });
       if (changed) render();
     };
     quizHydrators.push(hydrate);
 
+    /** choice: the option buttons */
+    const choiceBody = (q, st) => {
+      const multi = (q.answer || []).length > 1;
+      const ansSet = new Set(q.answer || []);
+      const list = h('div', 'u-qlist');
+      (q.options || []).forEach((opt, oi) => {
+        const picked = st.picked.has(oi);
+        const right = ansSet.has(oi);
+        let cls = 'u-qopt';
+        let tag = '';
+        if (st.checked) {
+          if (picked && right) { cls += ' ok'; tag = '正確'; }
+          else if (picked && !right) { cls += ' no'; tag = '不對'; }
+          else if (!picked && right) { cls += ' missed'; tag = '正解'; }
+        } else if (picked) {
+          cls += ' sel';
+        }
+        const btn = h('button', cls, `<span class="key">${LETTERS[oi] || oi + 1}</span><span>${md(opt)}</span>${tag ? `<span class="tag">${tag}</span>` : ''}`);
+        btn.type = 'button';
+        btn.disabled = st.checked;
+        btn.addEventListener('click', () => {
+          if (multi) { if (st.picked.has(oi)) st.picked.delete(oi); else st.picked.add(oi); }
+          else { st.picked.clear(); st.picked.add(oi); }
+          emitUpdate();
+          render();
+        });
+        list.appendChild(btn);
+      });
+      return list;
+    };
+    /** a text field that keeps the learner's typing without redrawing the card */
+    const field = (tag, cls, value, st, i, onChange) => {
+      const el = document.createElement(tag);
+      el.className = cls;
+      el.value = value || '';
+      el.disabled = st.checked || st.graded;
+      el.spellcheck = false;
+      el.setAttribute('autocomplete', 'off');
+      el.addEventListener('input', () => { st.typed[i] = el.value; onChange(); });
+      el.addEventListener('change', emitUpdate);
+      return el;
+    };
+
     const render = () => {
       box.innerHTML = '';
       if (!qs.length) return;
       const q = qs[cur];
       const st = state[cur];
-      const multi = (q.answer || []).length > 1;
-      const ansSet = new Set(q.answer || []);
+      const t = typeOf(q);
       const wrongIds = qs.filter((_, k) => state[k].checked && !state[k].ok).map((x) => x.id);
 
       if (qs.length > 1) {
@@ -1744,7 +1865,7 @@
         const tabs = h('div', 'u-qtabs');
         qs.forEach((_, k) => {
           const s = state[k];
-          const cls = `u-qtab${k === cur ? ' on' : ''}${s.checked ? (s.ok ? ' ok' : ' no') : ''}`;
+          const cls = `u-qtab${k === cur ? ' on' : ''}${s.checked ? (s.ok ? ' ok' : ' no') : s.graded ? ' sent' : ''}`;
           const b = h('button', cls, `第 ${k + 1} 題`);
           b.type = 'button';
           b.addEventListener('click', () => { cur = k; render(); });
@@ -1766,50 +1887,92 @@
       }
 
       const card = h('div', 'u-card u-qcard');
-      card.appendChild(h('div', 'u-qprompt', `${md(q.prompt)}${multi ? '<span class="u-qmulti">可複選</span>' : ''}`));
+      let checkBtn = null;
+      const sync = () => { if (checkBtn) checkBtn.disabled = !answered(q, st); };
 
-      const list = h('div', 'u-qlist');
-      (q.options || []).forEach((opt, oi) => {
-        const picked = st.picked.has(oi);
-        const correct = ansSet.has(oi);
-        let cls = 'u-qopt';
-        let tag = '';
-        if (st.checked) {
-          if (picked && correct) { cls += ' ok'; tag = '正確'; }
-          else if (picked && !correct) { cls += ' no'; tag = '不對'; }
-          else if (!picked && correct) { cls += ' missed'; tag = '正解'; }
-        } else if (picked) {
-          cls += ' sel';
-        }
-        const btn = h('button', cls, `<span class="key">${LETTERS[oi] || oi + 1}</span><span>${md(opt)}</span>${tag ? `<span class="tag">${tag}</span>` : ''}`);
-        btn.type = 'button';
-        btn.disabled = st.checked;
-        btn.addEventListener('click', () => {
-          if (multi) { if (st.picked.has(oi)) st.picked.delete(oi); else st.picked.add(oi); }
-          else { st.picked.clear(); st.picked.add(oi); }
-          emitUpdate();
-          render();
+      if (t === 'blank') {
+        const p = h('div', 'u-qprompt');
+        const parts = partsOf(q);
+        parts.forEach((part, i) => {
+          if (part) p.appendChild(h('span', '', md(part)));
+          if (i === parts.length - 1) return;
+          const acc = (q.blanks || [])[i] || [];
+          const ok = st.checked && accepts(st.typed[i], acc, q);
+          const inp = field('input', `u-qin u-qblank${st.checked ? (ok ? ' ok' : ' no') : ''}`, st.typed[i], st, i, sync);
+          inp.setAttribute('aria-label', `第 ${i + 1} 格`);
+          p.appendChild(inp);
+          if (st.checked && !ok && acc.length) p.appendChild(h('span', 'u-qfix', esc(acc[0])));
         });
-        list.appendChild(btn);
-      });
-      card.appendChild(list);
+        card.appendChild(p);
+      } else {
+        const multi = t === 'choice' && (q.answer || []).length > 1;
+        card.appendChild(h('div', 'u-qprompt', `${md(q.prompt)}${multi ? '<span class="u-qmulti">可複選</span>' : ''}`));
+      }
+
+      if (t === 'choice') card.appendChild(choiceBody(q, st));
+      if (t === 'short') {
+        const ok = st.checked && st.ok;
+        const ta = field('textarea', `u-qin u-qshort${st.checked ? (ok ? ' ok' : ' no') : ''}`, st.typed[0], st, 0, sync);
+        ta.placeholder = '寫下你的答案';
+        card.appendChild(ta);
+        if (st.checked && !ok && (q.accept || []).length) card.appendChild(h('div', 'u-qsent', `參考答案：${md(q.accept[0])}`));
+        if (st.graded) card.appendChild(h('div', 'u-qsent', '已交給 Claude 批改，回覆會出現在左邊。'));
+      }
+      if (t === 'match') {
+        const order = orderOf(q);
+        const list = h('div', 'u-qmatch');
+        (q.pairs || []).forEach((pair, i) => {
+          const ok = st.checked && pairRight(q, st, i);
+          const row = h('div', `u-qpair${st.checked ? (ok ? ' ok' : ' no') : ''}`);
+          row.appendChild(h('div', '', md(pair.left)));
+          const sel = document.createElement('select');
+          sel.className = 'u-qin';
+          sel.disabled = st.checked;
+          sel.setAttribute('aria-label', String(pair.left));
+          const none = document.createElement('option');
+          none.value = '-1';
+          none.textContent = '選擇…';
+          sel.appendChild(none);
+          order.forEach((m) => {
+            const o = document.createElement('option');
+            o.value = String(m);
+            o.textContent = String(q.pairs[m].right);
+            sel.appendChild(o);
+          });
+          sel.value = String(st.matched[i] >= 0 ? st.matched[i] : -1);
+          sel.addEventListener('change', () => { st.matched[i] = Number(sel.value); sync(); emitUpdate(); });
+          row.appendChild(sel);
+          if (st.checked && !ok) row.appendChild(h('span', 'u-qfix', esc(pair.right)));
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+      }
 
       if (st.hint && q.hint && !st.checked) {
         card.appendChild(h('div', 'u-qhint', `提示：${md(q.hint)}`));
       }
 
       const act = h('div', 'u-qact');
-      if (!st.checked) {
-        const checkBtn = h('button', 'u-qbtn pri', '檢查答案');
+      if (!st.checked && !st.graded) {
+        checkBtn = h('button', 'u-qbtn pri', byClaude(q) ? '請 Claude 批改' : '檢查答案');
         checkBtn.type = 'button';
-        checkBtn.disabled = st.picked.size === 0;
         checkBtn.addEventListener('click', () => {
+          st.at = Date.now();
+          st.tries += 1;
+          if (byClaude(q)) {
+            st.graded = true;
+            emitUpdate();
+            render();
+            emitAsk([q.id]);
+            return;
+          }
           st.checked = true;
-          st.ok = st.picked.size === ansSet.size && [...ansSet].every((x) => st.picked.has(x));
+          st.ok = correct(q, st);
           emitUpdate();
           render();
         });
         act.appendChild(checkBtn);
+        sync();
         if (q.hint && !st.hint) {
           const hintBtn = h('button', 'u-qbtn ghost', '看提示');
           hintBtn.type = 'button';
@@ -1820,12 +1983,13 @@
         const retryBtn = h('button', 'u-qbtn ghost', '再試一次');
         retryBtn.type = 'button';
         retryBtn.addEventListener('click', () => {
-          st.picked.clear(); st.checked = false; st.ok = false;
+          const keep = { at: st.at, tries: st.tries };
+          state[cur] = Object.assign(fresh(q), keep);
           emitUpdate();
           render();
         });
         act.appendChild(retryBtn);
-        if (!st.ok) {
+        if (st.checked && !st.ok) {
           const askBtn = h('button', 'u-qbtn ask', '請 Claude 解說這題');
           askBtn.type = 'button';
           askBtn.addEventListener('click', () => emitAsk([q.id]));

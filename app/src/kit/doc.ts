@@ -1,13 +1,14 @@
 import type { KitKind, QuizEntry, Step, Widget } from '../lesson';
 import { extractMathMap } from '../rich';
 import { ICONS } from './icons';
+import answer from './answer.js?raw';
 import runtime from './runtime.js?raw';
 
 /** JSON that is safe inside a <script> element. */
 const js = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-/** The kit, loaded ahead of every visual: its icons and the `U` runtime. */
-export const KIT_HEAD = `<script>window.__UNFOLD_ICONS=${js(ICONS)}</script><script>${runtime}</script>`;
+/** The kit, loaded ahead of every visual: its icons, the answer matcher and the `U` runtime. */
+export const KIT_HEAD = `<script>window.__UNFOLD_ICONS=${js(ICONS)}</script><script>${answer}</script><script>${runtime}</script>`;
 
 /**
  * Runs each inline script of a written visual inside a block, so its top-level const and let

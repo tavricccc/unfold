@@ -14,6 +14,7 @@ import {
   type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
 } from '../lesson';
 import { kitBody, type QuizRef } from '../kit/doc';
+import { answerText, gradedByClaude, responseText } from '../quiz';
 import { DEFAULT_NARR_WIDTH, EFFORT_LABEL, MAX_NARR_WIDTH, MIN_NARR_WIDTH, MODEL_LABEL, type Gen, type Settings } from '../settings';
 import { BubbleSort } from '../widgets/BubbleSort';
 import { HtmlWidget } from '../widgets/HtmlWidget';
@@ -407,17 +408,17 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     api.saveQuiz(id, widgetKey, state).catch((e) => console.error('save quiz failed', e));
   };
 
-  const handleQuizAsk = (questionIds: string[]) => {
+  const handleQuizAsk = (questionIds: string[], live?: Record<string, QuizEntry>) => {
     if (writing || scene.widget.kind !== 'quiz' || !scene.widget.quiz) return;
-    const saved = rec.quiz?.[widgetKey] ?? {};
-    const lines = scene.widget.quiz.questions
-      .filter((q) => questionIds.includes(q.id))
-      .map((q) => {
-        const st = saved[q.id];
-        const picked = st?.picked?.map((i) => q.options[i]).filter(Boolean).join('、') || '未作答';
-        const ans = q.answer.map((i) => q.options[i]).filter(Boolean).join('、');
-        return `「${q.prompt}」（我選了「${picked}」，正解是「${ans}」）`;
-      });
+    const saved = live ?? rec.quiz?.[widgetKey] ?? {};
+    const asked = scene.widget.quiz.questions.filter((q) => questionIds.includes(q.id));
+    const grade = asked.length === 1 && gradedByClaude(asked[0]) && saved[asked[0].id]?.graded && !saved[asked[0].id]?.checked;
+    if (grade) {
+      const q = asked[0];
+      follow(`請批改我在測驗寫的答案。\n題目：「${q.prompt}」\n我的答案：${responseText(q, saved[q.id])}`, cur.chapter, { step: cur.local });
+      return;
+    }
+    const lines = asked.map((q) => `「${q.prompt}」（我答${responseText(q, saved[q.id])}，正解是${answerText(q)}）`);
     if (!lines.length) return;
     const prompt = lines.length === 1
       ? `我在測驗答錯了這題：${lines[0]}。請再換個方式幫我講清楚關鍵觀念。`
@@ -1175,7 +1176,7 @@ function WidgetFor({
   quizState?: Record<string, QuizEntry>;
   quizRef?: QuizRef;
   onQuizChange?: (state: Record<string, QuizEntry>) => void;
-  onQuizAsk?: (questionIds: string[]) => void;
+  onQuizAsk?: (questionIds: string[], state?: Record<string, QuizEntry>) => void;
   onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
 }) {
   const [err, setErr] = useState('');

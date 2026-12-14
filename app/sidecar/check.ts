@@ -129,10 +129,29 @@ export function problems(w: Widget, steps: Step[]): string[] {
   if (w.kind === 'quiz') {
     const qz = w.quiz!;
     if (!qz.questions?.length) out.push('quiz widget has no questions');
+    const seen = new Set<string>();
     qz.questions?.forEach((q) => {
-      if ((q.options?.length ?? 0) < 2) out.push(`quiz question "${q.id}" needs at least 2 options`);
-      if (!q.answer?.length) out.push(`quiz question "${q.id}" has no answer indices`);
-      q.answer?.forEach((idx) => { if (idx < 0 || idx >= (q.options?.length ?? 0)) out.push(`quiz question "${q.id}" answer index ${idx} is out of range`); });
+      const at = `quiz question "${q.id}"`;
+      if (seen.has(q.id)) out.push(`${at}: the id is used twice`);
+      seen.add(q.id);
+      const type = q.type ?? 'choice';
+      if (type === 'choice') {
+        if ((q.options?.length ?? 0) < 2) out.push(`${at} needs at least 2 options`);
+        if (!q.answer?.length) out.push(`${at} has no answer indices`);
+        q.answer?.forEach((idx) => { if (idx < 0 || idx >= (q.options?.length ?? 0)) out.push(`${at} answer index ${idx} is out of range`); });
+      } else if (type === 'blank') {
+        const gaps = (q.prompt.match(/_{3,}/g) ?? []).length;
+        if (!gaps) out.push(`${at} is a blank question but its prompt has no ___ gap`);
+        if ((q.blanks?.length ?? 0) !== gaps) out.push(`${at} has ${gaps} ___ gap(s) in its prompt but ${q.blanks?.length ?? 0} entries in "blanks"; give one list of accepted answers per gap`);
+        q.blanks?.forEach((acc, i) => { if (!acc.some((a) => a.trim())) out.push(`${at} gap ${i + 1} has no accepted answer`); });
+      } else if (type === 'short') {
+        if (q.accept && q.accept.some((a) => !a.trim())) out.push(`${at} has an empty accepted answer`);
+      } else if (type === 'match') {
+        const pairs = q.pairs ?? [];
+        if (pairs.length < 2) out.push(`${at} is a match question and needs at least 2 pairs`);
+        const lefts = new Set(pairs.map((p) => p.left.trim()));
+        if (lefts.size !== pairs.length) out.push(`${at} has two pairs with the same left item`);
+      }
     });
   }
   return out;
