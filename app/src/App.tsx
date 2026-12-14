@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, inTauri } from './api';
+import { api, inTauri, isMacApp } from './api';
 import type { Folder, LessonMeta } from './lesson';
 import { CommandPalette } from './components/CommandPalette';
 import { ContextMenuProvider, type MenuItem } from './components/ContextMenu';
@@ -66,6 +66,18 @@ export default function App() {
       .then((m) => m.exportLessons([l.id], l.title ?? l.question))
       .then((n) => { if (n != null) notify('已匯出課程', 'ok'); }, (e) => notify(`沒辦法匯出：${e}`, 'err'));
   }, [notify]);
+
+  const addSampleLessons = useCallback(async () => {
+    try {
+      const { addSamples, FIRST_SAMPLE } = await import('./samples');
+      const r = await addSamples();
+      refresh();
+      setView({ name: 'lesson', id: FIRST_SAMPLE });
+      notify(r.added ? `已加入 ${r.added} 堂範例課程，在側欄的「範例課程」` : '範例課程已經在側欄的「範例課程」裡', 'ok');
+    } catch (e) {
+      notify(`沒辦法加入範例課程：${e}`, 'err');
+    }
+  }, [refresh, notify, setView]);
 
   const checkClaude = useCallback(async () => {
     try {
@@ -189,7 +201,7 @@ export default function App() {
 
   return (
     <ContextMenuProvider fallbackItems={fallbackMenu}>
-      <div className={`app${sideOpen ? '' : ' side-off'}${compact ? ' compact' : ''}`}>
+      <div className={`app${isMacApp ? ' mac' : ''}${sideOpen ? '' : ' side-off'}${compact ? ' compact' : ''}`}>
         <TitleBar sidebarOpen={sideOpen} onToggleSidebar={toggleSide} />
         {compact && drawer && <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
         <Sidebar
@@ -200,7 +212,7 @@ export default function App() {
           onExport={inTauri ? exportLesson : undefined}
         />
         {view.name === 'home' && (
-          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} />
+          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
         )}
         {view.name === 'lesson' && (
           <LessonView

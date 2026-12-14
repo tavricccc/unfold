@@ -1,6 +1,6 @@
 import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
-import { api, inTauri, remoteMode } from '../api';
+import { api, inTauri, isMacApp, remoteMode } from '../api';
 import { LibrarySettings } from '../components/LibrarySettings';
 import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
 import { Icon } from '../icons';
@@ -188,10 +188,10 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
               </div>
             )}
             <div className="row">
-              <div className="k">版本<span className="kd">{upd.s === 'latest' ? '已是最新版' : upd.s === 'error' ? `檢查失敗：${upd.msg}` : upd.s === 'found' ? `有新版本 ${upd.version}` : ''}</span></div>
+              <div className="k">版本{!isMacApp && <span className="kd">{upd.s === 'latest' ? '已是最新版' : upd.s === 'error' ? `檢查失敗：${upd.msg}` : upd.s === 'found' ? `有新版本 ${upd.version}` : ''}</span>}</div>
               <div className="v">
                 <span className="ver tnum">{version}</span>
-                {remoteMode ? null : upd.s === 'found' ? (
+                {remoteMode || isMacApp ? null : upd.s === 'found' ? (
                   <button type="button" className="btn" onClick={() => install(upd.install)}><Icon.retry />更新並重新啟動</button>
                 ) : (
                   <button type="button" className={`btn conn-re${upd.s === 'checking' || upd.s === 'installing' ? ' spin' : ''}`} onClick={checkUpdate} disabled={upd.s === 'checking' || upd.s === 'installing'}>

@@ -11,8 +11,8 @@
     "build:demo": "tsc --noEmit && vite build --mode demo --base ./ --outDir dist-demo",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
-    "check": "bun tests/expr.check.ts && bun tests/partial.check.ts && bun tests/kit.check.ts && bun tests/refs.check.ts && bun tests/scenes.check.ts && bun tests/rich.check.ts && bun tests/tools.check.ts",
-    "build:agent": "bun build --compile --minify --target=bun-windows-x64 sidecar/agent.ts --outfile src-tauri/binaries/unfold-agent-x86_64-pc-windows-msvc.exe"
+    "check": "bun tests/expr.check.ts && bun tests/partial.check.ts && bun tests/kit.check.ts && bun tests/refs.check.ts && bun tests/scenes.check.ts && bun tests/rich.check.ts && bun tests/tools.check.ts && bun tests/samples.check.ts",
+    "build:agent": "bun tools/build-agent.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.332",
