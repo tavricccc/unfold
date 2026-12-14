@@ -168,7 +168,7 @@
   [data-u]{transition:opacity .48s cubic-bezier(.2,.7,.2,1),transform .55s cubic-bezier(.2,.7,.2,1),color .3s,background-color .3s,box-shadow .3s,fill .3s,stroke .3s}
   .u-instant [data-u],.u-instant [data-u] *,.u-instant .u-axis-fill{transition:none!important;animation:none!important}
   .u-hid{opacity:0!important;pointer-events:none}
-  .u-dim{opacity:.34}
+  .u-dim{opacity:.42}
   .u-card{background:var(--raise,var(--bg));border-radius:var(--u-r);box-shadow:0 0 0 1px var(--line);color:var(--fg)}
   .u-focus.u-card,.u-card.u-focus{box-shadow:0 0 0 1.5px var(--acc),0 8px 22px -10px color-mix(in srgb,var(--acc) 48%,transparent)}
   .u-focus .u-ic{color:var(--acc)}
@@ -277,6 +277,7 @@
   .u-ev.u-focus .dot{box-shadow:inset 0 0 0 6px var(--acc),0 0 0 4px var(--acc-soft);transform:scale(1.15)}
   .u-ev .stem{position:absolute;left:-.5px;width:1px;background:var(--line);transition:background-color .3s}
   .u-ev.u-focus .stem{background:var(--acc)}
+  .u-ev.u-focus .u-card{box-shadow:0 0 0 1.5px var(--acc),0 8px 22px -10px color-mix(in srgb,var(--acc) 48%,transparent)}
   .u-ev .u-card{position:absolute;left:0;transform:translateX(var(--tx,-50%)) translateY(0);padding:9px 12px;font-size:13px;line-height:1.4;box-sizing:border-box;transition:transform .42s cubic-bezier(.2,.7,.2,1),box-shadow .25s ease,opacity .42s ease}
   .u-ev.up.u-hid .u-card{transform:translateX(var(--tx,-50%)) translateY(-10px)}
   .u-ev.dn.u-hid .u-card{transform:translateX(var(--tx,-50%)) translateY(10px)}
@@ -301,6 +302,7 @@
   .u-cmp .rl.u-row-hover{color:var(--fg)}
   /* points */
   .u-pts{flex:1;min-height:0;display:grid;gap:12px;align-content:center}
+  .u-pts.one{width:100%;max-width:600px;margin:0 auto}
   .u-pt{padding:14px 16px;display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;transform:translateY(0) scale(1)}
   .u-pt.u-hid{transform:translateY(10px) scale(.97)}
   .u-pt:hover{box-shadow:0 0 0 1px var(--line-2),0 8px 20px -12px rgb(16 32 40 / .2)}
@@ -464,31 +466,37 @@
   function stepper(reg, steps, after) {
     const firstAt = {};
     (steps || []).forEach((s, i) => (s && s.reveal || []).forEach((id) => { if (!(id in firstAt)) firstAt[id] = i; }));
+    // an element may answer to several ids (a compare cell: its row, its column and itself), so its
+    // state comes from all of them: shown once every id it has is revealed, focused when any is
+    const ownersOf = () => {
+      const owners = new Map();
+      for (const id in reg) for (const n of reg[id]) (owners.get(n) || owners.set(n, []).get(n)).push(id);
+      return owners;
+    };
     const apply = (i) => {
       const focus = new Set((steps && steps[i] && steps[i].focus) || []);
       const any = [...focus].some((id) => reg[id]);
-      for (const id in reg) {
-        const shown = !(id in firstAt) || i >= firstAt[id];
-        for (const n of reg[id]) {
-          const wasHid = n.classList.contains('u-hid');
-          n.classList.toggle('u-hid', !shown);
-          n.classList.toggle('u-focus', focus.has(id));
-          if (n.dataset.dim !== 'no') n.classList.toggle('u-dim', any && shown && !focus.has(id) && !n.dataset.keep);
-          if (wasHid && shown && n.dataset.drawLen) {
-            const len = n.dataset.drawLen;
-            const sh = n.querySelector('.u-shaft') || n;
-            if (sh && !sh.classList.contains('u-dash')) {
-              const instant = document.documentElement.classList.contains('u-instant');
-              sh.style.transition = 'none';
-              sh.style.strokeDasharray = len;
-              sh.style.strokeDashoffset = instant ? '0' : len;
-              if (!instant) {
-                sh.getBoundingClientRect();
-                sh.style.transition = '';
-                sh.style.strokeDashoffset = '0';
-              } else {
-                sh.style.transition = '';
-              }
+      for (const [n, ids] of ownersOf()) {
+        const shown = ids.every((id) => !(id in firstAt) || i >= firstAt[id]);
+        const focused = ids.some((id) => focus.has(id));
+        const wasHid = n.classList.contains('u-hid');
+        n.classList.toggle('u-hid', !shown);
+        n.classList.toggle('u-focus', focused);
+        if (n.dataset.dim !== 'no') n.classList.toggle('u-dim', any && shown && !focused && !n.dataset.keep);
+        if (wasHid && shown && n.dataset.drawLen) {
+          const len = n.dataset.drawLen;
+          const sh = n.querySelector('.u-shaft') || n;
+          if (sh && !sh.classList.contains('u-dash')) {
+            const instant = document.documentElement.classList.contains('u-instant');
+            sh.style.transition = 'none';
+            sh.style.strokeDasharray = len;
+            sh.style.strokeDashoffset = instant ? '0' : len;
+            if (!instant) {
+              sh.getBoundingClientRect();
+              sh.style.transition = '';
+              sh.style.strokeDashoffset = '0';
+            } else {
+              sh.style.transition = '';
             }
           }
         }
@@ -669,7 +677,7 @@
               d.addEventListener('mouseenter', () => tip.show(p[0], p[1] - 6, tipHtml));
               d.addEventListener('mouseleave', () => tip.hide());
               put(reg, labels[i], d);
-              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = p;
+              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = [p[0], p[1] - (series.length === 1 ? 26 : 8)];
             });
             put(reg, se.id, g);
           });
@@ -693,7 +701,8 @@
               if (stacked) base[i] = v1;
               put(reg, labels[i], g); put(reg, se.id, g);
               animBars.push(g);
-              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = [x + w / 2, top];
+              // a mark sits above the bar's value label, not on it
+              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = [x + w / 2, top - (!stacked && n === 1 ? 22 : 2)];
             });
           });
         }
@@ -792,7 +801,9 @@
     edges.forEach((e) => {
       if (!els[e.from] || !els[e.to]) return;
       let a = geo(e.from), b = geo(e.to);
-      let bend = bendOf(e, a, b);
+      // the length the arrow is drawn over, between the two outlines, which is what a bend scales by
+      const [sx1, sy1] = clip(a, b.x, b.y), [sx2, sy2] = clip(b, a.x, a.y);
+      let bend = bendOf(e, a, b, Math.hypot(sx2 - sx1, sy2 - sy1));
       // a two-way pair: shift each edge off the line between the centres, to opposite sides
       let side = null;
       if (bend == null && edges.some((o) => o.from === e.to && o.to === e.from)) {
@@ -902,9 +913,30 @@
         put(reg, n.id, d);
       });
       clampNodes(box, els, W, H);
-      edgeEls = drawEdges(svg, box, edges, els, shapes, reg, (e) => {
+      // an edge whose straight line would run through another node (a flowchart's "no" branch that
+      // skips a step) curves around it instead of hiding behind it
+      const b0 = box.getBoundingClientRect();
+      const rects = {};
+      for (const id in els) { const r = els[id].getBoundingClientRect(); rects[id] = { l: r.left - b0.left - 4, r: r.right - b0.left + 4, t: r.top - b0.top - 4, b: r.bottom - b0.top + 4 }; }
+      /** how far sideways the edge's middle must move to clear the nodes on its line (0: none there) */
+      const clearance = (e, a, b) => {
+        let need = 0;
+        for (const id in rects) {
+          if (id === e.from || id === e.to) continue;
+          const q = rects[id];
+          for (let k = 1; k < 24; k++) {
+            const x = a.x + ((b.x - a.x) * k) / 24, y = a.y + ((b.y - a.y) * k) / 24;
+            if (x > q.l && x < q.r && y > q.t && y < q.b) { need = Math.max(need, Math.max(q.r - q.l, q.b - q.t) / 2 + 18); break; }
+          }
+        }
+        return need;
+      };
+      edgeEls = drawEdges(svg, box, edges, els, shapes, reg, (e, a, b, len) => {
         if (e.bend != null) return e.bend;
-        return layout === 'cycle' ? 0.18 : null;
+        if (layout === 'cycle') return 0.18;
+        const need = clearance(e, a, b);
+        // a quadratic curve's middle travels half as far as its control point
+        return need ? Math.min(2, (2 * need) / (len || 1)) : null;
       });
       hoverLinks(els, edgeEls);
       missing(reg, steps);
@@ -1422,6 +1454,7 @@
     const g = h('div', 'u-pts');
     const cols = items.length <= 3 ? 1 : items.length === 4 ? 2 : items.length <= 6 ? 2 : 3;
     g.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
+    if (cols === 1) g.classList.add('one');
     if (spec.center) g.appendChild(Object.assign(h('div', 'u-center', md(spec.center)), { style: `grid-column:1/-1` }));
     items.forEach((it, idx) => {
       const c = h('div', 'u-pt u-card', `${it.icon ? `<span class="ib">${U.iconHTML(it.icon, 20)}</span>` : ''}<span><b>${md(it.title)}</b>${it.text ? `<small>${md(it.text)}</small>` : ''}</span>`);
