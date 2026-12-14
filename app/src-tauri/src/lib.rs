@@ -1415,6 +1415,13 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
     if let Some(p) = claude_path() {
       cmd.env("UNFOLD_CLAUDE_PATH", p);
     }
+    // get_progress reads the learner's other lessons from here (read only)
+    match lessons_dir(&app2) {
+      Ok(d) => {
+        cmd.env("UNFOLD_LESSONS_DIR", d);
+      }
+      Err(e) => log::warn!("no lessons folder for the sidecar: {e}"),
+    }
     let mut child = match hidden(&mut cmd)
       .stdin(Stdio::piped())
       .stdout(Stdio::piped())

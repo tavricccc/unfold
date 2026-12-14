@@ -23,20 +23,27 @@
 //          "next": { "question": string, "at": number }, the course chapter written next, so the
 //          lesson never shows the course as stopped between two chapters
 //        { "type": "error", "message": string }
-// Env: UNFOLD_CLAUDE_PATH, the Claude Code executable to drive (set by the app).
+// Env: UNFOLD_CLAUDE_PATH, the Claude Code executable to drive (set by the app);
+//      UNFOLD_LESSONS_DIR, the lesson library get_progress reads the learner's other lessons from.
 import { createSdkMcpServer, query, tool, type HookCallback } from '@anthropic-ai/claude-agent-sdk';
 import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
 import { chaptersOf, courseWritten, sceneAt, type Chapter } from '../src/chapters.ts';
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Part, QuizState, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
+import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, sceneProblems } from './check.ts';
+import { PROGRESS_HELP, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial } from './partial.ts';
 import { RESPONSE_SCHEMA, SYSTEM_PROMPT, profilePrompt, refsPrompt } from './prompt.ts';
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const READ_TOOL = 'mcp__unfold__read_chapter';
+const CALC_TOOL = 'mcp__unfold__calculate';
+const PROGRESS_TOOL = 'mcp__unfold__get_progress';
+/** Unfold's own tools: their input is a tool call, never the answer being written. */
+const OWN_TOOLS = [READ_TOOL, CALC_TOOL, PROGRESS_TOOL];
 const emit = (o: unknown) => process.stdout.write(JSON.stringify(o) + '\n');
 
 async function readStdin(): Promise<string> {
@@ -250,17 +257,37 @@ async function main() {
   // Always offered, so the tools Claude sees never change between a lesson's calls.
   const unfold = createSdkMcpServer({
     name: 'unfold', version: '1.0.0',
-    tools: [tool(
-      'read_chapter',
-      'Read one chapter of this lesson as it is now: its steps (with the indices the visual uses), text replies, and the full current visual after earlier edits.',
-      { chapter: z.number().int().min(1).describe('1-based chapter number') },
-      async ({ chapter }) => {
-        const ch = chs[chapter - 1];
-        const body = ch ? JSON.stringify(chapterView(ch, chapter - 1)) : `There is no chapter ${chapter}; this lesson has ${chs.length}.`;
-        return { content: [{ type: 'text', text: body }] };
-      },
-      { alwaysLoad: true },
-    )],
+    tools: [
+      tool(
+        'read_chapter',
+        'Read one chapter of this lesson as it is now: its steps (with the indices the visual uses), text replies, and the full current visual after earlier edits.',
+        { chapter: z.number().int().min(1).describe('1-based chapter number') },
+        async ({ chapter }) => {
+          const ch = chs[chapter - 1];
+          const body = ch ? JSON.stringify(chapterView(ch, chapter - 1)) : `There is no chapter ${chapter}; this lesson has ${chs.length}.`;
+          return { content: [{ type: 'text', text: body }] };
+        },
+        { alwaysLoad: true },
+      ),
+      tool(
+        'calculate',
+        CALC_HELP,
+        { lines: z.array(z.string()).min(1).max(60).describe('expressions, one per line, e.g. ["v = 20", "t = 3", "v*t", "sin(30deg)"]') },
+        async ({ lines }) => ({ content: [{ type: 'text', text: calculate(lines).join('\n') }] }),
+        { alwaysLoad: true },
+      ),
+      tool(
+        'get_progress',
+        PROGRESS_HELP,
+        { scope: z.enum(['lesson', 'all']).optional().describe('"lesson" (default) or "all"') },
+        async ({ scope }) => {
+          const dir = process.env.UNFOLD_LESSONS_DIR;
+          const others = scope === 'all' && dir ? readLibrary(dir, rec?.id) : undefined;
+          return { content: [{ type: 'text', text: JSON.stringify(progressReport(rec, others, scope ?? 'lesson')) }] };
+        },
+        { alwaysLoad: true },
+      ),
+    ],
   });
 
   let sid: string | undefined;
@@ -285,10 +312,10 @@ async function main() {
         ...(resume ? { resume } : {}),
         tools: refs.length ? [...REF_TOOLS, ...WEB_TOOLS] : [...WEB_TOOLS],
         mcpServers: { unfold },
-        allowedTools: [READ_TOOL, ...WEB_TOOLS],
+        allowedTools: [...OWN_TOOLS, ...WEB_TOOLS],
         settingSources: [],
-        // reading a project, or searching & fetching real articles, takes turns of its own
-        maxTurns: refs.length ? 48 : 20,
+        // every tool call is a turn: reading a project, searching and reading pages, checking sums
+        maxTurns: refs.length ? 56 : 32,
         ...(refs.length ? {
           additionalDirectories: addDirs,
           hooks: { PreToolUse: [{ matcher: REF_TOOLS.join('|'), hooks: [guard] }] },
@@ -316,6 +343,8 @@ async function main() {
           block = ev.content_block.name ?? '';
           json = '';
           if (block === READ_TOOL) setPhase('正在看前面寫過的內容…');
+          if (block === CALC_TOOL) setPhase('正在驗算數字…');
+          if (block === PROGRESS_TOOL) setPhase('正在看你的學習紀錄…');
           if (block === WEB_SEARCH) setPhase('正在網路上查最新資料…');
           if (block === WEB_FETCH) setPhase('正在讀取網頁內容…');
           if (REF_TOOLS.includes(block)) setPhase(block === 'Read' ? '正在讀資料…' : block === 'Glob' ? '正在看資料夾裡有什麼…' : '正在資料裡搜尋…');
@@ -354,7 +383,7 @@ async function main() {
           block = '';
           continue;
         }
-        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && block !== READ_TOOL) {
+        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && !OWN_TOOLS.includes(block)) {
           json += ev.delta.partial_json;
           const d = parsePartial(json) as (Answer & { suggestions?: unknown }) | undefined;
           if (!d) continue;
