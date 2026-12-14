@@ -24,13 +24,15 @@ bun run tauri build
 
 字型內建在 `src/fonts`；`bun tools/fetch-fonts.ts` 會重新產生（Instrument Sans、DM Mono，以及依 unicode-range 切片的源樣黑體；需要裝有 fonttools 和 brotli 的 Python）。
 
-`bun run check` 執行運算式、串流解析器、視覺元件組、參考資料夾，以及畫面與邊寫邊播的檢查。
+`bun run check` 執行運算式、串流解析器、視覺元件組（含測驗題型與答案比對）、參考資料夾、畫面與邊寫邊播，以及計算機、學習紀錄和示範課程去個資的檢查。
 
-單獨執行 `bun run dev` 會在瀏覽器開啟介面，使用錄好的範例課程和假的生成器，方便不靠 Claude 調整版面。
+單獨執行 `bun run dev` 會在瀏覽器開啟介面，使用錄好的範例課程（`src/preview.ts`）和假的生成器，方便不靠 Claude 調整版面。
+
+示範版（`src/demo.ts`）：`bun run build:demo` 以 `VITE_UNFOLD_DEMO=1`（`.env.demo`）建置到 `dist-demo`。它用同一個瀏覽器假後端，但只放 `demo/lessons.json` 裡的課程（沒有時用範例課程），會呼叫 Claude 的動作都改成提示怎麼取得 app。`tools/demo.ts` 從課程資料夾或匯出檔產生這個檔案，去個資的規則在 `src/publicRecord.ts`。
 
 ## 架構
 
-- `sidecar/agent.ts`：從 stdin 讀一個問題，以 NDJSON 輸出事件（`status`、`session`、`partial`、`lesson` / `part`、`error`）。它用自訂系統提示呼叫 Agent SDK，所有回答共用一個 JSON schema（`sidecar/prompt.ts`），並提供一個工具 `read_chapter`，讓 Claude 讀取某一章目前的樣子（步驟和編輯後的視覺）。帳號問題（未登入、付款、帳號暫停）會轉成看得懂的說明。
+- `sidecar/agent.ts`：從 stdin 讀一個問題，以 NDJSON 輸出事件（`status`、`session`、`partial`、`lesson` / `part`、`error`）。它用自訂系統提示呼叫 Agent SDK，所有回答共用一個 JSON schema（`sidecar/prompt.ts`），並提供幾個工具：`read_chapter` 讀取某一章目前的樣子（步驟和編輯後的視覺）、`calculate` 驗算數字（`sidecar/calc.ts`，用 `expr.ts` 的解析器）、`get_progress` 讀這堂課或整個課程庫的作答紀錄（`sidecar/progress.ts`，只讀；課程資料夾由 app 以 `UNFOLD_LESSONS_DIR` 傳入），另外還有 WebSearch 和 WebFetch。系統提示寫的是教學原則（說明為什麼、舉具體例子、數字要查證、拿不準就問學生），不規定章節流程、題數或難度。帳號問題（未登入、付款、帳號暫停）會轉成看得懂的說明。
 - 新課程可以先發問：當範圍、呈現方式或學生程度會影響課程時，Claude 會以 `ask` 回答（1 到 4 題，附選項）。課程停在 `asking`，學生選選項、自己打字或略過，答案會接續同一個 session。首頁的「先問我」會要求 Claude 一律先問；沒開時由它自己判斷。
 - 整套課程：Claude 以 `course` 回答新課程，列出 2 到 8 章的大綱，sidecar 再在同一個 session 裡逐章寫出。每章寫好就馬上出現（第一章是課程本身，其餘是 `more` 裡的課程部分）；中途停止或失敗的課程會從下一章接著寫（`continue_course`）。
 - 參考資料夾：首頁的「參考資料夾」（或把資料夾拖進視窗）會把資料夾附到新課程上，可以是要解說的專案，也可以是要拿來教的文件。資料夾在這堂課裡固定不變（課程檔裡的 `refs`）。Claude 會多拿到 Read、Glob 和 Grep，由 PreToolUse hook 和 `canUseTool` 限制在這些資料夾內（`sidecar/refs.ts`），系統提示也會多一段要求先讀再教、並註明檔案。回答時讀過的檔案會存成 `sources`，顯示在回答下方。
@@ -44,7 +46,7 @@ bun run tauri build
 - `src/`：React 介面。元件在 `src/widgets/`：
   - `BubbleSort`：內建。
   - `Plot`：Mafs 座標平面，由 Claude 以參數加項目描述（function、area、riemann、tangent、point、vector、segment、polygon、text）。步驟會讓參數動畫變化；運算式經過 `expr.ts` 裡的小型解析器，從不使用 `eval`。
-  - 視覺元件組（`src/kit/runtime.js`）：chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。
+  - 視覺元件組（`src/kit/runtime.js`）：chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。quiz 有選擇、填空、簡答、配對四種題型；填空和簡答用 `src/kit/answer.js` 比對（全半形、大小寫、標點、數字的分數與誤差）。沒有標準答案的簡答會交給 Claude 批改。每題的作答、次數和時間存在課程檔的 `quiz` 裡。
   - `HtmlWidget`：Claude 寫的 HTML，在 sandbox iframe 裡執行，透過 `postMessage({ type: 'step', index, animate })` 驅動。
 - 課程資料（`src-tauri/src/library.rs`）：`lessons/` 和 `folders.json` 可以放在自己選的資料夾（設定 →「課程資料」，位置記在 app 資料夾的 `storage.json`）。換位置時會把新位置沒有的課程複製過去，不覆寫，舊的檔案留在原處。session、暫存圖片和遠端存取設定仍留在 app 資料夾，屬於這台電腦。偏好設定（學習者設定、模型、思考深度、先問我、主題、強調色、字級、減少動態）存在課程資料夾的 `settings.json`，跟著 git 同步，遠端裝置也用同一份；側欄、欄寬這類版面設定留在各裝置的 localStorage。設定一改就寫入（400ms 防抖），其他視窗、裝置或 git 拉取後會收到 `settings` 事件重新讀取。資料夾可以設成 git 儲存庫，用系統的 `git` 提交、拉取（`rebase --autostash`，有衝突就整個還原）、推送或一鍵同步。課程可以整批或單堂匯出成 JSON（`format: "unfold-lessons"`），匯入時一樣的課程略過，內容不同的另存一份新 id。
 - 安全：主視窗有 CSP，只能連 Tauri IPC；sandbox iframe 另有自己的 CSP，不能連網。
