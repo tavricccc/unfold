@@ -11,6 +11,8 @@ export interface Case {
   record?: LessonRecord;
   /** the learner's other lessons, which get_progress can read */
   library?: LessonRecord[];
+  /** writes every chapter of the course, picking the first option of anything Claude asks first */
+  whole?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -73,4 +75,10 @@ export const CASES: Case[] = [
   { id: 'subjunctive', question: '英文假設語氣考我', look: '每題句子完整、只有一種合理答案，或列出所有可接受的答案' },
   { id: 'why-wrong', question: '第二題為什麼錯', record: fall, look: '指出學生漏乘 1/2，不是泛泛重講' },
   { id: 'grade', question: `請批改我在測驗寫的答案。\n題目：「${OPEN}」\n我的答案：「${REPLY}」`, record: seasons, look: '白天較長是對的，離太陽近是錯的，並補上太陽仰角' },
+];
+
+/** Whole units: many chapters each, so far slower and dearer than CASES. */
+export const COURSES: Case[] = [
+  { id: 'trig-unit', question: '教我三角函數一整個單元', whole: true, look: '章節順序、長度與份量；每章有新東西、有接續；練習分布' },
+  { id: 'cold-war-unit', question: '冷戰整個單元', whole: true, look: '章節順序、長度與份量；史實正確；章與章不重複' },
 ];

@@ -1,15 +1,16 @@
 // Runs an eval set through the sidecar, each case in a fresh session of its own, and saves every
 // answer with its cost, time, tools used and any repair. Spends the Claude account's usage.
-// Usage: bun eval/run.ts <outDir> [--set cases|questions] [--only id,id] [--model m] [--effort e]
+// Usage: bun eval/run.ts <outDir> [--set cases|courses|questions] [--only id,id] [--model m] [--effort e]
 //                        [--jobs n] [--agent path/to/sidecar/agent.ts]
 // --agent runs another version of the sidecar (a worktree of an older commit) on the same cases.
-// A course stops after its first chapter. Asking the learner first counts as an answer, not a failure.
+// A course stops after its first chapter unless the case wants the whole of it, which also saves the
+// lesson as the app stores it in <case>/record.json. Asking first counts as an answer, not a failure.
 import fs from 'fs';
 import path from 'path';
 import { parseArgs } from 'util';
-import type { Cost, Lesson, Part, QuizQuestion } from '../src/lesson.ts';
+import type { Ask, Cost, Course, Lesson, LessonRecord, Part, QuizQuestion } from '../src/lesson.ts';
 import { answerText } from '../src/quiz.ts';
-import { CASES, type Case } from './cases.ts';
+import { CASES, COURSES, type Case } from './cases.ts';
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -26,6 +27,7 @@ const agent = path.resolve(opt.agent);
 
 const SETS: Record<string, () => Case[]> = {
   cases: () => CASES,
+  courses: () => COURSES,
   questions: () => (JSON.parse(fs.readFileSync(path.join(import.meta.dir, 'questions.json'), 'utf8')) as string[]).map((question, i) => ({ id: `q${i}`, question, look: '' })),
 };
 if (!SETS[opt.set]) throw new Error(`no set "${opt.set}"`);
@@ -36,11 +38,45 @@ if (missing?.length) throw new Error(`no case ${missing.join(', ')}`);
 const queue = all.filter((c) => !only || only.includes(c.id));
 
 /** Words that point outside a question, which its later review does not show. Candidates to read, not proof. */
-const OUTSIDE = /[上下]圖|圖中|如圖|此圖|這張圖|[上前]一題|剛才|剛剛|上述|前面|上面/;
+const OUTSIDE = /[上下]圖|圖中|如圖|此圖|[這一]張圖|[上前]一題|剛才|剛剛|上述|前面|上面/;
 const TOOLS: [string, string][] = [['驗算數字', 'calculate'], ['學習紀錄', 'get_progress'], ['前面寫過', 'read_chapter'], ['網路上查', 'WebSearch'], ['網頁內容', 'WebFetch']];
 
-interface Event { type: string; text?: string; message?: string; cost?: Cost; lesson?: Lesson; part?: Part; ask?: unknown; course?: unknown; model?: string }
+interface Event { type: string; text?: string; message?: string; cost?: Cost; lesson?: Lesson; part?: Part; ask?: Ask; course?: Course; model?: string; id?: string; next?: unknown; at?: number }
 const ENDS = ['lesson', 'part', 'ask', 'error'];
+
+/** Runs the sidecar on one request until `done` says an event is the last one wanted. */
+async function ask(req: object, cwd: string, lessons: string, done: (e: Event, events: Event[]) => boolean) {
+  const t0 = Date.now();
+  const p = Bun.spawn([process.execPath, agent], { cwd, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: { ...process.env, UNFOLD_LESSONS_DIR: lessons } });
+  p.stdin.write(JSON.stringify({ model: opt.model, effort: opt.effort, ...req }));
+  p.stdin.end();
+  const stderr = new Response(p.stderr).text();
+  const events: Event[] = [];
+  const decoder = new TextDecoder();
+  let buf = '', end: Event | undefined;
+  for await (const chunk of p.stdout) {
+    buf += decoder.decode(chunk, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop()!;
+    for (const l of lines) if (l) events.push({ ...JSON.parse(l), at: Date.now() - t0 });
+    end = events.find((e) => done(e, events));
+    if (end) break;
+  }
+  // a course would go on writing chapters nobody reads
+  if (end?.type === 'lesson' && events.some((e) => e.type === 'outline')) p.kill();
+  await p.exited;
+  return { events, end, err: await stderr };
+}
+
+/** The lesson as the app would have stored it, from the events of its runs. */
+function recordOf(c: Case, events: Event[], started: number): LessonRecord {
+  const first = events.find((e) => e.type === 'lesson');
+  return {
+    id: c.id, question: c.question, status: 'ready', createdAt: started, step: 0, lesson: first?.lesson, model: first?.model, cost: first?.cost,
+    more: events.flatMap((e) => (e.type === 'part' && e.part ? [{ ...e.part, model: e.model, cost: e.cost }] : [])),
+    course: events.find((e) => e.type === 'outline')?.course, session: events.filter((e) => e.type === 'session').pop()?.id,
+  };
+}
 
 async function one(c: Case) {
   const t0 = Date.now();
@@ -48,27 +84,21 @@ async function one(c: Case) {
   const lessons = path.join(cwd, 'lessons');
   fs.mkdirSync(lessons, { recursive: true });
   for (const r of c.library ?? []) fs.writeFileSync(path.join(lessons, `${r.id}.json`), JSON.stringify(r));
-  const p = Bun.spawn([process.execPath, agent], { cwd, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: { ...process.env, UNFOLD_LESSONS_DIR: lessons } });
-  p.stdin.write(JSON.stringify({ question: c.question, model: opt.model, effort: opt.effort, record: c.record, ...(c.record ? { at: 0, step: 1 } : {}) }));
-  p.stdin.end();
-  const stderr = new Response(p.stderr).text();
-  const events: Event[] = [];
-  let buf = '', end: Event | undefined;
-  const decoder = new TextDecoder();
-  for await (const chunk of p.stdout) {
-    buf += decoder.decode(chunk, { stream: true });
-    const lines = buf.split('\n');
-    buf = lines.pop()!;
-    for (const l of lines) if (l) events.push(JSON.parse(l));
-    end = events.find((e) => ENDS.includes(e.type));
-    if (end) break;
+  const done = (e: Event) => (c.whole ? ENDS.includes(e.type) && !e.next : ENDS.includes(e.type));
+  let { events, end, err } = await ask({ question: c.question, record: c.record, ...(c.record ? { at: 0, step: 1 } : {}) }, cwd, lessons, done);
+  const asked = end?.ask;
+  if (c.whole && asked) {
+    const answers = asked.questions.map((q) => ({ question: q.text, answer: q.options[0] }));
+    const more = await ask({ question: c.question, record: { ...recordOf(c, events, t0), ask: asked }, answers }, cwd, lessons, done);
+    const wait = events[events.length - 1].at ?? 0;
+    events = [...events, ...more.events.map((e) => ({ ...e, at: (e.at ?? 0) + wait }))];
+    end = more.end; err += more.err;
   }
-  if (end?.type === 'lesson' && events.some((e) => e.type === 'outline')) p.kill();
-  await p.exited;
-  const err = await stderr;
+  if (c.whole) fs.writeFileSync(path.join(cwd, 'record.json'), JSON.stringify(recordOf(c, events, t0), null, 2));
 
-  const lesson = end?.lesson ?? end?.part?.lesson;
-  const steps = lesson?.steps ?? end?.part?.steps ?? [];
+  const written = events.flatMap((e) => (e.type === 'lesson' || e.type === 'part' ? [{ at: e.at, lesson: e.lesson ?? e.part?.lesson, steps: e.lesson?.steps ?? e.part?.lesson?.steps ?? e.part?.steps ?? [] }] : []));
+  const lesson = written[0]?.lesson;
+  const steps = written.flatMap((w) => w.steps);
   const questions: QuizQuestion[] = steps.flatMap((s) => s.scene?.quiz?.questions ?? []);
   const usd = events.reduce((sum, e) => sum + (e.cost?.usd ?? 0), 0);
   const res = {
@@ -81,7 +111,9 @@ async function one(c: Case) {
     outside: questions.filter((q) => OUTSIDE.test(q.prompt)).map((q) => q.prompt),
     key: questions.map((q) => ({ prompt: q.prompt, options: q.options, answer: answerText(q), explanation: q.explanation })),
     usd, costs: events.flatMap((e) => (e.cost ? [e.cost] : [])),
-    ask: end?.ask, outline: events.find((e) => e.type === 'outline')?.course, part: end?.part, lesson,
+    chapters: written.map((w) => ({ title: w.lesson?.title, doneAt: w.at, steps: w.steps.length, chars: w.steps.reduce((n, s) => n + s.text.length, 0), questions: w.steps.flatMap((s) => s.scene?.quiz?.questions ?? []).length })),
+    firstShown: events.find((e) => e.type === 'partial' || e.type === 'ask' || e.type === 'outline')?.at,
+    ask: asked, outline: events.find((e) => e.type === 'outline')?.course, part: end?.part, lesson,
   };
   fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify(res, null, 2));
   console.log([
@@ -93,5 +125,5 @@ async function one(c: Case) {
 }
 
 let total = 0;
-await Promise.all(Array.from({ length: Number(opt.jobs) }, async () => { while (queue.length) total += await one(queue.shift()!); }));
+await Promise.all(Array.from({ length: Number(opt.jobs) }, async () => { while (queue.length) { const usd = await one(queue.shift()!); total += usd; } }));
 console.log(`total $${total.toFixed(3)}`);

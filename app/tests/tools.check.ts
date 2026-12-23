@@ -1,5 +1,5 @@
 import { calculate, show } from '../sidecar/calc.ts';
-import { progressReport } from '../sidecar/progress.ts';
+import { pastLessons, progressReport } from '../sidecar/progress.ts';
 import type { LessonRecord } from '../src/lesson.ts';
 import { publicRecord } from '../src/publicRecord.ts';
 
@@ -51,6 +51,7 @@ eq('progress answers', one.thisLesson.answers, [
 ]);
 const all = progressReport(rec, [other], 'all') as { otherLessons: { asked: string; missed: string[] }[] };
 eq('progress others', all.otherLessons.map((o) => [o.asked, o.missed.length]), [['舊課', 2]]);
+eq('past lessons', [pastLessons([other]), pastLessons([])], ['「導數」（2 題還不會）', '']);
 eq('progress without library', (progressReport(rec, undefined, 'all') as { otherLessons: unknown }).otherLessons, 'the lesson library is not available');
 
 // a demo lesson keeps what it teaches and drops what points back at its author

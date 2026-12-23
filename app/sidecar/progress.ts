@@ -54,6 +54,21 @@ export function readLibrary(dir: string, except?: string): LessonRecord[] {
   return out.sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/** The questions a learner still gets wrong: missed in the lesson, or on the latest review. */
+const missedIn = (answers: string[]) => answers.filter((a) => a.endsWith('最近一次答錯') || (a.includes('：答錯') && !a.endsWith('最近一次答對')));
+
+/**
+ * The learner's other lessons in one line, for the first message of a new lesson: a bare topic gives
+ * Claude no reason to look at the record unless it knows a related lesson is there.
+ */
+export function pastLessons(others: LessonRecord[], limit = 25): string {
+  return others.slice(0, limit).map((r) => {
+    const p = lessonProgress(r);
+    const missed = missedIn(p.answers).length;
+    return `「${p.title}」${missed ? `（${missed} 題還不會）` : ''}`;
+  }).join('、');
+}
+
 /** What get_progress returns. `others` is undefined when the library could not be found. */
 export function progressReport(current: LessonRecord | undefined, others: LessonRecord[] | undefined, scope: 'lesson' | 'all', limit = 25) {
   const out: Record<string, unknown> = {};
@@ -64,7 +79,7 @@ export function progressReport(current: LessonRecord | undefined, others: Lesson
       out.otherLessons = others.slice(0, limit).map((r) => {
         const p = lessonProgress(r);
         // the questions they got wrong matter most when looking back; keep a few of each lesson
-        const missed = p.answers.filter((a) => a.includes('：答錯') || a.endsWith('最近一次答錯')).slice(0, 6);
+        const missed = missedIn(p.answers).slice(0, 6);
         return { title: p.title, asked: p.asked, started: p.started, ...(p.subject ? { subject: p.subject } : {}), chapters: p.chapters, questions: p.questions, ...(missed.length ? { missed } : {}) };
       });
       if (others.length > limit) out.olderLessons = others.length - limit;

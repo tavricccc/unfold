@@ -33,7 +33,7 @@ import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson,
 import { attemptLine } from '../src/quiz.ts';
 import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, sceneProblems } from './check.ts';
-import { PROGRESS_HELP, progressReport, readLibrary } from './progress.ts';
+import { PROGRESS_HELP, pastLessons, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial } from './partial.ts';
 import { RESPONSE_SCHEMA, SYSTEM_PROMPT, profilePrompt, refsPrompt } from './prompt.ts';
@@ -483,7 +483,9 @@ async function main() {
     const fileNote = attachedFiles.length
       ? `\n附上的檔案／圖片（請先用 Read 查看）：\n${attachedFiles.map((f) => `- ${f}`).join('\n')}`
       : '';
-    await begin(await run(`新的一課。學生問：${req.question}${fileNote}${wish}`, undefined, { any: false }), true);
+    const past = process.env.UNFOLD_LESSONS_DIR ? pastLessons(readLibrary(process.env.UNFOLD_LESSONS_DIR)) : '';
+    const pastNote = past ? `\n（學生上過的課，新到舊：${past}。有和這一課相關的，先用 get_progress 的 "all" 看他學過什麼、錯在哪，再決定怎麼教；都無關就不用查。）` : '';
+    await begin(await run(`新的一課。學生問：${req.question}${fileNote}${pastNote}${wish}`, undefined, { any: false }), true);
     return;
   }
 
