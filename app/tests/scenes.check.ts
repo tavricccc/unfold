@@ -1,9 +1,9 @@
 // Scenes, boards and live playback: how chapters read stored lessons, old and new, and how many
 // streamed steps may play.
-import { chaptersOf, sceneAt, sceneOf } from '../src/chapters.ts';
+import { chaptersOf, readingOf, sceneAt, sceneOf, suggestionsFor } from '../src/chapters.ts';
 import { playableSteps, sceneProblems } from '../sidecar/check.ts';
 import { parsePartial } from '../sidecar/partial.ts';
-import type { LessonRecord, Step, Widget } from '../src/lesson.ts';
+import type { LessonMeta, LessonRecord, Step, Widget } from '../src/lesson.ts';
 
 let bad = 0;
 const eq = (what: string, got: unknown, want: unknown) => {
@@ -62,6 +62,17 @@ eq('not live without the flag', chaptersOf(live).length, 0);
 const pend: LessonRecord = { ...rec, pending: { question: 'p', status: 'generating', draft: { mode: 'chapter', title: 'P', steps: steps.slice(0, 1), ready: 1 } } };
 eq('live pending chapter', chaptersOf(pend, true).map((c) => [!!c.live, c.items.length]), [[false, 5], [true, 1]]);
 eq('live chapter part', chaptersOf(pend, true)[1].items[0].part, 1);
+
+// a course: every chapter shows its planned goal and its own suggestions, and is read once all are written
+const part = (title: string, suggestions: string[]) => ({ title, subject: 'math' as const, crumbs: [], steps: steps.slice(0, 2), suggestions });
+const course: LessonRecord = {
+  ...base, status: 'ready', course: { title: 'C', outline: [{ title: '1', goal: 'g1' }, { title: '2', goal: 'g2' }] }, lesson: part('1', ['s1']),
+  more: [{ question: 'g2', mode: 'chapter', course: true, lesson: part('2', ['s2']), suggestions: ['s2'] }, { question: 'why', mode: 'text', at: 0, text: 'because', suggestions: ['s3'] }],
+};
+eq('course goals', chaptersOf(course).map((c) => [c.question, c.planned]), [['g1', true], ['g2', true]]);
+eq('chapter suggestions', chaptersOf(course).map((c) => suggestionsFor(course, c)), [['s3'], ['s2']]);
+const meta = (step: number, written: number): LessonMeta => ({ id: 'x', question: 'q', status: 'ready', createdAt: 0, step, total: 4, course: { written, planned: 2 } });
+eq('course reading', [readingOf(meta(3, 1)), readingOf(meta(3, 2)), readingOf({ ...meta(1, 2), course: undefined })], [{ done: false, pct: 50 }, { done: true, pct: 100 }, { done: false, pct: 50 }]);
 
 // playable steps: a step is whole once the next began; a kit scene waits until its steps are done
 eq('playable html', playableSteps(steps.slice(0, 3), false), 2);

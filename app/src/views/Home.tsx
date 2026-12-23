@@ -5,6 +5,7 @@ import { DEMO_NOTE, demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { RefChip } from '../components/RefChips';
 import { Icon, subjectIcon } from '../icons';
+import { readingOf } from '../chapters';
 import type { LessonMeta } from '../lesson';
 import { dueItems } from '../review';
 import type { Settings } from '../settings';
@@ -87,7 +88,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
   const tries = refs.length ? (hasImage && !hasDir ? IMG_TRY : REF_TRY) : TRY_SETS[setIdx];
 
   const active = lessons
-    .filter((l) => l.status === 'asking' || l.status === 'generating' || (l.status === 'ready' && l.total && l.step < l.total - 1))
+    .filter((l) => l.status === 'asking' || l.status === 'generating' || (l.status === 'ready' && l.total && !readingOf(l).done))
     .slice(0, 3);
   const recent = demoMode ? lessons : active.length > 0 ? active : lessons.filter((l) => l.status === 'ready').slice(0, 3);
   const sectionLabel = demoMode ? '示範課程' : active.length > 0 ? '接著學' : '最近學過';
@@ -203,8 +204,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                 {recent.map((l) => {
                   const waiting = l.status === 'asking';
                   const live = l.status === 'generating';
-                  const done = l.status === 'ready' && !!l.total && l.step >= l.total - 1;
-                  const pct = l.total ? ((l.step + 1) / l.total) * 100 : 0;
+                  const { done, pct } = readingOf(l);
                   return (
                     <button key={l.id} type="button" className={`rowl${waiting ? ' ask-card' : ''}`} onClick={() => open(l.id)}>
                       <span className="rowl-top">

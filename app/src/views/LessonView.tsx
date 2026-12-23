@@ -9,7 +9,7 @@ import { demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
 import { Icon, rich, stripRich } from '../icons';
-import { chaptersOf, courseWritten, itemsOf, lastSuggestions, passageBefore, sceneOf, type Chapter, type Item } from '../chapters';
+import { chaptersOf, courseWritten, itemsOf, passageBefore, sceneOf, suggestionsFor, type Chapter, type Item } from '../chapters';
 import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
   type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
@@ -382,17 +382,19 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const pendAt = Math.min(pend?.at ?? chs.length - 1, chs.length - 1);
   const atEnd = ch.items[ch.items.length - 1].i <= step + 1;
   const shownPend = !!pend && pend.replacePart == null && !liveTail && pendAt === cur.chapter && atEnd;
-  const drafting = (shownPend || (liveTail && !!rec.lesson)) && !!pend?.course;
-  const writtenCourse = courseWritten(rec);
-  const todo = rec.course ? rec.course.outline.slice(writtenCourse + (drafting ? 1 : 0)) : [];
-  const allUnwritten = rec.course ? rec.course.outline.slice(writtenCourse + (liveTail && pend?.course ? 1 : 0)) : [];
+  const unwritten = rec.course ? rec.course.outline.slice(courseWritten(rec) + (liveTail && pend?.course ? 1 : 0)) : [];
+  const writingCourse = writing && !!pend?.course;
+  /** the step within the chapter: a whole course has too many to count or show at once */
+  const inChapter = step - ch.items[0].i;
+  const following = inChapter === ch.items.length - 1 ? chs[cur.chapter + 1] : undefined;
   const after = flat[step + 1];
   const scene = sceneOf(ch, cur.version);
   // If a quiz follows a passage in this chapter, carry the clean unannotated text as a side-by-side reference.
   const quizRef = scene.widget.kind === 'quiz' ? passageBefore(ch, cur.version) : undefined;
   const rename = (name: string) => api.renameChapter(id, cur.chapter, name).then(load, (e) => reportErr(`沒辦法改名：${e}`));
   const showChapterMenu = chs.length > 1 || !!rec.course;
-  const lastPartIdx = rec.more?.length ?? 0;
+  // a course's own chapters are not follow-ups to undo
+  const lastPartIdx = rec.more?.at(-1)?.course ? 0 : rec.more?.length ?? 0;
 
   const handleQuizChange = (state: Record<string, QuizEntry>) => {
     setRec((prevRec) => prevRec ? { ...prevRec, quiz: { ...prevRec.quiz, [widgetKey]: state } } : prevRec);
@@ -476,13 +478,13 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
         {showChapterMenu && (
           <ChapterMenu
             chs={chs} step={step} current={cur.chapter} onPick={toChapter}
-            course={rec.course} unwritten={allUnwritten} writingCourse={writing && !!pend?.course}
-            onResumeCourse={!writing && allUnwritten.length > 0 ? resumeCourse : undefined}
+            course={rec.course} unwritten={unwritten} writingCourse={writingCourse}
+            onResumeCourse={!writing && unwritten.length > 0 ? resumeCourse : undefined}
           />
         )}
         <span className="sp" />
-        <Ticks chs={chs} step={step} go={(n) => go(n, n === step + 1)} />
-        <span className="count tnum">{step + 1} / {total}</span>
+        <Ticks items={ch.items} step={step} go={(n) => go(n, n === step + 1)} />
+        <span className="count tnum">{inChapter + 1} / {ch.items.length}</span>
         <button type="button" className="ib" onClick={prev} disabled={step === 0} aria-label="上一步" title="上一步（←）"><Icon.left /></button>
         {after
           ? <button type="button" className="go" onClick={next} title="繼續（→）">{after.chapter !== cur.chapter ? '下一章' : '繼續'}<Icon.right /></button>
@@ -547,10 +549,10 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
                 <div className="done-card">
                   <span className="done-ic"><Icon.check /></span>
                   <div className="done-tx">
-                    <b>{allUnwritten.length > 0 ? '這一章看完了' : '這一課學完了'}</b>
+                    <b>{unwritten.length > 0 ? '這一章看完了' : '這一課學完了'}</b>
                   </div>
                   <div className="done-act">
-                    {allUnwritten.length > 0 ? (
+                    {unwritten.length > 0 ? (
                       <button type="button" className="go" onClick={resumeCourse}>接著寫下一章<Icon.right /></button>
                     ) : (
                       <>
@@ -584,16 +586,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
                     )}
                 </div>
               )}
-              {chs.slice(cur.chapter + 1).map((c, n) => <Folded key={n} n={cur.chapter + 1 + n} ch={c} onClick={() => toChapter(cur.chapter + 1 + n)} />)}
-              {todo.map((c, n) => (
-                <div key={n} className="folded todo">
-                  <span className="no tnum">{chs.length + (drafting ? 2 : 1) + n}</span>
-                  <span className="ft">{c.title}</span>
-                  {n === 0 && !writing && !drafting
-                    ? <button type="button" className="go" onClick={resumeCourse}>接著寫<Icon.right /></button>
-                    : <span className="fs">{n === 0 && writing && pend?.course ? '撰寫中' : '還沒寫'}</span>}
-                </div>
-              ))}
+              {following && <Folded n={cur.chapter + 1} ch={following} onClick={() => toChapter(cur.chapter + 1)} />}
             </div></div>
             <div
               className="resizer" role="separator" aria-orientation="vertical" aria-label="調整講解欄寬度"
@@ -645,7 +638,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
               <p className="dock-txt">{rich(cur.text)}</p>
               <div className="dock-ctrl">
                 <button type="button" className="ib" onClick={prev} disabled={step === 0} aria-label="上一步"><Icon.left /></button>
-                <span className="tnum dock-cnt">{step + 1} / {total}</span>
+                <span className="tnum dock-cnt">{inChapter + 1} / {ch.items.length}</span>
                 <button type="button" className="go" onClick={next} disabled={!after}>{after ? '繼續' : '學完了'}{after && <Icon.right />}</button>
               </div>
             </div>
@@ -668,10 +661,10 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
       )}
       {!stageExpanded && !demoMode && (
         <Composer
-          busy={writing} status={status} suggestions={lastSuggestions(rec)} focusOnSlash focusSignal={focusSignal}
+          busy={writing} status={status} suggestions={suggestionsFor(rec, ch)} focusOnSlash focusSignal={focusSignal}
           onPasteImage={pasteFollowImage}
           onSubmit={(q) => follow(q, cur.chapter)}
-          placeholder={quote ? '針對上面引用的內容發問…' : chs.length > 1 ? `追問第 ${cur.chapter + 1} 章第 ${cur.local + 1} 步…` : `追問第 ${cur.local + 1} 步…`}
+          placeholder={writingCourse ? '整課寫完就能追問，想現在問請先按停止' : quote ? '針對上面引用的內容發問…' : chs.length > 1 ? `追問第 ${cur.chapter + 1} 章第 ${cur.local + 1} 步…` : `追問第 ${cur.local + 1} 步…`}
           onStop={stop}
           head={(quote || followRefs.length > 0) && (
             <>
@@ -1053,39 +1046,34 @@ function ChapterMenu({ chs, step, current, onPick, course, unwritten, writingCou
   );
 }
 
-/** Progress ticks, grouped by chapter; hovering previews the step snippet. */
-function Ticks({ chs, step, go }: { chs: Chapter[]; step: number; go: (n: number) => void }) {
-  const [hover, setHover] = useState<{ it: Item; chTitle: string; x: number } | null>(null);
+/** Progress ticks of the chapter being read; hovering previews the step snippet. */
+function Ticks({ items, step, go }: { items: Item[]; step: number; go: (n: number) => void }) {
+  const [hover, setHover] = useState<{ it: Item; x: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   return (
     <div className="prog" ref={box} onMouseLeave={() => setHover(null)}>
-      {chs.map((c, n) => (
-        <span key={n} className="pg">
-          {c.items.map((it) => (
-            <button
-              key={it.i} type="button"
-              className={`${it.i < step ? 'd' : it.i === step ? 'n' : ''}${it.kind === 'text' ? ' t' : ''}`}
-              onClick={() => go(it.i)}
-              onMouseEnter={(e) => {
-                const br = box.current?.getBoundingClientRect();
-                const tr = e.currentTarget.getBoundingClientRect();
-                if (!br) return;
-                const raw = tr.left - br.left + tr.width / 2;
-                const maxRight = Math.max(0, window.innerWidth - br.left - 132);
-                const x = Math.max(120 - br.left, Math.min(maxRight, raw));
-                setHover({ it, chTitle: c.title, x });
-              }}
-              aria-label={`第 ${it.i + 1} 段`}
-            />
-          ))}
-        </span>
+      {items.map((it) => (
+        <button
+          key={it.i} type="button"
+          className={`${it.i < step ? 'd' : it.i === step ? 'n' : ''}${it.kind === 'text' ? ' t' : ''}`}
+          onClick={() => go(it.i)}
+          onMouseEnter={(e) => {
+            const br = box.current?.getBoundingClientRect();
+            const tr = e.currentTarget.getBoundingClientRect();
+            if (!br) return;
+            const raw = tr.left - br.left + tr.width / 2;
+            const maxRight = Math.max(0, window.innerWidth - br.left - 132);
+            const x = Math.max(120 - br.left, Math.min(maxRight, raw));
+            setHover({ it, x });
+          }}
+          aria-label={`第 ${it.i - items[0].i + 1} 段`}
+        />
       ))}
       {hover && (
         <div className="tick-pop" style={{ left: `${hover.x}px` }} role="tooltip">
           <div className="tp-hd">
-            <span className="tnum">第 {hover.it.i + 1} 段</span>
-            {chs.length > 1 && <span>· {hover.chTitle}</span>}
+            <span className="tnum">第 {hover.it.i - items[0].i + 1} 段</span>
           </div>
           <p>{stripRich(hover.it.text)}</p>
         </div>

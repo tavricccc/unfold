@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Icon, subjectIcon } from '../icons';
 import { stripRich } from '../rich';
+import { readingOf } from '../chapters';
 import type { Folder, LessonMeta, SearchHit } from '../lesson';
 import type { Accent, Settings } from '../settings';
 import type { View } from '../App';
@@ -67,7 +68,7 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
         l.status === 'generating' ? '生成中'
         : l.status === 'asking' ? '等你回答'
         : l.status === 'error' ? '未完成'
-        : l.total && l.step >= l.total - 1 ? '已學完'
+        : readingOf(l).done ? '已學完'
         : l.total ? `${l.step + 1} / ${l.total}` : undefined;
       const fname = l.folderId ? folderName.get(l.folderId) : undefined;
       return {

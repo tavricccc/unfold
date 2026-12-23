@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent a
 import { api } from '../api';
 import { Icon, Mark, subjectIcon } from '../icons';
 import { stripRich } from '../rich';
+import { readingOf } from '../chapters';
 import type { Folder, LessonMeta, SearchHit } from '../lesson';
 import type { View } from '../App';
 import { useContextMenu, type MenuItem } from './ContextMenu';
@@ -209,9 +210,9 @@ export function Sidebar({
   };
 
   const renderLessonRow = (l: LessonMeta, keyPrefix = '', snippet?: string, hitStep?: number) => {
-    const done = l.status === 'ready' && !!l.total && l.step >= l.total - 1;
-    const pct = l.status === 'ready' && l.total && l.step > 0 && !done
-      ? Math.round(((l.step + 1) / l.total) * 100) : 0;
+    const reading = readingOf(l);
+    const done = reading.done;
+    const pct = l.step > 0 && !done ? Math.round(reading.pct) : 0;
     const confirming = confirmId === l.id;
     const renaming = renamingLessonId === l.id;
     return (
