@@ -12,7 +12,7 @@ import type { Settings } from '../settings';
 import { StillSketch } from '../widgets/StillSketch';
 
 const TRY_SETS = [
-  ['為什麼月亮有時圓有時缺？', '用動畫證明畢氏定理', '打疫苗後身體怎麼記住病毒？', '泡泡排序是怎麼運作的？'],
+  ['為什麼月亮有時圓有時缺？', '用動畫證明畢氏定理', '疫苗怎麼讓身體記住病毒？', '泡泡排序怎麼運作？'],
   ['二分搜尋的程式碼怎麼一步步跑？', '光合作用的光反應與碳反應', '工業革命為什麼從英國開始？', '通膨和升息之間是什麼關係？'],
   ['用隨堂測驗考考我導數觀念', '為什麼冰塊會浮在水上？', '《論語・學而》首章在講什麼？', '整課：從頭學懂二次函數'],
 ];
@@ -203,7 +203,6 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           />
           <div className="try">
             <span className="lbl">試試</span>
-            {tries.map((t) => <button key={t} type="button" className="sg" onClick={() => ask(t)}>{t}</button>)}
             {!refs.length && (
               <button
                 type="button" className="try-next" onClick={() => setSetIdx((i) => (i + 1) % TRY_SETS.length)}
@@ -212,6 +211,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                 <Icon.shuffle />
               </button>
             )}
+            {tries.map((t) => <button key={t} type="button" className="sg" onClick={() => ask(t)}>{t}</button>)}
           </div>
           </>}
           {claude.ok && lessons.length === 0 && onSamples && (

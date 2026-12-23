@@ -27,6 +27,12 @@
 - **自動更新**：有新版本時，app 會提示你一鍵更新並重新啟動。
 - **離線字型**：內建 SweiInter（Inter 加獅尾黑體）和 DM Mono，切片後只載入用到的字。
 
+| 圖隨著講解一步步長出來 | 換我講：畫出你的想法和修正後的樣子 |
+| --- | --- |
+| ![斜拋課程](showcase/lesson.png) | ![換我講](showcase/retell.png) |
+| **在旁邊問，不打斷課文** | **深色模式** |
+| ![旁註](showcase/note.png) | ![深色模式的月相課程](showcase/lesson-dark.png) |
+
 ## 安裝
 
 1. 先安裝並登入 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)：在 PowerShell 執行 `irm https://claude.ai/install.ps1 | iex`，再執行一次 `claude` 完成登入。

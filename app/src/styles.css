@@ -68,6 +68,8 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+* { scrollbar-width: thin; }
+html { scrollbar-color: var(--line-2) transparent; }
 html, body { height: 100%; }
 body {
   background: var(--ground); color: var(--fg);
