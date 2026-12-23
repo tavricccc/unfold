@@ -1,0 +1,302 @@
+{
+ "id": "moon",
+ "question": "為什麼月亮有時圓有時缺？我一直以為是被地球的影子擋住",
+ "status": "ready",
+ "createdAt": 1798043401335,
+ "step": 0,
+ "lesson": {
+  "title": "月相：我們看到多少亮面",
+  "subject": "earth",
+  "crumbs": [
+   "地球科學",
+   "天文"
+  ],
+  "steps": [
+   {
+    "text": "很多人都這樣想，我們就拿一個常見的畫面來檢查。\n\n傍晚太陽在西邊落下時，你常能看到半個月亮高掛在南方。從太空往下看，就是圖上的位置：太陽和月球的方向大約差 90°。\n\n地球的影子永遠落在**背對太陽**的那一側。月球這時離影子很遠，根本碰不到，卻還是只亮一半。所以遮住它的不是地球的影子。",
+    "scene": {
+     "kind": "html",
+     "html": "<style>html,body{margin:0;height:100%}svg{width:100%;height:100%;font-family:var(--sans)}</style><script>\nconst s=U.svg(800,500);\nconst CX=430,CY=250,R=150,M=22,VX=122,VY=215,VR=68;\nconst S=[\n{a:90,shadow:1,near:0,view:1},\n{a:450,shadow:.3,near:0,view:.15},\n{a:90,shadow:.3,near:1,view:1},\n{a:0,shadow:.3,near:1,view:1},\n{a:45,shadow:.3,near:1,view:1},\n{a:180,shadow:1,near:1,view:1},\n{a:270,shadow:.3,near:1,view:1}];\nconst DARK={fill:'var(--fg-3)','fill-opacity':.35,stroke:'var(--fg-3)','stroke-width':1};\nU.el(s,'line',{x1:244,y1:40,x2:244,y2:460,stroke:'var(--line)'});\n// sun\nU.icon(s,'sun',745,250,46,{color:'var(--acc)'});\nU.text(s,745,296,'太陽',{size:15,anchor:'middle',color:'var(--fg)'});\n[140,195,305,360].forEach(y=>U.arrow(s,705,y,630,y,{color:'var(--acc)'}));\nU.text(s,668,122,'太陽光',{size:14,anchor:'middle',color:'var(--fg-2)'});\n// shadow and orbit\nconst sh=U.el(s,'g',{});\nU.el(sh,'polygon',{points:'430,230 256,237 256,263 430,270',fill:'var(--fg-3)','fill-opacity':.4});\nU.text(sh,345,292,'地球的影子',{size:15,anchor:'middle',color:'var(--fg)'});\nU.el(s,'circle',{cx:CX,cy:CY,r:R,fill:'none',stroke:'var(--line)','stroke-width':1.5});\nconst sight=U.el(s,'line',{x1:CX,y1:CY,x2:CX,y2:CY,stroke:'var(--fg-2)','stroke-width':1.2,'stroke-dasharray':'4 5'});\n// earth\nU.el(s,'circle',{cx:CX,cy:CY,r:20,fill:'var(--bg)'});\nU.el(s,'circle',Object.assign({cx:CX,cy:CY,r:20},DARK));\nU.el(s,'path',{d:'M430 230A20 20 0 0 1 430 270Z',fill:'var(--acc)'});\nU.text(s,CX+16,CY+38,'地球',{size:15,anchor:'start',color:'var(--fg)'});\n// moon\nconst m=U.el(s,'g',{style:'cursor:grab;touch-action:none'});\nU.el(m,'circle',{r:38,fill:'transparent'});\nU.el(m,'circle',{r:M,fill:'var(--bg)'});\nU.el(m,'circle',Object.assign({r:M},DARK));\nU.el(m,'path',{d:'M0 -22A22 22 0 0 1 0 22Z',fill:'var(--acc)'});\nconst near=U.el(m,'path',{d:'M0 -29A29 29 0 0 0 0 29',fill:'none',stroke:'var(--fg)','stroke-width':3,'stroke-linecap':'round'});\nconst ml=U.text(s,0,0,'月球',{size:15,anchor:'middle',color:'var(--fg)'});\nU.text(s,CX,476,'示意圖，大小與距離未按比例。可以拖動月球',{size:14,anchor:'middle',color:'var(--fg-2)'});\n// view from Taiwan\nconst v=U.el(s,'g',{});\nU.text(v,VX,112,'在台灣看到的月亮',{size:15,anchor:'middle',color:'var(--fg-2)'});\nU.el(v,'circle',Object.assign({cx:VX,cy:VY,r:VR},DARK));\nconst lit=U.el(v,'path',{fill:'var(--acc)'});\nconst nm=U.text(v,VX,318,'',{size:18,anchor:'middle',weight:600,color:'var(--fg)'});\nconst dy=U.text(v,VX,342,'',{size:14,anchor:'middle',color:'var(--fg-2)'});\n// legend\nU.el(s,'circle',{cx:44,cy:390,r:7,fill:'var(--acc)'});\nU.text(s,62,395,'被太陽照亮',{size:14,anchor:'start',color:'var(--fg-2)'});\nU.el(s,'circle',Object.assign({cx:44,cy:416,r:7},DARK));\nU.text(s,62,421,'背對太陽，照不到',{size:14,anchor:'start',color:'var(--fg-2)'});\nconst lg=U.el(s,'g',{});\nU.el(lg,'path',{d:'M48 434A8 8 0 0 0 48 450',fill:'none',stroke:'var(--fg)','stroke-width':3,'stroke-linecap':'round'});\nU.text(lg,62,447,'朝向地球的半邊',{size:14,anchor:'start',color:'var(--fg-2)'});\nlet cur=90,run=0,op={shadow:1,near:0,view:1};\nfunction name(a){\n if(a<12||a>348)return '新月';if(a<78)return '眉月';if(a<=102)return '上弦月';if(a<168)return '盈凸月';\n if(a<=192)return '滿月';if(a<258)return '虧凸月';if(a<=282)return '下弦月';return '殘月';}\nfunction draw(){\n const a=((cur%360)+360)%360,q=a*Math.PI/180,x=CX+R*Math.cos(q),y=CY-R*Math.sin(q);\n m.setAttribute('transform','translate('+x+' '+y+')');\n near.setAttribute('transform','rotate('+(-a)+')');\n sight.setAttribute('x2',x);sight.setAttribute('y2',y);\n ml.setAttribute('x',x-38*Math.cos(q));ml.setAttribute('y',a<=180?y-36:y+48);\n const side=a<180?1:-1,k=Math.cos(q),p=[],b=[];\n for(let i=0;i<=40;i++){const t=(-90+i*4.5)*Math.PI/180,c=Math.cos(t)*VR*side,yy=VY+VR*Math.sin(t);p.push((VX+c)+' '+yy);b.unshift((VX+k*c)+' '+yy);}\n lit.setAttribute('d','M'+p.concat(b).join('L')+'Z');\n nm.textContent=name(a);\n const d=Math.round(a/360*29.5);dy.textContent=d===0||d>=29?'亮面背對我們':'新月後約 '+d+' 天';\n sh.setAttribute('opacity',op.shadow);v.setAttribute('opacity',op.view);\n [near,sight,lg].forEach(e=>e.setAttribute('opacity',op.near));\n}\nU.onStep((i,animate)=>{\n const T=S[Math.min(i,S.length-1)],id=++run;\n cur=((cur%360)+360)%360;const a0=cur,o=Object.assign({},op);\n const f=t=>{if(id!==run)return;cur=U.lerp(a0,T.a,t);['shadow','near','view'].forEach(k=>op[k]=U.lerp(o[k],T[k],Math.min(1,t*3)));draw();};\n if(animate)U.tween(i===1?5000:1800,f);else f(1);\n});\nlet drag=false;\nm.addEventListener('pointerdown',e=>{drag=true;run++;m.setPointerCapture(e.pointerId);e.preventDefault();});\nm.addEventListener('pointermove',e=>{if(!drag)return;const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());cur=Math.atan2(CY-p.y,p.x-CX)*180/Math.PI;draw();});\n['pointerup','pointercancel'].forEach(n=>m.addEventListener(n,()=>drag=false));\ndraw();\n</script>"
+    },
+    "task": "比較月球的位置和地球影子的位置：兩者有碰到嗎？"
+   },
+   {
+    "text": "那暗掉的一半是什麼？是月球**自己的背光面**，也就是背對太陽、照不到光的那一側。\n\n月球自己不發光，只反射太陽光。它是一顆球，陽光從一邊照來，永遠只能照亮半顆，就像拿手電筒照一顆籃球。\n\n看它繞一整圈：不管走到哪裡，都剛好有**一半是亮的**，而且亮的總是朝向太陽的那一半。",
+    "task": "看月球繞一圈，亮的那半邊朝哪裡？"
+   },
+   {
+    "text": "既然永遠亮一半，為什麼看起來會變？因為我們也只看得到半顆月球：**朝向地球的那半邊**，圖上用粗弧線標出來了。\n\n「被照亮的一半」和「朝向我們的一半」不一定是同一半，**兩者重疊的部分，就是你看到的月亮形狀**，也就是**月相**。\n\n現在兩者只重疊一半，所以左邊看到右半亮的**上弦月**。",
+    "task": "找出粗弧線裡，有多少是亮的。"
+   },
+   {
+    "text": "把月球移到太陽和地球之間。亮的那半邊朝著太陽，正好背對我們，粗弧線裡全是暗的。\n\n重疊是零，所以看不到月亮，這叫**新月**（也叫朔，農曆初一）。月球沒有被任何東西擋住，它只是把暗的那一面對著我們。",
+    "task": "看粗弧線那一側，還有亮的部分嗎？"
+   },
+   {
+    "text": "大約過了 4 天，月球往前走了一小段。我們開始能從側面看到一點點亮面，就是細細彎彎的**眉月**。\n\n這個彎是球面造成的：明暗的分界線繞在一顆球上，從側面看過去就成了弧線。",
+    "task": "試著拖動月球前後移動一點，看彎月變胖或變瘦。"
+   },
+   {
+    "text": "走到太陽的對面，被照亮的那半邊剛好就是朝向我們的那半邊。兩者完全重疊，就是**滿月**，大約在新月後 15 天。\n\n這裡有件怪事：滿月是唯一靠近地球影子的位置，月亮卻最圓最亮。這和「被影子擋住才會缺」正好相反。它為什麼沒被影子蓋住，等一下就會看到。",
+    "task": "比較滿月和影子的位置，想想哪裡怪怪的。"
+   },
+   {
+    "text": "過了滿月，規則照舊，只是方向反過來：亮面漸漸轉離我們，到這裡剩左半邊亮，是**下弦月**，再走下去就回到新月。\n\n從新月到下一次新月約 **29.5 天**，農曆的一個月就是這樣來的。",
+    "task": "拖著月球走完整圈，先猜左邊的形狀，再看答案。"
+   },
+   {
+    "text": "回到剛才的怪事：滿月時，月球為什麼沒掉進影子？\n\n剛才是從正上方往下看，看不出高低。現在改從**側面**看，就會發現月球繞地球的軌道是斜的，和地球繞太陽的平面差了約 5°。所以滿月時，月球通常從影子的上方或下方經過。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "從側面看滿月",
+      "alt": "從側面看太陽光、地球與它的影子：月球軌道傾斜，滿月通常在影子上方，偶爾才走進影子形成月食",
+      "svg": "<svg viewBox=\"0 0 800 460\"><path class=\"soft\" d=\"M540 317L150 333V407L540 423Z\"/><circle class=\"card\" cx=\"540\" cy=\"370\" r=\"53\"/><path class=\"soft\" d=\"M540 317A53 53 0 0 0 540 423Z\"/><text class=\"term\" x=\"540\" y=\"375\" text-anchor=\"middle\">地球</text><path class=\"line arrow\" d=\"M770 335H625\"/><path class=\"line arrow\" d=\"M770 370H625\"/><path class=\"line arrow\" d=\"M770 405H625\"/><text class=\"term\" x=\"698\" y=\"315\" text-anchor=\"middle\">太陽光</text><text class=\"term\" x=\"355\" y=\"367\" text-anchor=\"middle\">地球的影子</text><path class=\"line dash\" d=\"M182 94L498 338\"/><text class=\"gloss\" x=\"390\" y=\"232\">月球軌道，傾斜約 5°</text><circle class=\"solid\" cx=\"170\" cy=\"85\" r=\"14.5\"/><text class=\"term\" x=\"198\" y=\"66\">滿月時的月球</text><text class=\"gloss\" x=\"400\" y=\"449\" text-anchor=\"middle\">上下照比例，左右壓縮過，所以斜度看起來比實際大</text><g data-step=\"1-1\"><path class=\"line arrows hot\" d=\"M170 106V370\"/><text class=\"note\" x=\"184\" y=\"216\">最多偏離<tspan x=\"184\" dy=\"1.4em\">約 34,000 公里</tspan></text><text class=\"note\" x=\"355\" y=\"390\" text-anchor=\"middle\">在月球那裡寬約 9,200 公里</text></g><g data-step=\"2-2\"><circle class=\"solid hot\" cx=\"170\" cy=\"370\" r=\"14.5\"/><text class=\"note\" x=\"170\" y=\"430\" text-anchor=\"middle\">走進影子：月食</text></g><g data-step=\"3\"><g data-icon=\"eye\" data-x=\"132\" data-y=\"85\" data-size=\"28\"></g><path class=\"line arrow hot\" d=\"M184 96L494 335\"/><text class=\"note\" x=\"540\" y=\"300\" text-anchor=\"middle\">看到的是黑夜那側</text></g></svg>"
+     }
+    },
+    "task": "看滿月的高度和影子差多少。"
+   },
+   {
+    "text": "5° 聽起來很小，但月球離我們約 38 萬公里，這麼遠的距離會把小角度放大成很大的落差：最多偏離約 **34,000 公里**。\n\n地球的影子到了月球那裡，只有約 9,200 公里寬。目標小、偏得多，錯過才是常態。",
+    "task": "比較偏離的距離和影子的寬度。"
+   },
+   {
+    "text": "偶爾，滿月剛好發生在月球穿過那個平面的時候，它就會真的走進地球的影子。這叫**月食**，你原本想的「被地球的影子擋住」，說的就是它。\n\n兩者很好分辨：月食只發生在**滿月**，幾小時就結束；月相則是**每天**慢慢變，一輪約 29.5 天。",
+    "task": "注意月球這次的位置和平常有什麼不同。"
+   },
+   {
+    "text": "用這條規則預測一個新情況：所以，如果在地球上看到滿月的那天，有位太空人站在月球上看**地球**，他會看到什麼？\n\n地球也永遠只亮朝向太陽的那一半。這時月球在太陽的對面，朝著他的是地球的黑夜那側，亮面幾乎沒有重疊，所以他看到的是一個**幾乎全暗的「新地球」**。\n\n我們看月亮最圓的時候，正是月球上看地球最缺的時候。",
+    "task": "順著視線看：太空人面對的是地球的哪一側？"
+   },
+   {
+    "text": "換你試試。每一題都先想兩件事：太陽在哪一邊？亮面有多少朝著觀察的人？",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "用亮面來判斷",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "choice",
+        "prompt": "上弦月時，月亮有半邊是暗的。那半邊為什麼暗？",
+        "options": [
+         "地球的影子蓋住了那半邊",
+         "那半邊背對太陽，陽光照不到",
+         "雲層遮住了那半邊",
+         "太陽這時只照亮月球的四分之一"
+        ],
+        "answer": [
+         1
+        ],
+        "explanation": "暗的是月球自己的背光面。上弦月時，太陽和月球的方向約差 90°，地球的影子卻在太陽的正對面，碰不到月球。太陽照亮的也不是四分之一，永遠是半顆，只是我們從側面只看到亮面的一半。",
+        "hint": "地球的影子永遠在背對太陽的那一側。這時月球在那裡嗎？"
+       },
+       {
+        "id": "q2",
+        "type": "choice",
+        "prompt": "傍晚，太陽正從西方地平線落下。如果這天是滿月，月亮這時大約在哪裡？",
+        "options": [
+         "西方，靠近太陽",
+         "南方高空",
+         "東方地平線附近",
+         "整晚都看不到"
+        ],
+        "answer": [
+         2
+        ],
+        "explanation": "滿月時，月球在太陽的對面，這樣亮面才會整個朝向我們。太陽在西方落下，月亮就約在東方升起。南方高空是傍晚上弦月的位置，和太陽約差 90°；靠近太陽的則是剛過新月的細眉月。",
+        "hint": "要看到整個亮面，月球得在太陽的哪一邊？"
+       },
+       {
+        "id": "q3",
+        "type": "match",
+        "prompt": "把每個現象和它的成因配對。",
+        "pairs": [
+         {
+          "left": "新月",
+          "right": "月球亮的那半邊背對地球"
+         },
+         {
+          "left": "上弦月",
+          "right": "從側面看，只看到亮面的一半"
+         },
+         {
+          "left": "滿月",
+          "right": "月球亮的那半邊整個朝向地球"
+         },
+         {
+          "left": "月食",
+          "right": "月球走進地球的影子"
+         }
+        ],
+        "explanation": "前三個都是月相，差別只在亮面有多少朝向我們，和地球的影子無關。只有月食才是地球的影子落在月球上，而且一定發生在滿月的時候。",
+        "hint": "四個裡只有一個和地球的影子有關。"
+       }
+      ]
+     }
+    },
+    "task": "完成三題，卡住時可以先看提示。"
+   }
+  ],
+  "suggestions": [
+   "為什麼我們永遠只看到月球的同一面？",
+   "月食的時候，月亮為什麼會變紅？",
+   "為什麼白天有時候也看得到月亮？"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.3139712,
+  "input": 2,
+  "output": 14298,
+  "cacheRead": 56374,
+  "cacheWrite": 2075
+ },
+ "more": [
+  {
+   "question": "那新月的時候月球在太陽和地球中間，為什麼不是每個月都日食？",
+   "mode": "extend",
+   "suggestions": [
+    "為什麼對齊的機會大約每半年才來一次？",
+    "日環食和日全食差在哪裡？",
+    "出幾題日食和月食的題目考我"
+   ],
+   "at": 0,
+   "steps": [
+    {
+     "text": "你抓到的正是同一條規則的另一半。先說清楚**日食**是什麼：月球的影子落在地球上，站在影子裡的人就看到太陽被月球擋住。\n\n所以問題變成：新月時，月球的影子有沒有打到地球？\n\n上次從側面看，滿月在影子的上方。同一條斜軌道延伸到太陽這一側，月球就會偏到**下方**。新月的「在中間」是從正上方往下看的，從側面看常常沒有對齊。",
+     "scene": {
+      "kind": "sketch",
+      "sketch": {
+       "title": "從側面看新月",
+       "alt": "從側面看太陽光、月球與地球：軌道傾斜使新月時月球的影子通常從地球下方掠過，只有對齊時才落在地球上形成日食",
+       "svg": "<svg viewBox=\"0 0 800 460\"><g data-step=\"4\"><path class=\"soft\" d=\"M190 37L24 44V136L190 143Z\"/><circle class=\"solid\" cx=\"60\" cy=\"90\" r=\"14.5\"/><text class=\"note\" x=\"70\" y=\"166\" text-anchor=\"middle\">滿月：月食</text></g><circle class=\"card\" cx=\"190\" cy=\"90\" r=\"53\"/><path class=\"soft\" d=\"M190 37A53 53 0 0 0 190 143Z\"/><text class=\"term\" x=\"165\" y=\"95\" text-anchor=\"middle\">地球</text><path class=\"line arrow\" d=\"M775 90H660\"/><path class=\"line arrow\" d=\"M775 200H660\"/><path class=\"line arrow\" d=\"M775 375H660\"/><text class=\"term\" x=\"718\" y=\"66\" text-anchor=\"middle\">太陽光</text><g data-step=\"0-3\"><path class=\"line dash\" d=\"M234 119L607 366\"/><text class=\"gloss\" x=\"452\" y=\"246\">月球軌道，傾斜約 5°</text><circle class=\"solid\" cx=\"620\" cy=\"375\" r=\"14.5\"/><text class=\"term\" x=\"620\" y=\"413\" text-anchor=\"middle\">新月時的月球</text><text class=\"gloss\" x=\"400\" y=\"449\" text-anchor=\"middle\">上下照比例，左右壓縮過，所以斜度看起來比實際大</text></g><g data-step=\"1-3\"><path class=\"soft hot\" d=\"M620 360.5L202 375L620 389.5Z\"/><text class=\"term\" x=\"400\" y=\"408\" text-anchor=\"middle\">月球的影子</text></g><g data-step=\"1-1\"><path class=\"line arrows hot\" d=\"M205 90V370\"/><text class=\"note\" x=\"219\" y=\"250\">最多偏離地球中心<tspan x=\"219\" dy=\"1.4em\">約 34,000 公里</tspan></text></g><g data-step=\"2\"><path class=\"soft hot\" d=\"M620 75.5L243 90L620 104.5Z\"/><circle class=\"solid hot\" cx=\"620\" cy=\"90\" r=\"14.5\"/></g><text data-step=\"2-2\" class=\"note\" x=\"430\" y=\"60\" text-anchor=\"middle\">影子碰到地球：日食</text><text data-step=\"3-3\" class=\"note\" x=\"256\" y=\"60\">落到地面的尖端，最寬約 270 公里</text><g data-step=\"4\"><path class=\"line dash\" d=\"M75 90H137M243 90H605\"/><text class=\"note\" x=\"620\" y=\"136\" text-anchor=\"middle\">新月：日食</text><text class=\"term\" x=\"400\" y=\"250\" text-anchor=\"middle\">假如軌道完全不傾斜</text></g></svg>"
+      }
+     },
+     "task": "從月球沿著太陽光的方向往左看，會碰到地球嗎？"
+    },
+    {
+     "text": "太陽光從右邊照來，月球的影子就筆直往左延伸。月球偏低多少，影子也跟著偏低多少，最多可以差到約 34,000 公里。\n\n地球的半徑只有約 6,400 公里，根本搆不到。影子從地球下方掠過，落進太空，**這個月就沒有日食**。換個月份，它也可能從上方掠過。",
+     "task": "比較影子偏離的距離和地球的大小。"
+    },
+    {
+     "text": "那什麼時候會有日食？和月食的條件一樣：新月時，月球**剛好正在穿過**地球繞太陽的那個平面。這時三者從側面看也排成一直線，影子就打到地球。\n\n這種對齊的機會大約每半年來一次，所以全球每年**至少有 2 次日食**，最多 5 次，而不是每個月一次。",
+     "task": "比較上下兩個月球：差別只在高度。"
+    },
+    {
+     "text": "既然每年至少兩次，為什麼你很少親眼看到？因為月球比地球小，它的影子越遠越細，到地球時幾乎只剩一個尖端。\n\n站在這個尖端裡才看得到**日全食**，也就是太陽被完全遮住。周圍較大的範圍只看到太陽缺一角，叫**日偏食**，再遠就什麼都看不到。\n\n月食不同：變暗的是月球本身，所以地球上只要當時看得到月亮的地方，都看得到。",
+     "task": "看影子碰到地球時剩下多寬。"
+    },
+    {
+     "text": "用這條規則預測看看：所以，如果月球的軌道完全不傾斜，會怎麼樣？\n\n每次新月，影子都會打到地球，**每個月都有日食**。大約兩週後的滿月，月球又一定走進地球的影子，**每個月也都有月食**。\n\n你的推理其實沒有錯，它描述的正是一個軌道不傾斜的世界。真實世界少了這些日食和月食，就是因為那 5°。",
+     "task": "沿著水平的軌道，看新月和滿月各會發生什麼。"
+    }
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.27942180000000005,
+    "input": 2,
+    "output": 4425,
+    "cacheRead": 58449,
+    "cacheWrite": 22403
+   }
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "part": 0,
+   "k": 2,
+   "start": 79,
+   "end": 97,
+   "quote": "兩者重疊的部分，就是你看到的月亮形狀",
+   "at": 1798043595901
+  },
+  {
+   "id": "n2",
+   "part": 0,
+   "k": 6,
+   "start": 64,
+   "end": 70,
+   "quote": "29.5 天",
+   "at": 1798043595963,
+   "talk": [
+    {
+     "q": "可是課本說月球繞地球一圈是 27.3 天，怎麼會不一樣？",
+     "a": "兩個數字都對，只是「一圈」的終點不同。**27.3 天**是月球相對於遠方的星星，繞地球轉完整整 360°；**29.5 天**是從新月回到新月，也就是月球重新來到太陽和地球之間。\n\n這 27.3 天裡，地球也繞著太陽走了約 27°，所以從地球看，太陽的方向也偏了約 27°。月球每天約走 13°，得再多走 2 天左右才追得上，月相才算輪完一次。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 0.08888240000000003,
+      "input": 2,
+      "output": 320,
+      "cacheRead": 80852,
+      "cacheWrite": 8288
+     },
+     "at": 1798043595963
+    }
+   ]
+  }
+ ],
+ "retells": [
+  {
+   "id": "r1",
+   "part": 0,
+   "said": "太陽照到月亮的面積會變。新月的時候太陽只照到一點點，後來越照越多，滿月的時候整顆都被照亮，所以就變圓了",
+   "text": "你抓到了兩件事：月亮的亮來自太陽光，而且從新月到滿月，我們看到的亮面越來越大。你也沒有再用地球的影子來解釋了。\n\n要改的是「照到的面積會變」。月球是一顆球，陽光從一邊照來，**永遠剛好照亮半顆**，新月和滿月都一樣；滿月時背對太陽的那半顆還是暗的，只是我們看不到。\n\n真正在變的是你沒提到的那一塊：**我們從哪一側看**。月球繞著地球走，新月時暗面對著我們，滿月時亮面對著我們。如果照你的說法，就得解釋太陽光為什麼會忽多忽少；改成看的方向在變，只要月球繞地球一圈，月相就自然輪完一次。",
+   "sketches": [
+    {
+     "title": "月亮為什麼會變圓",
+     "alt": "學生的模型：太陽光從右邊照來，月球被照亮的面積從新月的一點點，變成滿月的整顆",
+     "svg": "<svg viewBox=\"0 0 560 400\"><g data-icon=\"sun\" data-x=\"520\" data-y=\"70\" data-size=\"40\"></g><path class=\"line arrow\" d=\"M488 70H40\"/><text class=\"term\" x=\"264\" y=\"54\" text-anchor=\"middle\">太陽光</text><circle class=\"card\" cx=\"100\" cy=\"140\" r=\"34\"/><path class=\"soft wrong\" d=\"M100 106A34 34 0 0 1 100 174A24 34 0 0 0 100 106Z\"/><circle class=\"card\" cx=\"250\" cy=\"140\" r=\"34\"/><path class=\"soft\" d=\"M250 106A34 34 0 0 1 250 174Z\"/><circle class=\"card\" cx=\"400\" cy=\"140\" r=\"34\"/><circle class=\"soft wrong\" cx=\"400\" cy=\"140\" r=\"34\"/><path class=\"line arrow\" d=\"M146 140H204\"/><path class=\"line arrow\" d=\"M296 140H354\"/><text class=\"term\" x=\"100\" y=\"230\" text-anchor=\"middle\">新月</text><text class=\"gloss wrong\" x=\"100\" y=\"252\" text-anchor=\"middle\">只照到一點點</text><text class=\"term\" x=\"250\" y=\"230\" text-anchor=\"middle\">後來</text><text class=\"gloss\" x=\"250\" y=\"252\" text-anchor=\"middle\">越照越多</text><text class=\"term\" x=\"400\" y=\"230\" text-anchor=\"middle\">滿月</text><text class=\"gloss wrong\" x=\"400\" y=\"252\" text-anchor=\"middle\">整顆都被照亮</text><rect class=\"card missing\" x=\"130\" y=\"300\" width=\"240\" height=\"60\" rx=\"12\"/><text class=\"term missing\" x=\"250\" y=\"335\" text-anchor=\"middle\">沒提到：我們從哪一側看</text></svg>"
+    },
+    {
+     "title": "月亮為什麼會變圓",
+     "alt": "修正後的模型：三個位置的月球都被照亮右半顆，但觀察者分別在暗面、側面和亮面，所以看到全暗、右半亮和全亮",
+     "svg": "<svg viewBox=\"0 0 560 400\"><g data-icon=\"sun\" data-x=\"520\" data-y=\"70\" data-size=\"40\"></g><path class=\"line arrow\" d=\"M488 70H40\"/><text class=\"term\" x=\"264\" y=\"54\" text-anchor=\"middle\">太陽光</text><circle class=\"card\" cx=\"100\" cy=\"140\" r=\"34\"/><path class=\"soft hot\" d=\"M100 106A34 34 0 0 1 100 174Z\"/><circle class=\"card\" cx=\"250\" cy=\"140\" r=\"34\"/><path class=\"soft\" d=\"M250 106A34 34 0 0 1 250 174Z\"/><circle class=\"card\" cx=\"400\" cy=\"140\" r=\"34\"/><path class=\"soft hot\" d=\"M400 106A34 34 0 0 1 400 174Z\"/><g data-icon=\"eye\" data-x=\"42\" data-y=\"140\" data-size=\"26\"></g><g data-icon=\"eye\" data-x=\"250\" data-y=\"196\" data-size=\"26\"></g><g data-icon=\"eye\" data-x=\"458\" data-y=\"140\" data-size=\"26\"></g><text class=\"term\" x=\"100\" y=\"230\" text-anchor=\"middle\">新月</text><text class=\"gloss\" x=\"100\" y=\"252\" text-anchor=\"middle\">從暗的那側看</text><text class=\"term\" x=\"250\" y=\"230\" text-anchor=\"middle\">上弦月</text><text class=\"gloss\" x=\"250\" y=\"252\" text-anchor=\"middle\">從側面看</text><text class=\"term\" x=\"400\" y=\"230\" text-anchor=\"middle\">滿月</text><text class=\"gloss\" x=\"400\" y=\"252\" text-anchor=\"middle\">從亮的那側看</text><circle class=\"card\" cx=\"100\" cy=\"308\" r=\"34\"/><circle class=\"card\" cx=\"250\" cy=\"308\" r=\"34\"/><path class=\"soft\" d=\"M250 274A34 34 0 0 1 250 342Z\"/><circle class=\"card\" cx=\"400\" cy=\"308\" r=\"34\"/><circle class=\"soft\" cx=\"400\" cy=\"308\" r=\"34\"/><text class=\"gloss\" x=\"100\" y=\"366\" text-anchor=\"middle\">看到全暗</text><text class=\"gloss\" x=\"250\" y=\"366\" text-anchor=\"middle\">看到右半亮</text><text class=\"gloss\" x=\"400\" y=\"366\" text-anchor=\"middle\">看到整面亮</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "滿月的時候，月球背面是白天還是黑夜？",
+    "可以用一顆球和手電筒在家試給自己看嗎？",
+    "出幾題「亮面朝哪邊」的題目考我"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.10110399999999997,
+    "input": 2,
+    "output": 3779,
+    "cacheRead": 89140,
+    "cacheWrite": 961
+   },
+   "at": 1798043602261
+  },
+  {
+   "id": "r2",
+   "part": 0,
+   "said": "太陽永遠照亮月球的一半。月球繞地球的時候，我們看它的方向一直在變，所以看到的亮面有時多有時少。月球在太陽那邊時我們看到暗的那面，就是新月；在對面時剛好看到整個亮面，就是滿月",
+   "text": "這次整個模型都對，不需要修正。上次你說的是「照到的面積會變」，現在改成「永遠照亮一半，變的是我們看它的方向」，這正是月相的關鍵。\n\n你也用同一條規則推出了兩個極端：月球在太陽那邊時暗面朝我們，是新月；在對面時整個亮面朝我們，是滿月。中間的形狀也能照樣推：走到兩者的正中間，我們從側面看，亮面只看得到一半，就是上弦月或下弦月。",
+   "sketches": [
+    {
+     "title": "月亮為什麼會變圓",
+     "alt": "學生的模型：月球繞地球走，永遠被太陽照亮一半，在太陽那邊時暗面朝我們是新月，在對面時看到整個亮面是滿月",
+     "svg": "<svg viewBox=\"0 0 560 400\"><g data-icon=\"sun\" data-x=\"525\" data-y=\"200\" data-size=\"42\"></g><path class=\"line arrow\" d=\"M525 120H400\"/><path class=\"line arrow\" d=\"M525 280H400\"/><text class=\"term\" x=\"464\" y=\"104\" text-anchor=\"middle\">太陽光</text><text class=\"gloss\" x=\"464\" y=\"306\" text-anchor=\"middle\">永遠照亮一半</text><circle class=\"line\" cx=\"250\" cy=\"200\" r=\"120\"/><path class=\"line dash\" d=\"M268 200H348M232 200H152M250 182V102M250 218V298\"/><circle class=\"card\" cx=\"250\" cy=\"200\" r=\"16\"/><text class=\"term\" x=\"264\" y=\"236\">地球</text><circle class=\"card\" cx=\"370\" cy=\"200\" r=\"20\"/><path class=\"soft hot\" d=\"M370 180A20 20 0 0 1 370 220Z\"/><circle class=\"card\" cx=\"250\" cy=\"80\" r=\"20\"/><path class=\"soft hot\" d=\"M250 60A20 20 0 0 1 250 100Z\"/><circle class=\"card\" cx=\"130\" cy=\"200\" r=\"20\"/><path class=\"soft hot\" d=\"M130 180A20 20 0 0 1 130 220Z\"/><circle class=\"card\" cx=\"250\" cy=\"320\" r=\"20\"/><path class=\"soft hot\" d=\"M250 300A20 20 0 0 1 250 340Z\"/><text class=\"term\" x=\"400\" y=\"196\">新月</text><text class=\"gloss\" x=\"400\" y=\"216\">看到暗面</text><text class=\"term\" x=\"98\" y=\"196\" text-anchor=\"end\">滿月</text><text class=\"gloss\" x=\"98\" y=\"216\" text-anchor=\"end\">看到整個亮面</text><text class=\"gloss\" x=\"250\" y=\"42\" text-anchor=\"middle\">我們看它的方向一直在變</text><text class=\"gloss\" x=\"250\" y=\"366\" text-anchor=\"middle\">看到的亮面有時多有時少</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "滿月在太陽對面，那為什麼通常不會月食？讓我講講看",
+    "怎麼一眼分出上弦月和下弦月？",
+    "出幾題難一點的月相題考我"
+   ],
+   "kept": true,
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.10551219999999994,
+    "input": 2,
+    "output": 2317,
+    "cacheRead": 90101,
+    "cacheWrite": 5143
+   },
+   "at": 1798043636036
+  }
+ ]
+}

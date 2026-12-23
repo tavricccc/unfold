@@ -12,6 +12,12 @@ const eq = (what: string, got: unknown, want: unknown) => {
 
 eq('escaped breaks in prose', realBreaks({ steps: [{ text: '甲\\n\\nB $a \\neq b$\\n乙 `"\\n"`' }], svg: '\\n\\n' }), { steps: [{ text: '甲\n\nB $a \\neq b$\n乙 `"\\n"`' }], svg: '\\n\\n' });
 
+const grow = (slider: boolean, set?: Step['set']) => sceneProblems([
+  { text: 'a', scene: { kind: 'plot', plot: { x: [0, 4], y: [0, 16], params: [{ name: 'r', min: 0, max: 4, value: 0, slider }], items: [{ type: 'function', expr: 'x^2', a: 0, b: 'r' }] } } },
+  { text: 'b', ...(set ? { set } : {}) },
+]).length;
+eq('a plot parameter nothing moves', [grow(false), grow(true), grow(false, [{ name: 'r', value: 4 }])], [1, 0, 0]);
+
 const html = (n: string): Widget => ({ kind: 'html', html: `<script>U.onStep(() => {}) /* ${n} */</script>` });
 const points: Widget = { kind: 'points', points: { items: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] } };
 const base = { id: 'x', question: 'q', createdAt: 0, step: 0 } as const;

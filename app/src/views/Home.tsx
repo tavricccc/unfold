@@ -12,7 +12,7 @@ import type { Settings } from '../settings';
 import { StillSketch } from '../widgets/StillSketch';
 
 const TRY_SETS = [
-  ['泡泡排序是怎麼運作的？', '用動畫證明畢氏定理', '導數到底在算什麼', '為什麼斜著丟會畫出拋物線'],
+  ['為什麼月亮有時圓有時缺？', '用動畫證明畢氏定理', '打疫苗後身體怎麼記住病毒？', '泡泡排序是怎麼運作的？'],
   ['二分搜尋的程式碼怎麼一步步跑？', '光合作用的光反應與碳反應', '工業革命為什麼從英國開始？', '通膨和升息之間是什麼關係？'],
   ['用隨堂測驗考考我導數觀念', '為什麼冰塊會浮在水上？', '《論語・學而》首章在講什麼？', '整課：從頭學懂二次函數'],
 ];
@@ -217,7 +217,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           {claude.ok && lessons.length === 0 && onSamples && (
             <button type="button" className="sample-card" onClick={onSamples}>
               <span className="ic"><Icon.book /></span>
-              <span><b>第一次用？先看五堂做好的範例課</b><br /><span>導數、畢氏定理、泡泡排序、二分搜尋和一份隨堂測驗，不用等生成</span></span>
+              <span><b>第一次用？先看九堂做好的範例課</b><br /><span>月相、斜拋、疫苗、二分搜尋、工業革命，還有一整套二次函數，不用等生成</span></span>
               <span className="go">打開<Icon.right /></span>
             </button>
           )}

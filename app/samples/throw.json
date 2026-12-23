@@ -1,0 +1,601 @@
+{
+ "id": "throw",
+ "question": "為什麼斜著丟出去的球會畫出拋物線？角度多少丟最遠？",
+ "status": "ready",
+ "createdAt": 1798043401338,
+ "step": 0,
+ "lesson": {
+  "title": "斜拋：拋物線與最遠的角度",
+  "subject": "physics",
+  "crumbs": [
+   "物理",
+   "力學"
+  ],
+  "steps": [
+   {
+    "text": "先想像一個沒有重力的世界。你把球斜斜丟出去，沒有東西拉它，它就會沿著出手的方向**一直線、等速**飛走。\n\n我們用一組好算的數字：球每秒往右 15 m、往上 20 m（合起來的速率是 25 m/s，仰角約 53°）。圖上的空心點，就是它每過一秒會到的位置。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "直線飛行，加上往下掉",
+      "alt": "一顆斜拋的球：虛線是沒有重力時的直線，每秒從直線往下掉一段距離，連起來就是拋物線。",
+      "svg": "<svg viewBox=\"0 0 700 480\"><path class=\"line\" d=\"M60 430H560\"/><path class=\"line dash\" d=\"M110 430L410 30\"/><circle class=\"solid\" cx=\"110\" cy=\"430\" r=\"7\"/><text class=\"gloss\" x=\"96\" y=\"418\" text-anchor=\"end\">出手</text><circle class=\"card\" cx=\"185\" cy=\"330\" r=\"6\"/><circle class=\"card\" cx=\"260\" cy=\"230\" r=\"6\"/><circle class=\"card\" cx=\"335\" cy=\"130\" r=\"6\"/><circle class=\"card\" cx=\"410\" cy=\"30\" r=\"6\"/><text class=\"gloss\" x=\"170\" y=\"324\" text-anchor=\"end\">1 秒</text><text class=\"gloss\" x=\"245\" y=\"224\" text-anchor=\"end\">2 秒</text><text class=\"gloss\" x=\"320\" y=\"124\" text-anchor=\"end\">3 秒</text><text class=\"gloss\" x=\"395\" y=\"32\" text-anchor=\"end\">4 秒</text><text class=\"note\" x=\"435\" y=\"36\">沒有重力時的直線路線</text><g data-step=\"1\"><path class=\"line arrow hot\" d=\"M185 337V348\"/><circle class=\"solid\" cx=\"185\" cy=\"355\" r=\"6\"/><text class=\"term\" x=\"193\" y=\"385\">掉 5 m</text></g><g data-step=\"2\"><path class=\"line arrow\" d=\"M260 237V322\"/><circle class=\"solid\" cx=\"260\" cy=\"330\" r=\"6\"/><text class=\"term\" x=\"270\" y=\"290\">掉 20 m</text><path class=\"line arrow\" d=\"M335 137V347\"/><circle class=\"solid\" cx=\"335\" cy=\"355\" r=\"6\"/><text class=\"term\" x=\"345\" y=\"250\">掉 45 m</text><path class=\"line arrow\" d=\"M410 37V422\"/><circle class=\"solid\" cx=\"410\" cy=\"430\" r=\"6\"/><text class=\"term\" x=\"420\" y=\"230\">掉 80 m</text><text class=\"note\" x=\"500\" y=\"230\">掉落距離 = 5 × 秒數²</text></g><g data-step=\"3\"><path class=\"line hot\" d=\"M110 430Q260 230 410 430\"/><text class=\"term\" x=\"268\" y=\"385\">真正路線</text></g><g data-step=\"4\"><path class=\"line dash\" d=\"M185 362V430M260 337V430M335 362V430\"/><path class=\"line\" d=\"M110 430V440M185 430V440M260 430V440M335 430V440M410 430V440\"/><text class=\"gloss\" x=\"147\" y=\"456\" text-anchor=\"middle\">15 m</text><text class=\"gloss\" x=\"222\" y=\"456\" text-anchor=\"middle\">15 m</text><text class=\"gloss\" x=\"297\" y=\"456\" text-anchor=\"middle\">15 m</text><text class=\"gloss\" x=\"372\" y=\"456\" text-anchor=\"middle\">15 m</text><text class=\"note\" x=\"435\" y=\"456\">每秒往右都一樣遠</text></g></svg>"
+     }
+    },
+    "task": "看虛線上的空心點，間隔是不是都一樣？"
+   },
+   {
+    "text": "現在把重力打開。重力只做一件事：把球從那條直線上**往下拉**。\n\n第 1 秒會掉多少？重力讓往下的速度每秒增加約 10 m/s（精確值是 9.8，這一課都取 10）。所以第 1 秒內，往下的速度從 0 變成 10，平均是 5 m/s，剛好掉 5 m。",
+    "task": "比較空心點和實心點：差距就是重力造成的。"
+   },
+   {
+    "text": "往後每一秒呢？時間變 2 倍時，球不只多掉了一倍的時間，掉落的平均速度也變成 2 倍，所以距離是 2 × 2 = **4 倍**，也就是 20 m。3 秒是 9 倍，4 秒是 16 倍。\n\n第 4 秒，直線會帶它到 80 m 高，重力也剛好讓它掉了 80 m，於是球落地。"
+   },
+   {
+    "text": "把實心點連起來，就是球真正的路線。它會彎，是因為直線上升的部分跟**時間**成正比，掉落的部分卻跟**時間的平方**成正比：一開始掉得少，路線幾乎貼著直線；越到後面，掉落越占上風，就把球拉回地面。",
+    "task": "沿著曲線看它離虛線越來越遠。"
+   },
+   {
+    "text": "為什麼這條曲線正好叫**拋物線**（二次函數 $y = ax^2 + bx + c$ 的圖形）？關鍵在水平方向：重力只往下拉，不會往左或往右推，所以球每秒都往右 15 m。\n\n既然如此，水平位置就像一個時鐘，「掉落跟時間平方成正比」等於「掉落跟水平距離平方成正比」。把時間換成 $x$，就會出現 $x^2$。",
+    "board": {
+     "lines": [
+      "$x = 15t \\;\\Rightarrow\\; t = \\dfrac{x}{15}$",
+      "$y = 20t - 5t^2$",
+      "$y = \\dfrac{4}{3}x - \\dfrac{x^2}{45}$"
+     ]
+    },
+    "task": "看地面的刻度：四格一樣寬。"
+   },
+   {
+    "text": "接著問怎樣丟最遠。出手速率固定 25 m/s，只改角度。先丟低一點，20°。\n\n球往右衝得很快，但往上的速度太小，不到 2 秒就落地了。水平再快，也**沒有時間**跑遠。",
+    "scene": {
+     "kind": "plot",
+     "plot": {
+      "x": [
+       -2,
+       68
+      ],
+      "y": [
+       -2,
+       34
+      ],
+      "params": [
+       {
+        "name": "th",
+        "label": "仰角（度）",
+        "min": 10,
+        "max": 80,
+        "value": 20,
+        "step": 1,
+        "slider": true
+       }
+      ],
+      "items": [
+       {
+        "type": "function",
+        "expr": "x*tan(20*pi/180) - x^2/(125*cos(20*pi/180)^2)",
+        "a": 0,
+        "b": 40.17,
+        "color": "muted",
+        "dashed": true,
+        "show": [
+         1,
+         2
+        ]
+       },
+       {
+        "type": "function",
+        "expr": "x*tan(75*pi/180) - x^2/(125*cos(75*pi/180)^2)",
+        "a": 0,
+        "b": 31.25,
+        "color": "muted",
+        "dashed": true,
+        "show": [
+         2,
+         2
+        ]
+       },
+       {
+        "type": "function",
+        "expr": "x*tan(th*pi/180) - x^2/(125*cos(th*pi/180)^2)",
+        "a": 0,
+        "b": "62.5*sin(2*th*pi/180)",
+        "color": "accent"
+       },
+       {
+        "type": "point",
+        "x": "62.5*sin(2*th*pi/180)",
+        "y": 0,
+        "label": "落點",
+        "color": "accent"
+       }
+      ],
+      "readouts": [
+       {
+        "label": "水平速度 (m/s)",
+        "expr": "25*cos(th*pi/180)",
+        "digits": 1
+       },
+       {
+        "label": "飛行時間 (s)",
+        "expr": "5*sin(th*pi/180)",
+        "digits": 2
+       },
+       {
+        "label": "射程 (m)",
+        "expr": "62.5*sin(2*th*pi/180)",
+        "digits": 1
+       }
+      ]
+     }
+    },
+    "task": "看飛行時間和射程這兩個讀數。"
+   },
+   {
+    "text": "那就丟高一點，75°。這次在空中待了快 5 秒，時間很夠，可是速度幾乎都用在往上，往右每秒只剩約 6.5 m，結果**更近**。\n\n所以**射程**（從出手點到落地點的水平距離）由兩樣東西相乘：水平速度 × 飛行時間。角度調高，一個變小，另一個變大。",
+    "set": [
+     {
+      "name": "th",
+      "value": 75
+     }
+    ],
+    "task": "跟虛線的 20° 比：哪個讀數變大，哪個變小？"
+   },
+   {
+    "text": "兩邊都太極端，最好的在中間：**45°**，射程 62.5 m。你可以自己拖滑桿，往兩邊挪一點，落點都會往回縮。\n\n不過「試出來是 45°」還不算理由。為什麼剛好是正中間？",
+    "set": [
+     {
+      "name": "th",
+      "value": 45
+     }
+    ],
+    "task": "拖動仰角，看能不能找到比 45° 更遠的落點。"
+   },
+   {
+    "text": "換一張圖來看。橫軸是水平速度 $v_x$，縱軸是往上的速度 $v_y$，箭頭是出手速度。速率固定 25，所以不管角度多少，箭頭的尖端都在這段圓弧上。\n\n往上的速度每秒被重力減掉 10，歸零後再花同樣的時間落回來，所以飛行時間是 $2v_y/10$。乘上 $v_x$ 後，**射程就是長方形面積的 1/5**。一開始那一球：面積 $15 \\times 20 = 300$，射程 60 m。",
+    "scene": {
+     "kind": "plot",
+     "plot": {
+      "equalAxes": true,
+      "x": [
+       -2,
+       32
+      ],
+      "y": [
+       -2,
+       28
+      ],
+      "params": [
+       {
+        "name": "th",
+        "label": "仰角（度）",
+        "min": 5,
+        "max": 85,
+        "value": 53.13,
+        "step": 1,
+        "slider": true
+       }
+      ],
+      "items": [
+       {
+        "type": "function",
+        "expr": "sqrt(max(0, 625 - x^2))",
+        "a": 0,
+        "b": 25,
+        "color": "muted",
+        "dashed": true
+       },
+       {
+        "type": "polygon",
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          "25*cos(th*pi/180)",
+          0
+         ],
+         [
+          "25*cos(th*pi/180)",
+          "25*sin(th*pi/180)"
+         ],
+         [
+          0,
+          "25*sin(th*pi/180)"
+         ]
+        ],
+        "color": "accent"
+       },
+       {
+        "type": "vector",
+        "from": [
+         0,
+         0
+        ],
+        "to": [
+         "25*cos(th*pi/180)",
+         "25*sin(th*pi/180)"
+        ],
+        "color": "ink",
+        "label": "出手速度"
+       }
+      ],
+      "readouts": [
+       {
+        "label": "水平速度 vx",
+        "expr": "25*cos(th*pi/180)",
+        "digits": 1
+       },
+       {
+        "label": "往上速度 vy",
+        "expr": "25*sin(th*pi/180)",
+        "digits": 1
+       },
+       {
+        "label": "長方形面積",
+        "expr": "625*sin(th*pi/180)*cos(th*pi/180)",
+        "digits": 1
+       },
+       {
+        "label": "射程 (m)",
+        "expr": "62.5*sin(2*th*pi/180)",
+        "digits": 1
+       }
+      ]
+     }
+    },
+    "board": {
+     "lines": [
+      "$\\text{射程} = v_x \\times \\dfrac{2v_y}{10} = \\dfrac{v_x v_y}{5}$"
+     ]
+    },
+    "task": "拖動仰角，看長方形怎麼變扁、變瘦。"
+   },
+   {
+    "text": "問題變成：對角線固定是 25，哪個長方形面積最大？太扁或太瘦，面積都很小；**正方形**最大，也就是 $v_x = v_y$，對角線的角度正好是 **45°**。\n\n上面的式子說明為什麼不可能更大：平方不會是負數，只有兩個速度相等時才剛好碰到上限。",
+    "set": [
+     {
+      "name": "th",
+      "value": 45
+     }
+    ],
+    "board": {
+     "lines": [
+      "$(v_x - v_y)^2 \\ge 0$",
+      "$2v_x v_y \\le v_x^2 + v_y^2 = 625$",
+      "$\\text{射程} = \\dfrac{2v_x v_y}{10} \\le 62.5\\ \\text{m}$"
+     ]
+    },
+    "task": "看長方形變成正方形的那一刻。"
+   },
+   {
+    "text": "這張圖還送你一個結論。37° 的長方形，就是 53° 那個**橫過來放**：20 × 15 和 15 × 20，面積一樣，所以射程都是 60 m。\n\n凡是加起來等於 90° 的兩個角度，射程都相同。差別只在一個低而快，3 秒落地；一個高而慢，4 秒落地。",
+    "set": [
+     {
+      "name": "th",
+      "value": 36.87
+     }
+    ],
+    "board": {
+     "values": [
+      {
+       "label": "37° 的飛行時間",
+       "value": "3 s"
+      },
+      {
+       "label": "53° 的飛行時間",
+       "value": "4 s"
+      }
+     ]
+    },
+    "task": "把仰角拖到 53°，看射程有沒有變。"
+   },
+   {
+    "text": "常見的陷阱是把 45° 當成萬用答案。它的條件是：落地點和出手點**一樣高**，而且空氣阻力可以忽略。\n\n來用剛才的規則預測新情況。你站在 20 m 高的平台上，往下方的地面丟，速率一樣是 25 m/s。最遠的角度會比 45° 大，還是小？先想一下「時間」和「水平速度」哪一個變得比較不缺。",
+    "scene": {
+     "kind": "plot",
+     "plot": {
+      "x": [
+       -8,
+       95
+      ],
+      "y": [
+       -3,
+       60
+      ],
+      "params": [
+       {
+        "name": "th",
+        "label": "仰角（度）",
+        "min": 10,
+        "max": 75,
+        "value": 45,
+        "step": 1,
+        "slider": true
+       },
+       {
+        "name": "h",
+        "label": "平台高度（m）",
+        "min": 0,
+        "max": 30,
+        "value": 20,
+        "step": 1,
+        "slider": true
+       }
+      ],
+      "items": [
+       {
+        "type": "segment",
+        "from": [
+         -8,
+         0
+        ],
+        "to": [
+         95,
+         0
+        ],
+        "color": "muted"
+       },
+       {
+        "type": "polygon",
+        "points": [
+         [
+          -8,
+          0
+         ],
+         [
+          0,
+          0
+         ],
+         [
+          0,
+          "h"
+         ],
+         [
+          -8,
+          "h"
+         ]
+        ],
+        "color": "muted"
+       },
+       {
+        "type": "function",
+        "expr": "h + x*tan(45*pi/180) - x^2/(125*cos(45*pi/180)^2)",
+        "a": 0,
+        "b": "17.67767*(17.67767+sqrt(312.5+20*h))/10",
+        "color": "muted",
+        "dashed": true,
+        "show": [
+         1,
+         1
+        ]
+       },
+       {
+        "type": "function",
+        "expr": "h + x*tan(th*pi/180) - x^2/(125*cos(th*pi/180)^2)",
+        "a": 0,
+        "b": "25*cos(th*pi/180)*(25*sin(th*pi/180)+sqrt((25*sin(th*pi/180))^2+20*h))/10",
+        "color": "accent"
+       },
+       {
+        "type": "point",
+        "x": "25*cos(th*pi/180)*(25*sin(th*pi/180)+sqrt((25*sin(th*pi/180))^2+20*h))/10",
+        "y": 0,
+        "label": "落點",
+        "color": "accent"
+       }
+      ],
+      "readouts": [
+       {
+        "label": "水平速度 (m/s)",
+        "expr": "25*cos(th*pi/180)",
+        "digits": 1
+       },
+       {
+        "label": "飛行時間 (s)",
+        "expr": "(25*sin(th*pi/180)+sqrt((25*sin(th*pi/180))^2+20*h))/10",
+        "digits": 2
+       },
+       {
+        "label": "射程 (m)",
+        "expr": "25*cos(th*pi/180)*(25*sin(th*pi/180)+sqrt((25*sin(th*pi/180))^2+20*h))/10",
+        "digits": 1
+       }
+      ]
+     }
+    },
+    "task": "先猜，再拖動仰角找出最遠的落點。"
+   },
+   {
+    "text": "答案是**比 45° 小**。平台免費送了球一段落下的時間，時間比較不缺，把速度多分給水平方向就更划算。\n\n所以，如果平台高 20 m，最佳角度約 38°，射程約 80.0 m，比 45° 的 78.4 m 遠一點。平台越高，角度就該越低；高度調回 0，又會回到 45°。推鉛球時手比地面高，也是同樣的道理。",
+    "set": [
+     {
+      "name": "th",
+      "value": 38
+     }
+    ],
+    "task": "改變平台高度，再找一次最遠的角度。"
+   },
+   {
+    "text": "換你試試看。題目都忽略空氣阻力，重力讓速度每秒改變 10 m/s。",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "斜拋小檢查",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "choice",
+        "prompt": "一顆斜向上拋出的球（忽略空氣阻力）飛到最高點的瞬間，下列哪個描述正確？",
+        "options": [
+         "速度是 0，因為它停下來準備往下掉",
+         "往上的速度是 0，但水平速度和出手時一樣",
+         "水平速度也變慢了，因為重力一直在拉它",
+         "這一瞬間沒有重力作用在球上"
+        ],
+        "answer": [
+         1
+        ],
+        "hint": "把水平和上下兩個方向分開想，重力改變的是哪一個？",
+        "explanation": "重力只往下拉，只會改變上下方向的速度。最高點時往上的速度剛好減到 0，但水平方向沒有力，水平速度從頭到尾不變，所以球並沒有停住。重力也一直都在，否則球不會接著往下掉。"
+       },
+       {
+        "id": "q2",
+        "type": "blank",
+        "prompt": "在平地上，一顆球出手時的水平速度是 12 m/s、往上的速度是 16 m/s。重力讓速度每秒改變 10 m/s，忽略空氣阻力和出手高度。它在空中飛了 ___ 秒，射程是 ___ m。",
+        "blanks": [
+         [
+          "3.2"
+         ],
+         [
+          "38.4"
+         ]
+        ],
+        "hint": "往上的速度要幾秒才會減到 0？落回來還要同樣的時間。",
+        "explanation": "往上的速度 16 m/s 每秒減 10，1.6 秒後到最高點，再花 1.6 秒落下，共 3.2 秒。水平速度不變，射程是 12 × 3.2 = 38.4 m。如果答 19.2 m，是只算了上升的那一半時間。"
+       },
+       {
+        "id": "q3",
+        "type": "choice",
+        "prompt": "在平地上用相同速率丟球，忽略空氣阻力和出手高度。30° 和 60° 兩種仰角相比，結果如何？",
+        "options": [
+         "60° 比較遠，因為飛得比較久",
+         "30° 比較遠，因為水平速度比較快",
+         "射程一樣，但 60° 飛得比較久",
+         "射程一樣，飛行時間也一樣"
+        ],
+        "answer": [
+         2
+        ],
+        "hint": "30 + 60 = 90，水平和往上的速度會怎麼對調？",
+        "explanation": "30° 和 60° 的水平速度與往上速度剛好互換，兩者的乘積相同，所以射程一樣。飛行時間只看往上的速度，60° 往上的速度較大，因此飛得較久。前兩個選項都只看了乘積中的一個因素。"
+       }
+      ]
+     }
+    },
+    "task": "作答後按檢查，卡住可以打開提示。"
+   }
+  ],
+  "suggestions": [
+   "有空氣阻力時，路線和最佳角度會怎麼變？",
+   "平台越高角度越低，那個 38° 是怎麼算出來的？",
+   "再給我幾題斜拋的計算題練習"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.7309651,
+  "input": 4,
+  "output": 11427,
+  "cacheRead": 58448,
+  "cacheWrite": 61314
+ },
+ "more": [
+  {
+   "question": "如果有空氣阻力呢？還是 45 度最遠嗎？",
+   "mode": "extend",
+   "suggestions": [
+    "為什麼速度變 2 倍，空氣阻力會變成約 4 倍？",
+    "球旋轉的時候，路線會怎麼改變？",
+    "出一題有空氣阻力的觀念題考我"
+   ],
+   "at": 0,
+   "steps": [
+    {
+     "text": "不是了，有空氣阻力時，最遠的角度會**比 45° 低**。先看阻力做了什麼。\n\n**空氣阻力**是空氣把球往後推的力，方向永遠和球前進的方向相反，而且球越快，推得越兇：速度變 2 倍，阻力大約變 4 倍。畫面上是一顆棒球，照樣用 25 m/s、45° 丟出去，虛線是沒有阻力時的路線。剛出手時，阻力讓它每秒慢下約 4.4 m/s，快要有重力的一半，所以落點明顯縮短。",
+     "scene": {
+      "kind": "html",
+      "html": "<style>\n.w{position:absolute;inset:0;display:flex;flex-direction:column;font-family:var(--sans);color:var(--fg)}\n.v{flex:1;min-height:0;position:relative}\n.c{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 16px 14px;font-size:15px}\n.c button{font:inherit;color:var(--fg-2);background:none;border:1px solid var(--line);border-radius:9px;padding:6px 14px;cursor:pointer}\n.c button.on{color:var(--fg);background:var(--acc-soft);border-color:var(--acc)}\n.c label{display:flex;gap:10px;align-items:center;margin-left:10px}\n.c input{accent-color:var(--acc);width:180px}\n#d{font-family:var(--mono);width:3em}\n</style>\n<div class=\"w\"><div class=\"v\" id=\"v\"></div><div class=\"c\"><button data-b=\"base\">棒球</button><button data-b=\"ping\">乒乓球</button><label>仰角 <input id=\"r\" type=\"range\" min=\"10\" max=\"80\" step=\"0.5\" aria-label=\"仰角\"><span id=\"d\"></span></label></div></div>\n<script>\nconst K={base:0.00697,ping:0.1257},G=10,V=25,X0=60,Y0=410,P=10.4;\nconst S=[{ball:'base',deg:45,force:1},{ball:'base',deg:45,dots:1},{ball:'base',deg:'best',dots:0,best:1},{ball:'ping',deg:45,best:0},{ball:'ping',deg:'best',best:1}];\nconst s=U.svg(800,480,document.getElementById('v'));\nconst g=U.el(s,'g',{});\nconst r=document.getElementById('r'),d=document.getElementById('d');\nfunction sim(k,deg,dt){\n  let a=deg*Math.PI/180,x=0,y=0,u=V*Math.cos(a),w=V*Math.sin(a),t=0,n=0;\n  const pts=[[0,0]],dots=[];let top=[0,0];const every=Math.round(0.5/dt);\n  while(t<8){\n    const q=Math.hypot(u,w),um=u-k*q*u*dt/2,wm=w-(G+k*q*w)*dt/2,qm=Math.hypot(um,wm);\n    const nx=x+um*dt,ny=y+wm*dt;\n    u-=k*qm*um*dt;w-=(G+k*qm*wm)*dt;t+=dt;n++;\n    if(ny<=0){const f=y/(y-ny);x+=(nx-x)*f;pts.push([x,0]);break}\n    x=nx;y=ny;if(y>top[1])top=[x,y];\n    if(n%8===0)pts.push([x,y]);\n    if(n%every===0)dots.push([x,y]);\n  }\n  return{pts,dots,top,R:x};\n}\nconst B={};\nfor(const b in K){let m={R:0};for(let a=20;a<=50;a+=0.5){const R=sim(K[b],a,0.005).R;if(R>m.R)m={R,a}}B[b]=m}\nconst X=x=>X0+x*P,Y=y=>Y0-y*P;\nconst path=p=>'M'+p.map(q=>X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join('L');\nlet cur={ball:'base',deg:45,force:1},run=0;\nfunction draw(){\n  g.replaceChildren();\n  const T={anchor:'middle',size:15};\n  U.el(g,'path',{d:'M30 '+Y0+'H770',stroke:'var(--line)','stroke-width':1.5,fill:'none'});\n  const f=sim(0,cur.deg,0.005),a=sim(K[cur.ball],cur.deg,0.005);\n  U.el(g,'path',{d:path(f.pts),stroke:'var(--fg-3)','stroke-width':1.5,'stroke-dasharray':'5 6',fill:'none'});\n  U.el(g,'path',{d:path(a.pts),stroke:'var(--acc)','stroke-width':2.5,fill:'none'});\n  U.el(g,'circle',{cx:X(f.R),cy:Y0,r:4,fill:'var(--fg-3)'});\n  U.el(g,'circle',{cx:X(a.R),cy:Y0,r:6,fill:'var(--acc)'});\n  U.text(g,X(a.R),Y0+26,'有阻力 '+a.R.toFixed(1)+' m',{...T,color:'var(--fg)'});\n  U.text(g,X(f.R),Y0+50,'沒有阻力 '+f.R.toFixed(1)+' m',{...T,color:'var(--fg-2)'});\n  if(cur.force){\n    const x=X(a.top[0]),y=Y(a.top[1]);\n    U.el(g,'circle',{cx:x,cy:y,r:6,fill:'var(--fg)'});\n    U.arrow(g,x-4,y+18,x-64,y+18,{color:'var(--fg)',width:2});\n    U.text(g,x-34,y+42,'阻力往後推',{...T,color:'var(--fg)'});\n  }\n  if(cur.dots)for(const q of a.dots){\n    U.el(g,'path',{d:'M'+X(q[0])+' '+Y(q[1])+'V'+Y0,stroke:'var(--line)','stroke-width':1.2,fill:'none'});\n    U.el(g,'circle',{cx:X(q[0]),cy:Y(q[1]),r:4.5,fill:'var(--fg)'});\n  }\n  if(cur.dots)U.text(g,36,40,'每 0.5 秒畫一個點',{size:15,color:'var(--fg-2)'});\n  if(cur.best){\n    const b=B[cur.ball];\n    U.text(g,36,40,(cur.ball==='base'?'棒球':'乒乓球')+'最遠的仰角：約 '+Math.round(b.a)+'°',{size:18,weight:600,color:'var(--fg)'});\n    U.text(g,36,66,'射程約 '+b.R.toFixed(1)+' m',{size:15,color:'var(--fg-2)'});\n  }\n  r.value=cur.deg;d.textContent=Math.round(cur.deg)+'°';\n  document.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===cur.ball));\n}\nr.oninput=()=>{run++;cur.deg=+r.value;draw()};\ndocument.querySelectorAll('button').forEach(b=>b.onclick=()=>{run++;cur.ball=b.dataset.b;draw()});\nU.onStep((i,animate)=>{\n  const t=S[Math.min(i,S.length-1)],id=++run,from=cur.deg,to=t.deg==='best'?B[t.ball].a:t.deg;\n  cur={...t,deg:to};\n  if(animate&&from!==to){cur.deg=from;U.tween(700,p=>{if(id!==run)return;cur.deg=U.lerp(from,to,p);draw()})}\n  draw();\n});\n</script>"
+     },
+     "task": "比較實線和虛線的落點，差了多少公尺？"
+    },
+    {
+     "text": "仔細看，實線**不再是拋物線**了。之前路線會是拋物線，靠的是水平速度不變，每秒都往右一樣遠。現在阻力也往後推，水平速度一路變小，所以點和點的水平間隔越來越窄。\n\n結果是左右不對稱：上升那一段比較長、比較斜，下降那一段比較短、比較陡。",
+     "task": "看地面上的直線間隔，從左到右怎麼變？"
+    },
+    {
+     "text": "再來看角度。射程一樣是靠往右跑的速度和飛行時間，丟高一點能買到更多時間。但現在水平速度會一直流失，**越晚的時間越不值錢**：最後那半秒，球往右跑的距離比最初的半秒少。\n\n既然多買的時間不划算，就該少買一點，把速度多分給水平方向。這和高台那題的方向一樣，都是壓低角度，只是理由不同：高台是時間不缺，這裡是時間貶值。棒球受的影響不算太大，所以只比 45° 低一些。",
+     "task": "拖動仰角，試試能不能贏過畫面上標的最遠角度。"
+    },
+    {
+     "text": "用這個規則預測一個新情況：把棒球換成**乒乓球**，一樣用 25 m/s 丟出去。它很輕，同樣的空氣推它，效果大得多，剛出手時每秒會慢下約 79 m/s，差不多是重力的 8 倍。\n\n那麼最遠的角度會比棒球更低，還是更接近 45°？先猜，再自己拖拖看。",
+     "task": "先猜，再拖動仰角，找出乒乓球最遠的落點。"
+    },
+    {
+     "text": "答案是**更低**。乒乓球的水平速度一下子就被吃掉，後面的時間幾乎換不到距離，所以更該趁還快的時候往前衝。\n\n所以，如果阻力相對於球的重量越大，最遠的角度就會離 45° 越遠；如果換成又重又小的鉛球，阻力幾乎可以忽略，就會很接近沒有阻力的結果。這裡的棒球和乒乓球是用約略的阻力數值模擬的，也假設球沒有旋轉；旋轉會讓空氣多給球一個側向或向上的力，最佳角度又會再改變。",
+     "task": "切換兩種球，比較最遠的仰角和射程。"
+    }
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.32923979999999997,
+    "input": 4,
+    "output": 6647,
+    "cacheRead": 140779,
+    "cacheWrite": 21016
+   }
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "part": 0,
+   "k": 1,
+   "start": 16,
+   "end": 27,
+   "quote": "把球從那條直線上往下拉",
+   "at": 1798043613402,
+   "talk": [
+    {
+     "q": "重力一直往下拉，那球為什麼還會先往上飛？",
+     "a": "因為重力改變的是**速度**，不會讓球立刻掉頭。球出手時已經有每秒 20 m 的向上速度，重力每秒只減掉約 10 m/s，所以 1 秒後它還以 10 m/s 往上飛，2 秒後減到 0，才開始往下。這裡的「往下拉」是**跟那條直線比**：第 1 秒直線會到 20 m 高，球少了 5 m，在 15 m 高，比直線低，但仍然比出手時高。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 0.08381400000000006,
+      "input": 2,
+      "output": 311,
+      "cacheRead": 82330,
+      "cacheWrite": 7640
+     },
+     "at": 1798043613402
+    }
+   ]
+  }
+ ],
+ "retells": [
+  {
+   "id": "r1",
+   "part": 0,
+   "said": "球往右的速度都一樣，往上的速度一直被重力減掉。角度低的話太快落地，角度高的話往右太慢，兩個相乘最大的時候就是 45 度，因為正方形面積最大",
+   "text": "你把骨架都講對了：往右的速度不變、往上的速度被重力一路減掉；角度低輸在時間，角度高輸在往右的速度，所以要看兩者相乘。你還用正方形說明了為什麼正好是 45°，不只是記住答案。\n\n只缺一個前提：**出手的速率要固定**，也就是每個長方形的對角線一樣長。少了它，「正方形面積最大」就不成立，例如 30 × 20 的長方形（600）就比 20 × 20 的正方形（400）大，只是那代表你丟得更用力，不是角度更好。另外，長方形的直邊是往上的速度，飛行時間跟它成正比，所以面積最大時，射程也最大。",
+   "sketches": [
+    {
+     "title": "射程＝兩樣東西相乘",
+     "alt": "學生的模型：往右的速度不變、往上的速度遞減，低角度太快落地、高角度往右太慢，三個長方形中正方形面積最大；虛線標出他沒提到的固定對角線。",
+     "svg": "<svg viewBox=\"0 0 560 400\"><path class=\"line\" d=\"M20 166H262M300 166H540\"/><path class=\"line dash\" d=\"M30 160Q140 20 250 160\"/><circle class=\"solid\" cx=\"30\" cy=\"160\" r=\"5\"/><circle class=\"solid\" cx=\"85\" cy=\"107\" r=\"5\"/><circle class=\"solid\" cx=\"140\" cy=\"90\" r=\"5\"/><path class=\"line arrow\" d=\"M30 160H70\"/><path class=\"line arrow\" d=\"M85 107H125\"/><path class=\"line arrow\" d=\"M140 90H180\"/><path class=\"line arrow\" d=\"M30 160V110\"/><path class=\"line arrow\" d=\"M85 107V80\"/><text class=\"gloss\" x=\"24\" y=\"50\">往上的速度一直被重力減掉</text><text class=\"gloss\" x=\"140\" y=\"188\" text-anchor=\"middle\">往右的速度都一樣</text><path class=\"line\" d=\"M310 166Q375 110 440 166\"/><path class=\"line\" d=\"M310 166Q355 -20 400 166\"/><text class=\"gloss\" x=\"450\" y=\"150\">低：太快落地</text><text class=\"gloss\" x=\"392\" y=\"80\">高：往右太慢</text><text class=\"term\" x=\"24\" y=\"224\">兩個相乘，就是面積</text><rect class=\"card\" x=\"40\" y=\"302\" width=\"103\" height=\"38\"/><rect class=\"soft hot\" x=\"215\" y=\"262\" width=\"78\" height=\"78\"/><rect class=\"card\" x=\"365\" y=\"237\" width=\"38\" height=\"103\"/><text class=\"gloss\" x=\"91\" y=\"362\" text-anchor=\"middle\">角度低</text><text class=\"term\" x=\"254\" y=\"362\" text-anchor=\"middle\">45°：正方形最大</text><text class=\"gloss\" x=\"384\" y=\"362\" text-anchor=\"middle\">角度高</text><path class=\"line missing\" d=\"M40 340L143 302M215 340L293 262M365 340L403 237\"/><text class=\"note missing\" x=\"422\" y=\"276\">沒提到：<tspan x=\"422\" dy=\"1.4em\">對角線都一樣長</tspan></text></svg>"
+    },
+    {
+     "title": "射程＝兩樣東西相乘",
+     "alt": "修正後的模型：同一張圖，補上三個長方形的對角線都等於固定的出手速率，所以正方形的面積最大。",
+     "svg": "<svg viewBox=\"0 0 560 400\"><path class=\"line\" d=\"M20 166H262M300 166H540\"/><path class=\"line dash\" d=\"M30 160Q140 20 250 160\"/><circle class=\"solid\" cx=\"30\" cy=\"160\" r=\"5\"/><circle class=\"solid\" cx=\"85\" cy=\"107\" r=\"5\"/><circle class=\"solid\" cx=\"140\" cy=\"90\" r=\"5\"/><path class=\"line arrow\" d=\"M30 160H70\"/><path class=\"line arrow\" d=\"M85 107H125\"/><path class=\"line arrow\" d=\"M140 90H180\"/><path class=\"line arrow\" d=\"M30 160V110\"/><path class=\"line arrow\" d=\"M85 107V80\"/><text class=\"gloss\" x=\"24\" y=\"50\">往上的速度一直被重力減掉</text><text class=\"gloss\" x=\"140\" y=\"188\" text-anchor=\"middle\">往右的速度都一樣</text><path class=\"line\" d=\"M310 166Q375 110 440 166\"/><path class=\"line\" d=\"M310 166Q355 -20 400 166\"/><text class=\"gloss\" x=\"450\" y=\"150\">低：太快落地</text><text class=\"gloss\" x=\"392\" y=\"80\">高：往右太慢</text><text class=\"term\" x=\"24\" y=\"224\">兩個相乘，就是面積</text><rect class=\"card\" x=\"40\" y=\"302\" width=\"103\" height=\"38\"/><rect class=\"soft\" x=\"215\" y=\"262\" width=\"78\" height=\"78\"/><rect class=\"card\" x=\"365\" y=\"237\" width=\"38\" height=\"103\"/><text class=\"gloss\" x=\"91\" y=\"362\" text-anchor=\"middle\">角度低</text><text class=\"term\" x=\"254\" y=\"362\" text-anchor=\"middle\">45°：正方形最大</text><text class=\"gloss\" x=\"384\" y=\"362\" text-anchor=\"middle\">角度高</text><path class=\"line hot\" d=\"M40 340L143 302M215 340L293 262M365 340L403 237\"/><text class=\"note hot\" x=\"422\" y=\"276\">對角線＝出手速率<tspan x=\"422\" dy=\"1.4em\">固定，都一樣長</tspan></text><text class=\"gloss\" x=\"24\" y=\"390\">橫邊：往右的速度　直邊：往上的速度（飛行時間跟它成正比）</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "為什麼對角線固定時，正方形的面積最大？",
+    "如果丟得更用力，最遠的角度會變嗎？",
+    "考我一題：為什麼路線是拋物線？"
+   ],
+   "kept": true,
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.10873399999999989,
+    "input": 2,
+    "output": 4143,
+    "cacheRead": 89970,
+    "cacheWrite": 984
+   },
+   "at": 1798043619760
+  }
+ ]
+}

@@ -1,0 +1,248 @@
+{
+ "id": "vaccine",
+ "question": "打疫苗之後，身體怎麼記住病毒？",
+ "status": "ready",
+ "createdAt": 1798043401344,
+ "step": 0,
+ "lesson": {
+  "title": "疫苗與免疫記憶：身體怎麼記住病毒",
+  "subject": "biology",
+  "crumbs": [
+   "生物",
+   "免疫學"
+  ],
+  "steps": [
+   {
+    "text": "你認得朋友的臉，靠的是大腦。但身體記住病毒，大腦完全沒參與，靠的是血液和淋巴結裡的一群細胞。\n\n先看打疫苗**之前**就有的東西：**B 細胞**，一種白血球。每顆 B 細胞表面都有接收器，而且一顆只有一種形狀。圖上畫四顆，實際上你體內的形狀多到數不清，因為每顆 B 細胞成熟時，都會隨機拼出自己的接收器。\n\n所以身體不是看到病毒才開始設計武器，而是早就備好一大堆不同的形狀，等著看誰會用上。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "對得上的那顆，被複製並留下來",
+      "alt": "四顆接收器形狀不同的 B 細胞，只有一顆接得住疫苗帶來的三角形抗原，於是大量複製，分成製造抗體的漿細胞和留下待命的記憶細胞。",
+      "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"soft\" data-step=\"5\" x=\"476\" y=\"266\" width=\"168\" height=\"58\" rx=\"12\"/><circle class=\"card\" cx=\"130\" cy=\"190\" r=\"30\"/><path class=\"card\" d=\"M110 163V138H118A12 12 0 0 0 142 138H150V163Z\"/><circle class=\"card\" cx=\"270\" cy=\"190\" r=\"30\"/><path class=\"card\" d=\"M250 163V138H260V152H280V138H290V163Z\"/><circle id=\"match\" class=\"card\" cx=\"410\" cy=\"190\" r=\"30\"/><path class=\"card\" d=\"M390 163V138H398L410 154L422 138H430V163Z\"/><circle class=\"card\" cx=\"550\" cy=\"190\" r=\"30\"/><path class=\"card\" d=\"M530 163V138H536L543 152L550 138L557 152L564 138H570V163Z\"/><text class=\"term\" x=\"606\" y=\"184\">B 細胞</text><text class=\"gloss\" x=\"606\" y=\"206\">每顆只認一種形狀</text><g data-step=\"1\"><g data-icon=\"syringe\" data-x=\"130\" data-y=\"58\" data-size=\"40\"></g><text class=\"gloss\" x=\"130\" y=\"104\" text-anchor=\"middle\">疫苗</text><path class=\"line arrow\" d=\"M164 60H262\"/><path class=\"solid\" d=\"M280 52H304L292 68Z\"/><path class=\"solid\" d=\"M320 52H344L332 68Z\"/><path class=\"solid\" d=\"M360 52H384L372 68Z\"/><text class=\"term\" x=\"406\" y=\"58\">抗原</text><text class=\"gloss\" x=\"406\" y=\"80\">病毒身上會被認出來的那一塊</text></g><g data-step=\"2\"><path class=\"solid hot\" d=\"M398 138H422L410 154Z\"/><text class=\"note\" x=\"434\" y=\"122\">只有它接得住</text></g><g data-step=\"3\"><path class=\"line arrow\" d=\"M410 224V262\"/><text class=\"note\" x=\"426\" y=\"248\">同一款，大量複製</text><circle class=\"card\" cx=\"200\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M190 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"260\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M250 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"320\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M310 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"380\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M370 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"440\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M430 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"500\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M490 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"560\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M550 288v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"620\" cy=\"300\" r=\"14\"/><path class=\"card\" d=\"M610 288v-12h4l6 9 6-9h4v12z\"/></g><g data-step=\"4\"><text class=\"term\" x=\"40\" y=\"296\">漿細胞</text><text class=\"gloss\" x=\"40\" y=\"318\">專門製造抗體</text><path class=\"line\" d=\"M186 324H454\"/><path class=\"line arrow\" d=\"M320 324V360\"/><path class=\"line\" d=\"M240 396V382L232 372M240 382L248 372\"/><path class=\"line\" d=\"M280 396V382L272 372M280 382L288 372\"/><path class=\"line\" d=\"M320 396V382L312 372M320 382L328 372\"/><path class=\"line\" d=\"M360 396V382L352 372M360 382L368 372\"/><path class=\"line\" d=\"M400 396V382L392 372M400 382L408 372\"/><text class=\"term\" x=\"320\" y=\"420\" text-anchor=\"middle\">抗體</text><text class=\"gloss\" x=\"320\" y=\"442\" text-anchor=\"middle\">黏住病毒，擋住它進細胞</text></g><g data-step=\"5\"><text class=\"term hot\" x=\"656\" y=\"296\">記憶細胞</text><text class=\"gloss\" x=\"656\" y=\"318\">留下來待命</text><text class=\"note\" x=\"560\" y=\"350\" text-anchor=\"middle\">可以存活好多年</text></g></svg>"
+     }
+    },
+    "task": "比較四顆細胞頂端的缺口，形狀各不相同。"
+   },
+   {
+    "text": "疫苗送進來的是**抗原**，也就是病毒身上會被免疫系統認出來的那一塊。圖上用三角形代表。\n\n有些疫苗直接給你這塊東西，有些給的是減弱或不活化的病毒；mRNA 疫苗則是給一份說明書，讓你自己的細胞暫時做出這一塊。做法不同，目的一樣：讓身體**看見病毒的特徵**，卻不必先真的大病一場。",
+    "task": "看三角形：它代表病毒身上會被認出來的那一塊。"
+   },
+   {
+    "text": "抗原在體內漂來漂去，碰過許多 B 細胞，大多接不住。直到碰上缺口剛好吻合的那一顆，它卡住了。\n\n「認出病毒」就是這麼物理的一件事：**形狀對得上，就黏得住**。那顆細胞並不知道什麼是病毒，它只是被卡住的抗原啟動了。",
+    "task": "找出哪一顆的缺口剛好接住三角形。",
+    "focus": [
+     "match"
+    ]
+   },
+   {
+    "text": "被啟動的這顆開始分裂，一顆變兩顆、兩顆變四顆，做出一大群接收器相同的細胞。\n\n為什麼要複製？因為原本認得這個形狀的細胞太少，單靠幾顆擋不住病毒。不過它通常要先得到另一種白血球（輔助 T 細胞）確認才能動工，這道關卡能降低誤打自己身體的機會。",
+    "task": "數數看：接住的那一顆變成了幾顆？"
+   },
+   {
+    "text": "這群複製品接著分工。一部分變成**漿細胞**，也就是專門生產抗體的工廠。\n\n**抗體**可以想成「放出去的接收器」：形狀和原本那顆細胞的接收器一樣，所以會黏上同一種抗原。病毒被抗體黏滿，就很難再鑽進你的細胞。",
+    "task": "比較抗體的開口和細胞的缺口，形狀有什麼關係？"
+   },
+   {
+    "text": "另一部分不急著生產，而是留下來，這就是**記憶細胞**：認得這個形狀、壽命又長的細胞。\n\n到這裡就能回答你的問題了。身體並沒有把病毒的樣子寫在哪裡，所謂「記住」，就是**對得上的細胞，從極少數變成一大群，而且留了下來**。T 細胞也照同一條規則留下自己的記憶細胞，只是它們負責的是清除已被感染的細胞等工作。",
+    "task": "哪幾顆去生產抗體，哪幾顆留下來？"
+   },
+   {
+    "text": "那麼，留下這群細胞有什麼差別？我們改看血液裡的抗體量。\n\n第一次遇到抗原時，曲線先平躺了一陣子才上升。這段等待，就是剛才那些步驟花掉的時間：找到對得上的那顆、複製、變成漿細胞。如果這時來的是真病毒，它就能趁這段空檔大量繁殖。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "第一次慢，第二次快",
+      "alt": "抗體量隨時間變化的示意曲線：打疫苗後緩慢上升再下降，記憶細胞持續存在，之後真病毒入侵時抗體迅速衝得更高。",
+      "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"soft\" data-step=\"4\" x=\"521\" y=\"200\" width=\"42\" height=\"178\"/><path class=\"line arrow\" d=\"M80 380V52\"/><path class=\"line arrow\" d=\"M80 380H764\"/><text class=\"term\" x=\"80\" y=\"36\">血液裡的抗體量</text><text class=\"gloss\" x=\"200\" y=\"36\">示意，非實測數據</text><text class=\"gloss\" x=\"760\" y=\"406\" text-anchor=\"end\">時間</text><g data-icon=\"syringe\" data-x=\"130\" data-y=\"404\" data-size=\"26\"></g><text class=\"gloss\" x=\"130\" y=\"438\" text-anchor=\"middle\">打疫苗</text><path class=\"line\" d=\"M130 378H180C220 378 225 250 265 250\"/><text class=\"note\" x=\"265\" y=\"230\" text-anchor=\"middle\">約兩週才到高峰</text><g data-step=\"1\"><path class=\"line\" d=\"M265 250C305 250 330 350 440 354H520\"/><text class=\"note\" x=\"352\" y=\"290\">抗體慢慢減少</text></g><g data-step=\"2\"><rect class=\"soft\" x=\"270\" y=\"108\" width=\"220\" height=\"62\" rx=\"12\"/><circle class=\"card\" cx=\"298\" cy=\"146\" r=\"14\"/><path class=\"card\" d=\"M288 134v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"336\" cy=\"146\" r=\"14\"/><path class=\"card\" d=\"M326 134v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"374\" cy=\"146\" r=\"14\"/><path class=\"card\" d=\"M364 134v-12h4l6 9 6-9h4v12z\"/><text class=\"term\" x=\"404\" y=\"136\">記憶細胞</text><text class=\"gloss\" x=\"404\" y=\"156\">還在待命</text></g><g data-step=\"3\"><g data-icon=\"biohazard\" data-x=\"520\" data-y=\"404\" data-size=\"26\"></g><text class=\"gloss\" x=\"520\" y=\"438\" text-anchor=\"middle\">真的病毒來了</text><path class=\"line hot\" d=\"M520 354C560 354 550 90 600 90C650 90 680 170 750 180\"/><text class=\"note\" x=\"600\" y=\"68\" text-anchor=\"middle\">幾天內衝高，量也更多</text></g><g data-step=\"4\"><text class=\"note\" x=\"582\" y=\"282\">空檔：病毒已經進來，<tspan x=\"582\" dy=\"1.4em\">細胞還在複製</tspan></text></g></svg>"
+     }
+    },
+    "task": "從「打疫苗」往右看，注意曲線平躺了多久才開始上升。"
+   },
+   {
+    "text": "抗原清掉之後，曲線往下掉。多數漿細胞壽命不長，完成任務就死去；只有少數搬進骨髓，繼續少量供應抗體。\n\n這很合理：沒有敵人時還全力生產，太浪費能量。",
+    "task": "曲線降下來之後，有沒有降到零？"
+   },
+   {
+    "text": "抗體變少，常被誤會成「疫苗失效、身體忘了」。但**抗體量不等於記憶**。\n\n抗體是已經出廠的產品，記憶細胞是還在待命的產線。產品用掉了，產線還在，所以只驗抗體量，看不到全部的保護力。",
+    "task": "抗體變少的這段時間，誰還在？"
+   },
+   {
+    "text": "幾個月或幾年後，真病毒帶著同樣的形狀進來。這次曲線幾乎立刻往上衝，而且衝得更高。\n\n快，是因為起跑點不同：不必從極少數細胞找起，已經有一大群對得上的在等。這些記憶細胞在第一次反應中還經過篩選，留下來的往往黏得更牢，做出的抗體品質也更好。",
+    "task": "比較兩次的曲線：第二次差在哪兩個地方？"
+   },
+   {
+    "text": "再快也不是零秒。記憶細胞重新複製、開始生產，仍需要幾天。\n\n所以打過疫苗的人**還是可能感染**，也可能發燒或不舒服。如果手上剩餘的抗體夠多，病毒一進來就會被擋下；如果不夠，記憶細胞接手，常能在病情變嚴重之前追上。因此有些疫苗的效果主要是防重症，不一定能完全防感染。",
+    "task": "看病毒進來到曲線衝高之間的空檔。"
+   },
+   {
+    "text": "現在用這條規則來預測。左邊是疫苗教過的病毒，它的突起剛好嵌進記憶細胞的缺口。\n\n假設病毒在傳播途中突變，突起變成右邊的樣子。先想一下：身體裡那群記憶細胞還有用嗎？",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "病毒變了形，記憶還管用嗎？",
+      "alt": "左邊三角形突起的病毒嵌進記憶細胞的缺口；右邊突起變成方形的病毒，嵌不進同樣的缺口。",
+      "svg": "<svg viewBox=\"0 0 800 320\"><circle class=\"card\" cx=\"210\" cy=\"210\" r=\"50\"/><path class=\"card\" d=\"M175 168V122H188L210 150L232 122H245V168Z\"/><text class=\"gloss\" x=\"210\" y=\"218\" text-anchor=\"middle\">記憶細胞</text><circle class=\"card\" cx=\"210\" cy=\"88\" r=\"34\"/><path class=\"solid\" d=\"M188 122H232L210 150Z\"/><text class=\"term\" x=\"210\" y=\"292\" text-anchor=\"middle\">疫苗教過的病毒</text><circle class=\"card\" cx=\"570\" cy=\"64\" r=\"34\"/><rect class=\"solid\" x=\"548\" y=\"98\" width=\"44\" height=\"24\"/><text class=\"term\" x=\"570\" y=\"292\" text-anchor=\"middle\">突變後的病毒</text><g data-step=\"1\"><circle class=\"card\" cx=\"570\" cy=\"210\" r=\"50\"/><path class=\"card\" d=\"M535 168V122H548L570 150L592 122H605V168Z\"/><text class=\"gloss\" x=\"570\" y=\"218\" text-anchor=\"middle\">記憶細胞</text><text class=\"note hot\" x=\"618\" y=\"128\">卡不進缺口</text></g></svg>"
+     }
+    },
+    "task": "比較兩個病毒下方的突起，先在心裡預測，再看下一步。"
+   },
+   {
+    "text": "所以，如果病毒的關鍵形狀變了，原本的記憶細胞就會**黏不牢、反應變弱**，身體得花時間重新找對得上的細胞。流感病毒就是這樣，它的表面經常改變，所以疫苗要逐年檢視更新。\n\n反過來，麻疹病毒的關鍵形狀幾乎不變，多數人完成兩劑疫苗後，保護力可以維持很久。\n\n真實情況比圖溫和一些：病毒身上不只一種可辨認的形狀，通常不會一次全部改掉，因此舊的記憶往往還有部分保護力。",
+    "task": "看右邊的突起，為什麼卡不進缺口？"
+   },
+   {
+    "text": "換你用這條規則判斷幾個情況。需要時可以打開提示。",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "用規則判斷",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "choice",
+        "prompt": "小安打完某種疫苗一年後，驗血發現抗體量比剛打完時低很多。下列哪個推論最合理？",
+        "options": [
+         "身體已經忘記這種病毒，等於沒打過",
+         "記憶細胞可能還在，遇到病毒時能較快反應",
+         "抗體減少，表示他正在被這種病毒感染",
+         "抗體都存進記憶細胞裡，需要時再放出來"
+        ],
+        "answer": [
+         1
+        ],
+        "hint": "想想看：抗體是產品，還是產線？",
+        "explanation": "抗體量下降是正常現象，因為多數漿細胞完成任務後就死去。記憶細胞是另外留下來的一群，抗體變少不代表它們消失。記憶細胞也不是抗體的倉庫：它們遇到抗原後，會重新複製，並產生新的漿細胞來製造抗體。"
+       },
+       {
+        "id": "q2",
+        "type": "match",
+        "prompt": "把免疫反應中的每個角色，配上它負責的事。",
+        "pairs": [
+         {
+          "left": "抗原",
+          "right": "病毒身上會被認出來的部分"
+         },
+         {
+          "left": "漿細胞",
+          "right": "大量製造抗體"
+         },
+         {
+          "left": "抗體",
+          "right": "黏住病毒，阻擋它進入細胞"
+         },
+         {
+          "left": "記憶細胞",
+          "right": "長期待命，再次遇到時快速複製"
+         }
+        ],
+        "hint": "抗「原」是引發反應的源頭；抗「體」是身體做出來的東西。",
+        "explanation": "抗原來自病毒（或由疫苗帶來），抗體則由身體的漿細胞製造，這兩個名稱最容易混淆。漿細胞處理眼前這一次，記憶細胞為下一次做準備。"
+       },
+       {
+        "id": "q3",
+        "type": "choice",
+        "prompt": "小美打過麻疹疫苗，從沒接觸過水痘病毒，也沒打過水痘疫苗。她第一次接觸水痘病毒時，免疫系統最可能怎麼反應？",
+        "options": [
+         "和遇到麻疹一樣快，因為免疫系統已經被訓練得更強",
+         "完全沒有反應，因為體內沒有認得水痘的細胞",
+         "反應較慢，因為要從少數對得上的細胞開始複製",
+         "麻疹的記憶細胞會改變形狀，變成認得水痘"
+        ],
+        "answer": [
+         2
+        ],
+        "hint": "麻疹疫苗讓哪一種形狀的細胞變多了？",
+        "explanation": "疫苗增加的是認得麻疹形狀的細胞，對水痘幫助不大，因此她面對水痘仍是「第一次」，反應較慢。但也不是毫無反應：體內本來就有各種形狀的 B 細胞，其中少數能接住水痘的抗原，只是需要時間複製。"
+       }
+      ]
+     }
+    },
+    "task": "完成三題，每題作答後看看解釋。"
+   }
+  ],
+  "suggestions": [
+   "為什麼有些疫苗要打第二劑、第三劑？",
+   "mRNA 疫苗和傳統疫苗差在哪裡？",
+   "免疫系統怎麼避免攻擊自己的身體？"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.7266448,
+  "input": 2,
+  "output": 12946,
+  "cacheRead": 0,
+  "cacheWrite": 58440
+ },
+ "notes": [
+  {
+   "id": "n1",
+   "part": 0,
+   "k": 3,
+   "start": 88,
+   "end": 95,
+   "quote": "輔助 T 細胞",
+   "at": 1798043553097,
+   "talk": [
+    {
+     "q": "它怎麼知道該不該放行？",
+     "a": "它也靠形狀比對。B 細胞接住抗原後，會把它吞進去切碎，再把碎片擺到自己表面；輔助 T 細胞的接收器如果剛好對得上這個碎片，而且它自己先前已被同一種抗原啟動過，就會送出「可以動工」的訊號。\n\n這能防誤傷，是因為會對自己身體的碎片起強烈反應的 T 細胞，大多在成熟過程中就被淘汰或壓制了。所以 B 細胞若誤抓了自己身體的東西，通常找不到 T 細胞替它放行；但篩選並不完美，漏網的有時會造成自體免疫疾病。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 0.204268,
+      "input": 2,
+      "output": 377,
+      "cacheRead": 58440,
+      "cacheWrite": 23129
+     },
+     "at": 1798043553097
+    }
+   ]
+  },
+  {
+   "id": "n2",
+   "part": 0,
+   "k": 8,
+   "start": 23,
+   "end": 31,
+   "quote": "抗體量不等於記憶",
+   "at": 1798043560813
+  }
+ ],
+ "retells": [
+  {
+   "id": "r1",
+   "part": 0,
+   "said": "打疫苗就是把抗體打進身體裡，抗體會一直留在血液裡面，下次病毒來的時候就被抗體擋住",
+   "text": "你說對了結尾：抗體確實在血液裡，也確實能擋住病毒。\n\n要改的是抗體的來源。疫苗帶進來的是**抗原**（病毒的特徵），或是做出抗原的說明書；抗體是你自己的 B 細胞被啟動後才製造的。如果直接打進現成的抗體，身體沒有經過「找到對的細胞、大量複製」這一段，等那些抗體分解掉，保護也就跟著沒了。\n\n另外，抗體不會一直維持在高點，而是會慢慢減少。真正讓身體「記住」的是你沒提到的**記憶細胞**：它們長期待命，病毒再來時能很快複製，造出新的抗體。照你的版本，抗體一降低就等於忘光了，也就無法解釋為什麼第二次的反應會更快、更強。",
+   "sketches": [
+    {
+     "title": "打疫苗之後，靠什麼擋住病毒",
+     "alt": "學生的模型：疫苗把抗體打進身體，抗體一直留在血液裡，下次直接擋住病毒；自己的 B 細胞和記憶細胞沒有被提到。",
+     "svg": "<svg viewBox=\"0 0 560 400\"><rect class=\"card\" x=\"190\" y=\"46\" width=\"356\" height=\"290\" rx=\"16\"/><text class=\"gloss\" x=\"206\" y=\"72\">身體裡</text><g data-icon=\"syringe\" data-x=\"60\" data-y=\"110\" data-size=\"40\"></g><text class=\"term\" x=\"60\" y=\"154\" text-anchor=\"middle\">疫苗</text><path class=\"line arrow wrong\" d=\"M90 110H204\"/><text class=\"note wrong\" x=\"136\" y=\"94\" text-anchor=\"middle\">把抗體打進去</text><path class=\"line\" d=\"M220 124V110L212 100M220 110L228 100\"/><path class=\"line\" d=\"M250 124V110L242 100M250 110L258 100\"/><path class=\"line\" d=\"M280 124V110L272 100M280 110L288 100\"/><text class=\"term\" x=\"250\" y=\"146\" text-anchor=\"middle\">抗體</text><path class=\"line arrow wrong\" d=\"M302 110H408\"/><text class=\"note wrong\" x=\"354\" y=\"94\" text-anchor=\"middle\">一直留在血液裡</text><path class=\"line\" d=\"M420 110H434L444 102M434 110L444 118\"/><circle class=\"card\" cx=\"490\" cy=\"110\" r=\"18\"/><path class=\"solid\" d=\"M444 110L473 102V118Z\"/><text class=\"term\" x=\"475\" y=\"150\" text-anchor=\"middle\">病毒被擋住</text><path class=\"line arrow missing\" d=\"M250 194V158\"/><circle class=\"card missing\" cx=\"250\" cy=\"240\" r=\"24\"/><path class=\"card missing\" d=\"M234 220V198H240L250 211L260 198H266V220Z\"/><text class=\"term missing\" x=\"250\" y=\"288\" text-anchor=\"middle\">自己的 B 細胞</text><path class=\"line arrow missing\" d=\"M280 240H406\"/><circle class=\"card missing\" cx=\"430\" cy=\"240\" r=\"14\"/><path class=\"card missing\" d=\"M420 228v-12h4l6 9 6-9h4v12z\"/><circle class=\"card missing\" cx=\"464\" cy=\"240\" r=\"14\"/><path class=\"card missing\" d=\"M454 228v-12h4l6 9 6-9h4v12z\"/><circle class=\"card missing\" cx=\"498\" cy=\"240\" r=\"14\"/><path class=\"card missing\" d=\"M488 228v-12h4l6 9 6-9h4v12z\"/><text class=\"term missing\" x=\"464\" y=\"288\" text-anchor=\"middle\">記憶細胞</text></svg>"
+    },
+    {
+     "title": "打疫苗之後，靠什麼擋住病毒",
+     "alt": "修正後的模型：疫苗帶進抗原，對得上的 B 細胞被啟動，製造抗體並留下記憶細胞；抗體會減少，病毒來時記憶細胞能快速再造抗體。",
+     "svg": "<svg viewBox=\"0 0 560 400\"><rect class=\"card\" x=\"190\" y=\"46\" width=\"356\" height=\"290\" rx=\"16\"/><text class=\"gloss\" x=\"206\" y=\"72\">身體裡</text><g data-icon=\"syringe\" data-x=\"60\" data-y=\"110\" data-size=\"40\"></g><text class=\"term\" x=\"60\" y=\"154\" text-anchor=\"middle\">疫苗</text><path class=\"line arrow hot\" d=\"M90 110C160 110 150 240 218 240\"/><path class=\"solid hot\" d=\"M58 212H82L70 228Z\"/><path class=\"solid hot\" d=\"M92 212H116L104 228Z\"/><text class=\"note hot\" x=\"87\" y=\"252\" text-anchor=\"middle\">帶進的是抗原</text><path class=\"line\" d=\"M220 124V110L212 100M220 110L228 100\"/><path class=\"line\" d=\"M250 124V110L242 100M250 110L258 100\"/><path class=\"line\" d=\"M280 124V110L272 100M280 110L288 100\"/><text class=\"term\" x=\"250\" y=\"146\" text-anchor=\"middle\">抗體</text><path class=\"line arrow dash\" d=\"M302 110H408\"/><text class=\"note hot\" x=\"354\" y=\"94\" text-anchor=\"middle\">會慢慢減少</text><path class=\"line\" d=\"M420 110H434L444 102M434 110L444 118\"/><circle class=\"card\" cx=\"490\" cy=\"110\" r=\"18\"/><path class=\"solid\" d=\"M444 110L473 102V118Z\"/><text class=\"term\" x=\"475\" y=\"150\" text-anchor=\"middle\">病毒被擋住</text><path class=\"line arrow\" d=\"M250 194V158\"/><text class=\"note\" x=\"262\" y=\"182\">自己製造</text><circle class=\"card\" cx=\"250\" cy=\"240\" r=\"24\"/><path class=\"card\" d=\"M234 220V198H240L250 211L260 198H266V220Z\"/><text class=\"term\" x=\"250\" y=\"288\" text-anchor=\"middle\">自己的 B 細胞</text><text class=\"gloss\" x=\"250\" y=\"310\" text-anchor=\"middle\">形狀對得上的</text><path class=\"line arrow\" d=\"M280 240H406\"/><text class=\"note\" x=\"340\" y=\"226\" text-anchor=\"middle\">複製，留下一批</text><circle class=\"card\" cx=\"430\" cy=\"240\" r=\"14\"/><path class=\"card\" d=\"M420 228v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"464\" cy=\"240\" r=\"14\"/><path class=\"card\" d=\"M454 228v-12h4l6 9 6-9h4v12z\"/><circle class=\"card\" cx=\"498\" cy=\"240\" r=\"14\"/><path class=\"card\" d=\"M488 228v-12h4l6 9 6-9h4v12z\"/><text class=\"term hot\" x=\"464\" y=\"288\" text-anchor=\"middle\">記憶細胞</text><text class=\"gloss\" x=\"464\" y=\"310\" text-anchor=\"middle\">長期待命</text><path class=\"line arrow hot\" d=\"M464 208V162\"/><text class=\"note hot\" x=\"476\" y=\"190\">快速再造</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "有直接把抗體打進身體的治療嗎？跟疫苗差在哪？",
+    "抗體變少之後，記憶細胞怎麼知道病毒又來了？",
+    "出幾題讓我分清楚抗原、抗體和記憶細胞"
+   ],
+   "kept": true,
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.1211618000000001,
+    "input": 2,
+    "output": 4834,
+    "cacheRead": 81569,
+    "cacheWrite": 1020
+   },
+   "at": 1798043560870
+  }
+ ]
+}

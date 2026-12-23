@@ -1,0 +1,5217 @@
+{
+ "id": "quadratic",
+ "question": "整課：從頭學懂二次函數",
+ "status": "ready",
+ "createdAt": 1798043401356,
+ "step": 0,
+ "course": {
+  "title": "從頭學懂二次函數",
+  "subject": "math",
+  "crumbs": [
+   "數學",
+   "二次函數"
+  ],
+  "outline": [
+   {
+    "title": "從直線到曲線：什麼是二次函數",
+    "goal": "從函數「給一個 x，得到一個 y」出發，看懂為什麼式子裡一有 x²，y 的變化就不再固定，圖形也從直線變成拋物線。"
+   },
+   {
+    "title": "y = ax²：開口的方向與寬窄",
+    "goal": "能從 a 的正負與大小，直接說出拋物線朝上或朝下、比較窄或比較寬，並說明原因。"
+   },
+   {
+    "title": "y = a(x − h)² + k：把拋物線搬家",
+    "goal": "理解 h 和 k 如何左右、上下移動圖形，看式子就能讀出頂點與對稱軸，也明白為什麼「x − 3」是往右移。"
+   },
+   {
+    "title": "配方法：從一般式找出頂點",
+    "goal": "能用拼正方形的想法，把 y = ax² + bx + c 改寫成頂點式，並自己推出對稱軸 x = −b/(2a)。"
+   },
+   {
+    "title": "與 x 軸的交點：根與判別式",
+    "goal": "把解方程式 ax² + bx + c = 0 看成找拋物線碰到 x 軸的位置，並用 b² − 4ac 判斷交點有兩個、一個或沒有。"
+   },
+   {
+    "title": "最大值與最小值",
+    "goal": "能用頂點求出最大值或最小值，並在 x 有範圍限制時，判斷答案落在頂點還是端點。"
+   },
+   {
+    "title": "用二次函數解生活問題",
+    "goal": "能把圍籬面積、定價收入、拋球高度這類情境列成二次函數，解出答案並檢查是否合理。"
+   },
+   {
+    "title": "總整理與綜合練習",
+    "goal": "能依題目需要選用一般式、頂點式或交點式，獨立完成畫圖、求式子、求極值的綜合題。"
+   }
+  ]
+ },
+ "lesson": {
+  "title": "從直線到曲線：什麼是二次函數",
+  "subject": "math",
+  "crumbs": [
+   "數學",
+   "二次函數"
+  ],
+  "steps": [
+   {
+    "text": "先從一個正方形開始。它的邊長是 3，想沿著外圍走一圈，要走多長？四個邊都是 3，所以是 $3\\times4=12$。\n\n把這件事看成一台機器：放進邊長 3，機器乘以 4，吐出周長 12。換一個邊長放進去，就會吐出另一個周長。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "同一個邊長，兩台機器",
+      "alt": "左邊是邊長 3 的正方形，右邊兩台機器分別把邊長變成周長和面積",
+      "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"card\" x=\"70\" y=\"130\" width=\"180\" height=\"180\"/><path class=\"line\" d=\"M130 130V310M190 130V310M70 190H250M70 250H250\"/><text class=\"term\" x=\"160\" y=\"340\" text-anchor=\"middle\">邊長 3</text><text class=\"gloss\" x=\"160\" y=\"364\" text-anchor=\"middle\">每個小格的邊長是 1</text><text class=\"big\" x=\"375\" y=\"158\" text-anchor=\"middle\">3</text><path class=\"line arrow\" d=\"M405 150H480\"/><rect class=\"card\" x=\"490\" y=\"110\" width=\"150\" height=\"80\" rx=\"12\"/><text class=\"term\" x=\"565\" y=\"145\" text-anchor=\"middle\">周長機器</text><text class=\"gloss\" x=\"565\" y=\"169\" text-anchor=\"middle\">乘以 4</text><path class=\"line arrow\" d=\"M640 150H705\"/><text class=\"big\" x=\"745\" y=\"158\" text-anchor=\"middle\">12</text><g data-step=\"1\"><text class=\"big\" x=\"375\" y=\"318\" text-anchor=\"middle\">3</text><path class=\"line arrow\" d=\"M405 310H480\"/><rect class=\"card\" x=\"490\" y=\"270\" width=\"150\" height=\"80\" rx=\"12\"/><text class=\"term\" x=\"565\" y=\"305\" text-anchor=\"middle\">面積機器</text><text class=\"gloss\" x=\"565\" y=\"329\" text-anchor=\"middle\">自己乘自己</text><path class=\"line arrow\" d=\"M640 310H705\"/><text class=\"big\" x=\"745\" y=\"318\" text-anchor=\"middle\">9</text></g><g data-step=\"2\"><text class=\"term hot\" x=\"565\" y=\"220\" text-anchor=\"middle\">y = 4x</text><text class=\"term hot\" x=\"565\" y=\"380\" text-anchor=\"middle\">y = x²</text></g></svg>"
+     }
+    },
+    "task": "看看邊長 3 放進機器後，出來的是什麼。"
+   },
+   {
+    "text": "同一個正方形，也可以問另一個問題：裡面鋪滿要幾個小格？一排 3 格，共 3 排，所以是 $3\\times3=9$。\n\n這是第二台機器。放進去的同樣是 3，但它做的事不同：不是乘以固定的 4，而是**自己乘自己**。這個差別就是整章的主角。"
+   },
+   {
+    "text": "這種「給一個 $x$，就得到唯一一個 $y$」的對應規則，叫做**函數**。$x$ 是放進去的數，$y$ 是出來的數。\n\n把邊長寫成 $x$，兩台機器就變成兩個式子：周長 $y=4x$，面積 $y=x^2$，也就是 $x\\times x$。第一個的 $x$ 只有一次方，叫**一次函數**；第二個出現了 $x$ 的平方。它們的行為會差多少呢？"
+   },
+   {
+    "text": "讓正方形慢慢長大，邊長每次加 1。先看周長：4、8、12、16，**每次都多 4**。\n\n原因很單純：四個邊各長了 1，當然多 4。不管正方形原本是大是小，多出來的都一樣。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "邊長每次加 1，周長和面積各多多少",
+      "alt": "邊長 1 到 4 的正方形排成一列，下方列出周長和面積每次增加的量",
+      "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"card\" x=\"173\" y=\"156\" width=\"34\" height=\"34\"/><rect class=\"card\" x=\"296\" y=\"122\" width=\"68\" height=\"68\"/><rect class=\"card\" x=\"429\" y=\"88\" width=\"102\" height=\"102\"/><rect class=\"card\" x=\"582\" y=\"54\" width=\"136\" height=\"136\"/><g data-step=\"2\"><path class=\"soft hot\" d=\"M296 122H364V190H330V156H296Z\"/><path class=\"soft hot\" d=\"M429 88H531V190H497V122H429Z\"/><path class=\"soft hot\" d=\"M582 54H718V190H684V88H582Z\"/><text class=\"note\" x=\"400\" y=\"40\" text-anchor=\"middle\">新增的格子排成 L 形</text></g><path class=\"line\" d=\"M330 122V190M296 156H364M463 88V190M497 88V190M429 122H531M429 156H531M616 54V190M650 54V190M684 54V190M582 88H718M582 122H718M582 156H718\"/><text class=\"term\" x=\"70\" y=\"222\" text-anchor=\"middle\">邊長</text><text class=\"term\" x=\"190\" y=\"222\" text-anchor=\"middle\">1</text><text class=\"term\" x=\"330\" y=\"222\" text-anchor=\"middle\">2</text><text class=\"term\" x=\"480\" y=\"222\" text-anchor=\"middle\">3</text><text class=\"term\" x=\"650\" y=\"222\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"70\" y=\"304\" text-anchor=\"middle\">周長</text><text class=\"term\" x=\"190\" y=\"304\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"330\" y=\"304\" text-anchor=\"middle\">8</text><text class=\"term\" x=\"480\" y=\"304\" text-anchor=\"middle\">12</text><text class=\"term\" x=\"650\" y=\"304\" text-anchor=\"middle\">16</text><path class=\"line arrow\" d=\"M205 288Q260 264 315 288\"/><path class=\"line arrow\" d=\"M345 288Q405 264 462 288\"/><path class=\"line arrow\" d=\"M498 288Q565 264 632 288\"/><text class=\"term\" x=\"260\" y=\"264\" text-anchor=\"middle\">+4</text><text class=\"term\" x=\"405\" y=\"264\" text-anchor=\"middle\">+4</text><text class=\"term\" x=\"565\" y=\"264\" text-anchor=\"middle\">+4</text><g data-step=\"1\"><text class=\"term\" x=\"70\" y=\"400\" text-anchor=\"middle\">面積</text><text class=\"term\" x=\"190\" y=\"400\" text-anchor=\"middle\">1</text><text class=\"term\" x=\"330\" y=\"400\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"480\" y=\"400\" text-anchor=\"middle\">9</text><text class=\"term\" x=\"650\" y=\"400\" text-anchor=\"middle\">16</text><path class=\"line arrow\" d=\"M205 384Q260 360 315 384\"/><path class=\"line arrow\" d=\"M345 384Q405 360 462 384\"/><path class=\"line arrow\" d=\"M498 384Q565 360 632 384\"/><text class=\"term hot\" x=\"260\" y=\"360\" text-anchor=\"middle\">+3</text><text class=\"term hot\" x=\"405\" y=\"360\" text-anchor=\"middle\">+5</text><text class=\"term hot\" x=\"565\" y=\"360\" text-anchor=\"middle\">+7</text></g></svg>"
+     }
+    },
+    "task": "比較每一列數字之間的增加量。"
+   },
+   {
+    "text": "再看面積：1、4、9、16。這次多出來的是 3、5、7，**每次都不一樣**，而且愈來愈多。\n\n不過它也不是亂變：3、5、7 之間每次剛好差 2。增加量不固定，但增加量自己有規律。"
+   },
+   {
+    "text": "為什麼面積會愈加愈多？看新鋪上去的格子：它們沿著舊正方形的上方和右方，圍成一個 L 形。\n\n舊正方形愈大，要圍的邊就愈長，L 形用掉的格子自然愈多。所以多出來的量，取決於**正方形現在有多大**。"
+   },
+   {
+    "text": "把 L 形拆開來數。原本邊長是 $x$，上方要鋪 $x$ 格，右方也要 $x$ 格，再加角落 1 格，一共多 $2x+1$ 格。\n\n檢查一下：$x=3$ 時多 $2\\times3+1=7$，正是剛才 9 到 16 的差。關鍵在於這個增加量裡**還留著 $x$**：$x$ 一變，它就跟著變。周長的增加量卻只剩下 4，沒有 $x$。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "邊長從 x 變成 x + 1",
+      "alt": "舊正方形的上方和右方各補一條長 x 的長條，角落補一格",
+      "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"card\" x=\"120\" y=\"170\" width=\"210\" height=\"210\"/><text class=\"term\" x=\"225\" y=\"272\" text-anchor=\"middle\">原本的正方形</text><text class=\"gloss\" x=\"225\" y=\"296\" text-anchor=\"middle\">x² 格</text><rect class=\"soft hot\" x=\"120\" y=\"100\" width=\"210\" height=\"70\"/><rect class=\"soft hot\" x=\"330\" y=\"170\" width=\"70\" height=\"210\"/><rect class=\"card\" x=\"330\" y=\"100\" width=\"70\" height=\"70\"/><path class=\"line\" d=\"M120 100H330V170M400 170V380H330M120 100V170\"/><text class=\"term\" x=\"225\" y=\"140\" text-anchor=\"middle\">x 格</text><text class=\"term\" x=\"365\" y=\"280\" text-anchor=\"middle\">x 格</text><text class=\"term\" x=\"365\" y=\"140\" text-anchor=\"middle\">1 格</text><path class=\"line arrows\" d=\"M120 404H330\"/><text class=\"gloss\" x=\"225\" y=\"430\" text-anchor=\"middle\">原本的邊長 x</text><path class=\"line arrows\" d=\"M120 78H400\"/><text class=\"gloss\" x=\"260\" y=\"62\" text-anchor=\"middle\">新的邊長 x + 1</text><text class=\"term\" x=\"610\" y=\"190\" text-anchor=\"middle\">多出來的格數</text><text class=\"big\" x=\"610\" y=\"236\" text-anchor=\"middle\">2x + 1</text><text class=\"gloss\" x=\"610\" y=\"280\" text-anchor=\"middle\">x = 3 時，多 7 格</text><text class=\"gloss\" x=\"610\" y=\"306\" text-anchor=\"middle\">x = 10 時，多 21 格</text></svg>"
+     }
+    },
+    "board": {
+     "lines": [
+      "周長：$4(x+1)-4x=4$",
+      "面積：$(x+1)^2-x^2=2x+1$"
+     ]
+    },
+    "task": "找出 L 形的三個部分，對應到 2x + 1。"
+   },
+   {
+    "text": "現在把數字畫成圖。每一組 $(x, y)$ 是一個點：$x$ 決定左右位置，$y$ 決定高低。\n\n先畫周長 $y=4x$。每往右 1 格就升高 4 格，每一步的陡度都相同，點就排成一條**直線**。所以圖形是直的，意思就是「變化固定」。",
+    "scene": {
+     "kind": "plot",
+     "plot": {
+      "x": [
+       -4.8,
+       4.8
+      ],
+      "y": [
+       -2,
+       18
+      ],
+      "params": [
+       {
+        "name": "r",
+        "min": 0,
+        "max": 4,
+        "value": 0.01
+       },
+       {
+        "name": "l",
+        "min": -4,
+        "max": 0,
+        "value": -0.01
+       }
+      ],
+      "items": [
+       {
+        "type": "function",
+        "expr": "4*x",
+        "a": 0,
+        "b": 4,
+        "color": "muted",
+        "show": [
+         0,
+         2
+        ]
+       },
+       {
+        "type": "text",
+        "x": 1.2,
+        "y": 10,
+        "text": "y = 4x",
+        "color": "muted",
+        "show": [
+         0,
+         2
+        ]
+       },
+       {
+        "type": "point",
+        "x": 0,
+        "y": 0,
+        "color": "muted",
+        "show": [
+         0,
+         0
+        ]
+       },
+       {
+        "type": "point",
+        "x": 1,
+        "y": 4,
+        "color": "muted",
+        "show": [
+         0,
+         0
+        ]
+       },
+       {
+        "type": "point",
+        "x": 2,
+        "y": 8,
+        "color": "muted",
+        "show": [
+         0,
+         0
+        ]
+       },
+       {
+        "type": "point",
+        "x": 3,
+        "y": 12,
+        "color": "muted",
+        "show": [
+         0,
+         0
+        ]
+       },
+       {
+        "type": "point",
+        "x": 4,
+        "y": 16,
+        "color": "muted",
+        "show": [
+         0,
+         0
+        ]
+       },
+       {
+        "type": "function",
+        "expr": "x^2",
+        "a": 0,
+        "b": "r",
+        "color": "accent",
+        "show": [
+         2
+        ]
+       },
+       {
+        "type": "function",
+        "expr": "x^2",
+        "a": "l",
+        "b": 0,
+        "color": "accent",
+        "show": [
+         3
+        ]
+       },
+       {
+        "type": "point",
+        "x": 0,
+        "y": 0,
+        "color": "accent",
+        "show": [
+         1
+        ]
+       },
+       {
+        "type": "point",
+        "x": 1,
+        "y": 1,
+        "color": "accent",
+        "show": [
+         1
+        ]
+       },
+       {
+        "type": "point",
+        "x": 2,
+        "y": 4,
+        "color": "accent",
+        "show": [
+         1
+        ]
+       },
+       {
+        "type": "point",
+        "x": 3,
+        "y": 9,
+        "color": "accent",
+        "show": [
+         1
+        ]
+       },
+       {
+        "type": "point",
+        "x": 4,
+        "y": 16,
+        "color": "accent",
+        "show": [
+         1
+        ]
+       },
+       {
+        "type": "text",
+        "x": 3.6,
+        "y": 6.5,
+        "text": "y = x²",
+        "color": "accent",
+        "show": [
+         1
+        ]
+       },
+       {
+        "type": "point",
+        "x": -1,
+        "y": 1,
+        "color": "accent",
+        "show": [
+         3
+        ]
+       },
+       {
+        "type": "point",
+        "x": -2,
+        "y": 4,
+        "color": "accent",
+        "show": [
+         3
+        ]
+       },
+       {
+        "type": "point",
+        "x": -3,
+        "y": 9,
+        "color": "accent",
+        "show": [
+         3
+        ]
+       },
+       {
+        "type": "point",
+        "x": -4,
+        "y": 16,
+        "color": "accent",
+        "show": [
+         3
+        ]
+       }
+      ]
+     }
+    },
+    "task": "注意每往右一格，點升高多少。"
+   },
+   {
+    "text": "換成面積 $y=x^2$ 的點：$(0,0)$、$(1,1)$、$(2,4)$、$(3,9)$、$(4,16)$。\n\n一樣每次往右 1 格，升高的卻是 1、3、5、7。每一步都比前一步陡，所以沒有任何一條直線能同時穿過這些點。"
+   },
+   {
+    "text": "點和點之間也有值，例如 $x=2.5$ 時，$y=2.5^2=6.25$。把所有的值都補上，就得到一條**愈往右愈陡的曲線**。\n\n它在每個整數點也不會突然折一下，因為陡度是一點一點慢慢增加的。畫圖時別用直尺把點連成折線，這是很常見的錯誤。",
+    "set": [
+     {
+      "name": "r",
+      "value": 4
+     }
+    ]
+   },
+   {
+    "text": "邊長不能是負的，但如果只看式子 $y=x^2$，$x$ 可以是任何數。放進 $-3$：$(-3)\\times(-3)=9$，和放進 3 的結果一樣，因為負負得正。\n\n所以左邊會長出一模一樣的另一半，整條曲線左右對稱。這種曲線叫做**拋物線**。\n\n小心：$(-3)^2=9$，不是 $-9$。代入負數時，記得先加括號。",
+    "set": [
+     {
+      "name": "l",
+      "value": -4
+     }
+    ]
+   },
+   {
+    "text": "換你動手。這個點可以沿著拋物線走，虛線畫的是「再往右 1 格」時，$y$ 會變多少。\n\n從最左邊開始往右拉，變化量依序是 $-7,-5,-3,-1,1,3,5,7$。負的代表下降，正的代表上升。每一步都比前一步多 2，曲線就先下降、慢慢變平，再轉而上升。**拋物線會轉彎，就是這樣來的。**",
+    "scene": {
+     "kind": "plot",
+     "plot": {
+      "x": [
+       -4.8,
+       4.8
+      ],
+      "y": [
+       -2,
+       18
+      ],
+      "params": [
+       {
+        "name": "p",
+        "label": "x",
+        "min": -4,
+        "max": 3,
+        "step": 1,
+        "value": -3,
+        "slider": true
+       }
+      ],
+      "items": [
+       {
+        "type": "function",
+        "expr": "x^2",
+        "color": "accent"
+       },
+       {
+        "type": "segment",
+        "from": [
+         "p",
+         "p^2"
+        ],
+        "to": [
+         "p+1",
+         "p^2"
+        ],
+        "dashed": true,
+        "color": "ink"
+       },
+       {
+        "type": "segment",
+        "from": [
+         "p+1",
+         "p^2"
+        ],
+        "to": [
+         "p+1",
+         "(p+1)^2"
+        ],
+        "dashed": true,
+        "color": "ink"
+       },
+       {
+        "type": "point",
+        "x": "p+1",
+        "y": "(p+1)^2",
+        "color": "muted"
+       },
+       {
+        "type": "point",
+        "x": "p",
+        "y": "p^2",
+        "color": "accent",
+        "drag": "p"
+       }
+      ],
+      "readouts": [
+       {
+        "label": "現在的 y",
+        "expr": "p^2",
+        "digits": 0
+       },
+       {
+        "label": "x 再加 1，y 的變化",
+        "expr": "2*p+1",
+        "digits": 0
+       }
+      ]
+     }
+    },
+    "task": "把 x 從 −4 一路拉到 3，看變化量何時由負轉正。"
+   },
+   {
+    "text": "現在可以下定義了。能整理成 $y=ax^2+bx+c$，而且 $a\\neq0$ 的函數，叫做**二次函數**。「二次」指的是 $x$ 最高到二次方，$a$、$b$、$c$ 則是固定的數。\n\n為什麼只限制 $a$？因為 $a=0$ 時 $x^2$ 就消失了，變化量也不再含有 $x$，圖形會變回直線。$b$ 和 $c$ 是 0 倒沒關係，$y=x^2$ 就是這樣。\n\n陷阱在最後一列：看起來有平方，展開後 $x^2$ 卻互相抵消。所以要**先整理，再判斷**。",
+    "scene": {
+     "kind": "compare",
+     "compare": {
+      "title": "先整理，再看 x² 還在不在",
+      "columns": [
+       {
+        "id": "form",
+        "title": "整理後"
+       },
+       {
+        "id": "abc",
+        "title": "a、b、c"
+       },
+       {
+        "id": "ans",
+        "title": "是二次函數嗎"
+       }
+      ],
+      "rows": [
+       {
+        "id": "r1",
+        "label": "$y=3x^2$",
+        "cells": [
+         "$3x^2$",
+         "3、0、0",
+         "是"
+        ]
+       },
+       {
+        "id": "r2",
+        "label": "$y=5-x^2$",
+        "cells": [
+         "$-x^2+5$",
+         "−1、0、5",
+         "是"
+        ]
+       },
+       {
+        "id": "r3",
+        "label": "$y=x(x+2)$",
+        "cells": [
+         "$x^2+2x$",
+         "1、2、0",
+         "是"
+        ]
+       },
+       {
+        "id": "r4",
+        "label": "$y=(x+1)^2-x^2$",
+        "cells": [
+         "$2x+1$",
+         "0、2、1",
+         "不是，是一次函數"
+        ]
+       }
+      ]
+     }
+    },
+    "task": "先遮住右邊，自己判斷每一列，再對答案。"
+   },
+   {
+    "text": "最後用這個規則來預測一件新的事。石頭從高處放手，$x$ 秒後大約落下 $y=5x^2$ 公尺（不計空氣阻力）。\n\n式子裡有 $x^2$，所以每一秒落下的距離不會一樣。圖中三秒分別落下 5、15、25 公尺。如果高度還夠，**第 4 秒這一秒內會落下多少？**先想好再看下一步。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "石頭每一秒落下多遠",
+      "alt": "石頭在 0、1、2、3 秒時的位置依比例畫出，間隔愈來愈大",
+      "svg": "<svg viewBox=\"0 0 800 460\"><path class=\"line dash\" d=\"M240 50V410\"/><circle class=\"solid\" cx=\"240\" cy=\"50\" r=\"9\"/><circle class=\"solid\" cx=\"240\" cy=\"90\" r=\"9\"/><circle class=\"solid\" cx=\"240\" cy=\"210\" r=\"9\"/><circle class=\"solid\" cx=\"240\" cy=\"410\" r=\"9\"/><text class=\"term\" x=\"215\" y=\"55\" text-anchor=\"end\">放手</text><text class=\"term\" x=\"215\" y=\"95\" text-anchor=\"end\">1 秒後，共 5 公尺</text><text class=\"term\" x=\"215\" y=\"215\" text-anchor=\"end\">2 秒後，共 20 公尺</text><text class=\"term\" x=\"215\" y=\"415\" text-anchor=\"end\">3 秒後，共 45 公尺</text><path class=\"line arrow\" d=\"M275 52V86\"/><path class=\"line arrow\" d=\"M275 94V206\"/><path class=\"line arrow\" d=\"M275 214V406\"/><text class=\"term\" x=\"292\" y=\"75\">第 1 秒落下 5 公尺</text><text class=\"term\" x=\"292\" y=\"155\">第 2 秒落下 15 公尺</text><text class=\"term\" x=\"292\" y=\"315\">第 3 秒落下 25 公尺</text><g data-step=\"1\"><rect class=\"card\" x=\"500\" y=\"150\" width=\"260\" height=\"160\" rx=\"12\"/><text class=\"term\" x=\"630\" y=\"186\" text-anchor=\"middle\">第 4 秒落下</text><text class=\"big hot\" x=\"630\" y=\"230\" text-anchor=\"middle\">35 公尺</text><text class=\"gloss\" x=\"630\" y=\"262\" text-anchor=\"middle\">25 + 10 = 35</text><text class=\"gloss\" x=\"630\" y=\"288\" text-anchor=\"middle\">4 秒後，共 45 + 35 = 80 公尺</text></g></svg>"
+     }
+    },
+    "task": "從 5、15、25 的規律，猜下一個數。"
+   },
+   {
+    "text": "5、15、25 每次多 10，所以下一秒是 35 公尺。直接代入也對得上：$5\\times4^2=80$，減去前 3 秒的 45，正好是 35。\n\n如果有人說「第 3 秒落下 25 公尺，第 4 秒也差不多 25 吧」，他就是把二次函數當成直線在想了。\n\n所以下次看到一串 $y$ 值，在 $x$ 每次加 1 的前提下，先算相鄰的差：**差固定，是直線；差會變，但每次改變的量固定且不是 0，就是二次函數。**"
+   },
+   {
+    "text": "換你試試看。判斷是不是二次函數時，記得先整理；代入負數時，記得加括號。",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "認出二次函數",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "choice",
+        "prompt": "下列哪些是二次函數？（可複選）",
+        "options": [
+         "$y=4-x^2$",
+         "$y=2x+7$",
+         "$y=x(x-3)$",
+         "$y=(x+2)^2-x^2$"
+        ],
+        "answer": [
+         0,
+         2
+        ],
+        "hint": "先把括號展開、合併同類項，再看 $x^2$ 還在不在。",
+        "explanation": "$4-x^2$ 的 $x^2$ 係數是 $-1$，不是 0，所以是二次函數。$x(x-3)=x^2-3x$，也是。$2x+7$ 沒有 $x^2$。$(x+2)^2-x^2=4x+4$，平方項抵消了，只是一次函數。"
+       },
+       {
+        "id": "q2",
+        "type": "blank",
+        "prompt": "函數 $y=x^2$：當 $x=-5$ 時，$y=$ ___；當 $x$ 從 6 變成 7 時，$y$ 增加 ___。",
+        "blanks": [
+         [
+          "25"
+         ],
+         [
+          "13"
+         ]
+        ],
+        "hint": "第二格可以把兩個 $y$ 都算出來再相減。",
+        "explanation": "$(-5)^2=(-5)\\times(-5)=25$，負負得正。$7^2-6^2=49-36=13$，也等於 $2\\times6+1$。"
+       },
+       {
+        "id": "q3",
+        "type": "choice",
+        "prompt": "某函數在 $x=0,1,2,3$ 時，$y$ 依序是 $1,2,5,10$。它的圖形會是一條直線嗎？",
+        "options": [
+         "是，因為 $y$ 一直在變大",
+         "不是，因為 $x$ 每次加 1，$y$ 的增加量卻不固定",
+         "是，因為 $x$ 每次都固定加 1",
+         "不是，因為 $y$ 沒有出現負數"
+        ],
+        "answer": [
+         1
+        ],
+        "hint": "算出相鄰兩個 $y$ 的差。",
+        "explanation": "相鄰的差是 1、3、5，並不固定，所以不是直線。只看「一直變大」不夠，直線需要每次變化一樣多。$x$ 固定加 1 只是我們取點的方式，而 $y$ 有沒有負數和直不直無關。"
+       },
+       {
+        "id": "q4",
+        "type": "short",
+        "prompt": "函數 $y=2x^2+1$，當 $x=-3$ 時，$y$ 是多少？",
+        "accept": [
+         "19",
+         "y=19"
+        ],
+        "hint": "先算平方，再乘以 2，最後加 1。",
+        "explanation": "$2\\times(-3)^2+1=2\\times9+1=19$。如果得到 $-17$，是把 $(-3)^2$ 算成 $-9$；如果得到 37，是先乘 2 再平方了，但平方只作用在 $x$ 上。"
+       },
+       {
+        "id": "q5",
+        "type": "short",
+        "prompt": "若 $y=(m-2)x^2+3x+1$ 是二次函數，那麼 $m$ 不能等於多少？",
+        "accept": [
+         "2",
+         "m=2",
+         "m≠2"
+        ],
+        "hint": "二次函數的 $x^2$ 係數有什麼限制？",
+        "explanation": "$x^2$ 的係數不能是 0，所以 $m-2\\neq0$，也就是 $m\\neq2$。如果 $m=2$，式子變成 $y=3x+1$，圖形是直線。"
+       }
+      ]
+     }
+    },
+    "task": "完成五題，答錯的可以直接問我。"
+   }
+  ],
+  "suggestions": [
+   "為什麼增加量每次固定多 2？換成 y = 3x² 會多多少？",
+   "可以多給我幾題判斷是不是二次函數嗎？",
+   "生活中還有哪些東西是拋物線？"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.3216505999999999,
+  "input": 4,
+  "output": 14516,
+  "cacheRead": 58653,
+  "cacheWrite": 2448
+ },
+ "more": [
+  {
+   "question": "能從 a 的正負與大小，直接說出拋物線朝上或朝下、比較窄或比較寬，並說明原因。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "y = ax²：開口的方向與寬窄",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "上一章的石頭落下 $y=5x^2$ 公尺，和 $y=x^2$ 只差前面多乘了一個 5。這一章就看這個數，也就是 $y=ax^2$ 裡的 $a$，會把拋物線變成什麼樣子。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4.8,
+         4.8
+        ],
+        "y": [
+         -10,
+         10
+        ],
+        "params": [
+         {
+          "name": "a",
+          "min": -3,
+          "max": 3,
+          "value": 1
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "x^2",
+          "color": "muted",
+          "dashed": true,
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "a*x^2",
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 3.9,
+          "y": 6.5,
+          "text": "y = x²",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": -3.9,
+          "y": 6.5,
+          "text": "y = x²",
+          "color": "muted",
+          "show": [
+           1,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 1,
+          "y": 6,
+          "text": "y = x²",
+          "color": "muted",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.9,
+          "y": 6.5,
+          "text": "y = x²",
+          "color": "muted",
+          "show": [
+           4,
+           5
+          ]
+         },
+         {
+          "type": "text",
+          "x": 0.9,
+          "y": 6,
+          "text": "y = 2x²",
+          "color": "accent",
+          "show": [
+           1,
+           2
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           1,
+           1
+          ],
+          "to": [
+           1,
+           2
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           2,
+           4
+          ],
+          "to": [
+           2,
+           8
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 1,
+          "y": 1,
+          "color": "muted",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": 4,
+          "color": "muted",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 1,
+          "y": 2,
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": 8,
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "segment",
+          "from": [
+           "-sqrt(8)",
+           8
+          ],
+          "to": [
+           "sqrt(8)",
+           8
+          ],
+          "dashed": true,
+          "color": "ink",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": "-sqrt(8)",
+          "y": 8,
+          "color": "muted",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": "sqrt(8)",
+          "y": 8,
+          "color": "muted",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": -2,
+          "y": 8,
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": 8,
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4.1,
+          "y": 4.2,
+          "text": "y = ½x²",
+          "color": "accent",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "segment",
+          "from": [
+           -4,
+           8
+          ],
+          "to": [
+           4,
+           8
+          ],
+          "dashed": true,
+          "color": "ink",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": -4,
+          "y": 8,
+          "color": "accent",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": 4,
+          "y": 8,
+          "color": "accent",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": "-sqrt(8)",
+          "y": 8,
+          "color": "muted",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": "sqrt(8)",
+          "y": 8,
+          "color": "muted",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.9,
+          "y": -6.5,
+          "text": "y = −x²",
+          "color": "accent",
+          "show": [
+           4,
+           4
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           2,
+           4
+          ],
+          "to": [
+           2,
+           -4
+          ],
+          "color": "ink",
+          "show": [
+           4,
+           4
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": 4,
+          "color": "muted",
+          "show": [
+           4,
+           4
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": -4,
+          "color": "accent",
+          "show": [
+           4,
+           4
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "-0.5*x^2",
+          "color": "ink",
+          "show": [
+           5,
+           5
+          ]
+         },
+         {
+          "type": "text",
+          "x": 0,
+          "y": -8.8,
+          "text": "y = −2x²",
+          "color": "accent",
+          "show": [
+           5,
+           5
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4.1,
+          "y": -4,
+          "text": "y = −½x²",
+          "color": "ink",
+          "show": [
+           5,
+           5
+          ]
+         }
+        ]
+       }
+      },
+      "task": "先記住 y = x² 的樣子，後面都拿它來比較。"
+     },
+     {
+      "text": "先讓 $a=2$。式子 $y=2x^2$ 的意思是：先算 $x^2$，再乘以 2。\n\n所以 $x=1$ 時，高度從 1 變成 2；$x=2$ 時，從 4 變成 8。**每一點的高度都變成原來的 2 倍**，左右位置不動。只有 $(0,0)$ 留在原地，因為 0 乘以任何數還是 0。",
+      "set": [
+       {
+        "name": "a",
+        "value": 2
+       }
+      ],
+      "task": "看箭頭：每個點只往上移，沒有左右移。"
+     },
+     {
+      "text": "高度變大，看起來卻是變窄，為什麼？在高度 8 的地方橫切一刀看看。\n\n$y=x^2$ 要走到 $x=\\pm\\sqrt8$，大約 $\\pm2.83$，才有這麼高。$y=2x^2$ 只要走到 $\\pm2$ 就到了。它**爬得比較快，還沒往旁邊走多遠就到同樣高度**，所以開口比較窄。\n\n所以「窄」是指在同一個高度比較。曲線本身仍會一直向兩邊伸展，沒有盡頭。",
+      "task": "比較虛線上，內側兩點和外側兩點的距離。"
+     },
+     {
+      "text": "反過來，讓 $a=\\frac12$，每個高度都只剩一半。\n\n同樣要到高度 8，現在得走到 $x=\\pm4$，因為 $\\frac12\\times4^2=8$。它爬得慢，要走得更遠才夠高，所以開口**比較寬**。",
+      "set": [
+       {
+        "name": "a",
+        "value": 0.5
+       }
+      ],
+      "task": "這次換成 y = ½x² 的點在外側。"
+     },
+     {
+      "text": "如果 $a$ 是負的呢？取 $a=-1$，$x=2$ 時的 4 就變成 $-4$。\n\n因為 $x^2$ 不會是負數，乘上負的 $a$ 之後，$y$ 就不會是正數。整條曲線翻到 $x$ 軸下方，**開口朝下**；$a$ 是正的，則**開口朝上**。\n\n曲線轉彎的那個點叫**頂點**。$y=ax^2$ 的頂點都在 $(0,0)$：開口朝上時它是最低點，朝下時它是最高點。",
+      "set": [
+       {
+        "name": "a",
+        "value": -1
+       }
+      ],
+      "task": "看 (2, 4) 翻到哪裡。"
+     },
+     {
+      "text": "開口朝下時，寬窄怎麼比？$x=2$ 時，$y=-2x^2$ 已降到 $-8$，$y=-\\frac12x^2$ 才降到 $-2$。降得快的那條比較窄。\n\n所以寬窄要看 $a$ **去掉負號後的大小**，也就是絕對值 $|a|$：$|a|$ 越大越窄。\n\n常見的錯誤是直接比 $a$，覺得 $-2$ 比 $\\frac12$ 小，所以 $y=-2x^2$ 比較寬。其實負號只管方向，$|-2|=2$ 比較大，它反而比較窄。",
+      "set": [
+       {
+        "name": "a",
+        "value": -2
+       }
+      ],
+      "task": "比較兩條朝下的曲線，哪條降得快。"
+     },
+     {
+      "text": "自己拉拉看 $a$。盯著 $x=1$ 的那一點：因為 $a\\times1^2=a$，所以**它的高度就是 $a$**。看圖想知道 $a$ 是多少，找 $x=1$ 的高度就行。\n\n再把 $a$ 慢慢拉到 0：曲線越來越寬，最後攤平成一條水平線。這就是上一章規定 $a\\neq0$ 的原因。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4.8,
+         4.8
+        ],
+        "y": [
+         -10,
+         10
+        ],
+        "params": [
+         {
+          "name": "a",
+          "label": "a",
+          "min": -3,
+          "max": 3,
+          "step": 0.25,
+          "value": 1,
+          "slider": true
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "x^2",
+          "color": "muted",
+          "dashed": true
+         },
+         {
+          "type": "function",
+          "expr": "a*x^2",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 1,
+          "y": "a",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": -6,
+          "color": "ink",
+          "label": "(2, −6)",
+          "show": [
+           1
+          ]
+         }
+        ],
+        "readouts": [
+         {
+          "label": "x = 1 時的 y",
+          "expr": "a",
+          "digits": 2
+         },
+         {
+          "label": "x = 2 時的 y",
+          "expr": "4*a",
+          "digits": 2
+         }
+        ]
+       }
+      },
+      "task": "把 a 從 3 慢慢拉到 −3，看它在 0 的前後怎麼變。"
+     },
+     {
+      "text": "如果圖上只給一個別的點，例如 $(2,-6)$，也能找出 $a$。\n\n點在曲線上，表示把它的 $x$ 和 $y$ 代進式子會成立。代進去後，未知的只剩 $a$，解出來是 $-1.5$，曲線果然穿過這一點。$y=ax^2$ 只有 $a$ 一個未知數，所以**一個不是原點的點就夠了**。原點不行，因為不管 $a$ 是多少，曲線都會經過它。",
+      "set": [
+       {
+        "name": "a",
+        "value": -1.5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=ax^2$，代入 $(2,-6)$",
+        "$-6=a\\times2^2$",
+        "$-6=4a$",
+        "$a=-1.5$"
+       ]
+      },
+      "task": "確認曲線穿過 (2, −6)。"
+     },
+     {
+      "text": "換個新情況來預測。圖上有甲、乙、丙三條拋物線，式子是下面三個，但順序打亂了：\n\n$y=-\\frac14x^2$、$y=3x^2$、$y=-2x^2$\n\n先用正負號分方向，再用 $|a|$ 分寬窄。想好再看下一步。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4.8,
+         4.8
+        ],
+        "y": [
+         -10,
+         10
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "3*x^2",
+          "color": "accent"
+         },
+         {
+          "type": "function",
+          "expr": "-2*x^2",
+          "color": "ink"
+         },
+         {
+          "type": "function",
+          "expr": "-0.25*x^2",
+          "color": "muted"
+         },
+         {
+          "type": "text",
+          "x": 2.4,
+          "y": 7,
+          "text": "甲",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2.6,
+          "y": -7,
+          "text": "乙",
+          "color": "ink",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4.1,
+          "y": -2.4,
+          "text": "丙",
+          "color": "muted",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2.8,
+          "y": 7,
+          "text": "甲：y = 3x²",
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.2,
+          "y": -7,
+          "text": "乙：y = −2x²",
+          "color": "ink",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.8,
+          "y": -1.4,
+          "text": "丙：y = −¼x²",
+          "color": "muted",
+          "show": [
+           1
+          ]
+         }
+        ]
+       }
+      },
+      "task": "替甲、乙、丙各配一個式子。"
+     },
+     {
+      "text": "只有甲朝上，所以它的 $a$ 是正的，配 $y=3x^2$。乙和丙都朝下，乙比較窄，$|a|$ 比較大，所以乙是 $y=-2x^2$，丙是 $y=-\\frac14x^2$。\n\n那麼，如果再加一條 $y=-5x^2$，它會朝下，而且比這三條都窄，因為 5 大於 3、2 和 $\\frac14$。**不用描點，光看 $a$ 就知道。**"
+     },
+     {
+      "text": "換你判斷。記得分兩件事看：正負號決定方向，絕對值決定寬窄。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "從 a 看出開口",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "choice",
+          "prompt": "下列哪一條拋物線的開口最窄？",
+          "options": [
+           "$y=2x^2$",
+           "$y=-4x^2$",
+           "$y=\\frac12x^2$",
+           "$y=-x^2$"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "寬窄和開口方向無關。",
+          "explanation": "四個 $|a|$ 分別是 2、4、$\\frac12$、1，最大的是 4，所以 $y=-4x^2$ 最窄。如果直接比 $a$ 的大小，會誤選 $y=2x^2$，但負號只決定開口朝下。"
+         },
+         {
+          "id": "q2",
+          "type": "match",
+          "prompt": "把每個函數配上它的圖形特徵（寬窄都和 $y=x^2$ 比）。",
+          "pairs": [
+           {
+            "left": "$y=3x^2$",
+            "right": "朝上，比較窄"
+           },
+           {
+            "left": "$y=\\frac13x^2$",
+            "right": "朝上，比較寬"
+           },
+           {
+            "left": "$y=-3x^2$",
+            "right": "朝下，比較窄"
+           },
+           {
+            "left": "$y=-\\frac13x^2$",
+            "right": "朝下，比較寬"
+           }
+          ],
+          "hint": "$y=x^2$ 的 $a$ 是 1，拿 $|a|$ 和 1 比。",
+          "explanation": "$a$ 為正時朝上，為負時朝下。$|a|=3$ 大於 1，所以比較窄；$|a|=\\frac13$ 小於 1，所以比較寬。"
+         },
+         {
+          "id": "q3",
+          "type": "blank",
+          "prompt": "拋物線 $y=ax^2$ 通過點 $(3,-18)$，則 $a=$ ___，開口朝 ___（填上或下）。",
+          "blanks": [
+           [
+            "-2",
+            "−2"
+           ],
+           [
+            "下",
+            "朝下",
+            "向下",
+            "下方"
+           ]
+          ],
+          "hint": "把 $x=3$、$y=-18$ 代進式子。",
+          "explanation": "代入得 $-18=a\\times3^2=9a$，所以 $a=-2$。$a$ 是負的，開口朝下。"
+         },
+         {
+          "id": "q4",
+          "type": "choice",
+          "prompt": "為什麼 $y=2x^2$ 的開口比 $y=x^2$ 窄？",
+          "options": [
+           "因為每個點都往 $y$ 軸水平移動 2 格",
+           "因為它的 $x$ 只能取比較小的範圍",
+           "因為同一個 $x$ 的高度變成 2 倍，所以離 $y$ 軸比較近就能到達同樣高度",
+           "因為它的頂點比較低"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "比較兩條曲線到達高度 8 時，各走到哪個 $x$。",
+          "explanation": "$y=2x^2$ 在 $x=\\pm2$ 就到達高度 8，$y=x^2$ 要到約 $\\pm2.83$。圖形並不是平移了固定的 2 格；兩個函數的 $x$ 都能取任何數；頂點也都在 $(0,0)$。"
+         },
+         {
+          "id": "q5",
+          "type": "choice",
+          "prompt": "拋物線 $y=ax^2$ 開口朝下，而且比 $y=2x^2$ 寬。$a$ 可能是多少？",
+          "options": [
+           "$-3$",
+           "$-2$",
+           "$-1$",
+           "$1$"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "兩個條件要同時符合：$a$ 的正負，和 $|a|$ 與 2 的大小。",
+          "explanation": "朝下代表 $a<0$，比較寬代表 $|a|<2$，只有 $-1$ 兩項都符合。$-3$ 更窄，$-2$ 一樣寬，$1$ 雖然比較寬，但開口朝上。"
+         }
+        ]
+       }
+      },
+      "task": "完成五題，答錯的可以直接問我。"
+     }
+    ],
+    "suggestions": [
+     "石頭落下的 y = 5x²，如果在月球上，a 會變大還是變小？",
+     "再給我幾題從圖上的點求 a 的練習",
+     "如果 y = ax² 後面再加一個數，圖形會怎麼變？"
+    ]
+   },
+   "suggestions": [
+    "石頭落下的 y = 5x²，如果在月球上，a 會變大還是變小？",
+    "再給我幾題從圖上的點求 a 的練習",
+    "如果 y = ax² 後面再加一個數，圖形會怎麼變？"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.38123379999999996,
+    "input": 6,
+    "output": 8184,
+    "cacheRead": 145249,
+    "cacheWrite": 23560
+   }
+  },
+  {
+   "question": "理解 h 和 k 如何左右、上下移動圖形，看式子就能讀出頂點與對稱軸，也明白為什麼「x − 3」是往右移。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "y = a(x − h)² + k：把拋物線搬家",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "到目前為止，每一條 $y=ax^2$ 的頂點都在 $(0,0)$。但丟出去的球，最高點通常不在原點。\n\n這一章要做的是**平移**：把整條曲線搬到別處，形狀完全不變。問題是，圖形搬了家，式子要怎麼改？先用最簡單的 $y=x^2$ 來試。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4.8,
+         7.8
+        ],
+        "y": [
+         -2,
+         12
+        ],
+        "params": [
+         {
+          "name": "h",
+          "min": 0,
+          "max": 3,
+          "value": 0
+         },
+         {
+          "name": "k",
+          "min": 0,
+          "max": 3,
+          "value": 0
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "x^2",
+          "color": "muted",
+          "dashed": true,
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "(x-h)^2+k",
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 3.8,
+          "y": 6,
+          "text": "y = x²",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.8,
+          "y": 6,
+          "text": "y = x²",
+          "color": "muted",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 0,
+          "y": 10,
+          "text": "y = x² + 3",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           0,
+           0
+          ],
+          "to": [
+           0,
+           3
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           2,
+           4
+          ],
+          "to": [
+           2,
+           7
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           -2,
+           4
+          ],
+          "to": [
+           -2,
+           7
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": -3.7,
+          "y": 6,
+          "text": "y = x²",
+          "color": "muted",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 6.7,
+          "y": 6,
+          "text": "y = (x − 3)²",
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           0,
+           0
+          ],
+          "to": [
+           3,
+           0
+          ],
+          "color": "ink",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           2,
+           4
+          ],
+          "to": [
+           5,
+           4
+          ],
+          "color": "ink",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": "h",
+          "y": "k",
+          "color": "accent"
+         }
+        ]
+       }
+      },
+      "task": "盯著頂點，等一下看它往哪裡去。"
+     },
+     {
+      "text": "先往上搬。在式子後面加 3，變成 $y=x^2+3$。\n\n這表示先算出原本的高度，最後**每一點都再加 3**。所有點一起升高 3 格，頂點就從 $(0,0)$ 到了 $(0,3)$。同理，減 2 就是整條往下 2 格。",
+      "set": [
+       {
+        "name": "h",
+        "value": 0
+       },
+       {
+        "name": "k",
+        "value": 3
+       }
+      ],
+      "task": "看三支箭頭是不是一樣長。"
+     },
+     {
+      "text": "再往旁邊搬。這次把 3 放進括號：$y=(x-3)^2$。\n\n很多人看到減號就猜往左，結果曲線卻往**右**移了 3 格。\n\n先看頂點就知道原因。平方最小是 0，而 $(x-3)^2$ 要等於 0，$x$ 必須是 3。所以最低點在 $x=3$ 的地方。",
+      "set": [
+       {
+        "name": "h",
+        "value": 3
+       },
+       {
+        "name": "k",
+        "value": 0
+       }
+      ],
+      "task": "確認頂點停在 x = 3。"
+     },
+     {
+      "text": "頂點到了右邊，其他點也是嗎？把兩個式子的值排在一起看。\n\n例如 $x=5$：上一列是 $5^2=25$，下一列是 $(5-3)^2=4$。先減 3，再平方。",
+      "scene": {
+       "kind": "sketch",
+       "sketch": {
+        "title": "同一串數，晚 3 格出現",
+        "alt": "兩列數值對照，x 平方的值在 x 減 3 的平方那一列往右 3 格出現",
+        "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"card hot\" data-step=\"1\" x=\"419\" y=\"326\" width=\"52\" height=\"40\" rx=\"10\"/><text class=\"term\" x=\"85\" y=\"105\" text-anchor=\"middle\">x</text><path class=\"line\" d=\"M40 130H740\"/><text class=\"term\" x=\"190\" y=\"105\" text-anchor=\"middle\">0</text><text class=\"term\" x=\"275\" y=\"105\" text-anchor=\"middle\">1</text><text class=\"term\" x=\"360\" y=\"105\" text-anchor=\"middle\">2</text><text class=\"term\" x=\"445\" y=\"105\" text-anchor=\"middle\">3</text><text class=\"term\" x=\"530\" y=\"105\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"615\" y=\"105\" text-anchor=\"middle\">5</text><text class=\"term\" x=\"700\" y=\"105\" text-anchor=\"middle\">6</text><text class=\"term\" x=\"85\" y=\"190\" text-anchor=\"middle\">x²</text><text class=\"term\" x=\"190\" y=\"190\" text-anchor=\"middle\">0</text><text class=\"term\" x=\"275\" y=\"190\" text-anchor=\"middle\">1</text><text class=\"term\" x=\"360\" y=\"190\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"445\" y=\"190\" text-anchor=\"middle\">9</text><text class=\"term\" x=\"530\" y=\"190\" text-anchor=\"middle\">16</text><text class=\"term\" x=\"615\" y=\"190\" text-anchor=\"middle\">25</text><text class=\"term\" x=\"700\" y=\"190\" text-anchor=\"middle\">36</text><text class=\"term\" x=\"85\" y=\"351\" text-anchor=\"middle\">(x − 3)²</text><text class=\"term\" x=\"190\" y=\"351\" text-anchor=\"middle\">9</text><text class=\"term\" x=\"275\" y=\"351\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"360\" y=\"351\" text-anchor=\"middle\">1</text><text class=\"term\" x=\"445\" y=\"351\" text-anchor=\"middle\">0</text><text class=\"term\" x=\"530\" y=\"351\" text-anchor=\"middle\">1</text><text class=\"term\" x=\"615\" y=\"351\" text-anchor=\"middle\">4</text><text class=\"term\" x=\"700\" y=\"351\" text-anchor=\"middle\">9</text><g data-step=\"1\"><text class=\"note\" x=\"445\" y=\"396\" text-anchor=\"middle\">x 到 3，括號才是 0</text></g><g data-step=\"2\"><path class=\"line arrow\" d=\"M196 204L436 320\"/><path class=\"line arrow\" d=\"M281 204L521 330\"/><path class=\"line arrow\" d=\"M366 204L606 330\"/><path class=\"line arrow\" d=\"M451 204L691 330\"/><text class=\"note\" x=\"660\" y=\"250\" text-anchor=\"middle\">每個值都往右 3 格</text></g></svg>"
+       }
+      },
+      "task": "比較兩列數字，找出相同的一段。"
+     },
+     {
+      "text": "用落下的石頭來想。碼錶已經按下，但你**晚了 3 秒才放手**。碼錶顯示 $x$ 秒時，石頭只落了 $x-3$ 秒，距離就是 $5(x-3)^2$ 公尺。\n\n所以碼錶走到 3，石頭才剛要開始。減號的意思是「晚開始」，而晚，在圖上就是往右。不過這個比喻只適用於 $x\\ge3$，放手前石頭並沒有在動。"
+     },
+     {
+      "text": "其他的值也一樣。原本在 $x=2$ 的 4，現在要到 $x=5$ 才出現，因為括號會先扣掉 3，得多給 3 才能讓括號裡變回 2。\n\n每個高度都往右 3 格出現，整條曲線就往右移了 3 格。**括號外的數改的是高度，括號內的數改的是「走到哪裡才有這個高度」。**"
+     },
+     {
+      "text": "兩個動作可以一起做：$y=(x-3)^2+2$ 先往右 3，再往上 2，頂點在 $(3,2)$。\n\n通過頂點的這條直立線叫**對稱軸**，沿著它對摺，左右兩邊會完全重合。線上每一點的 $x$ 都是 3，所以它的式子就是 $x=3$。寫答案時要寫成 $x=3$，不能只寫 3。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -6.5,
+         7.5
+        ],
+        "y": [
+         -6,
+         12
+        ],
+        "params": [
+         {
+          "name": "a",
+          "min": -3,
+          "max": 3,
+          "value": 1
+         },
+         {
+          "name": "h",
+          "label": "h",
+          "min": -4,
+          "max": 4,
+          "step": 1,
+          "value": 3,
+          "slider": true
+         },
+         {
+          "name": "k",
+          "label": "k",
+          "min": -4,
+          "max": 6,
+          "step": 1,
+          "value": 2,
+          "slider": true
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "a*(x-h)^2+k",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "h",
+           -6
+          ],
+          "to": [
+           "h",
+           12
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "h-1",
+          "y": "a+k",
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "h+1",
+          "y": "a+k",
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "h",
+          "y": "k",
+          "color": "accent",
+          "label": "頂點"
+         }
+        ],
+        "readouts": [
+         {
+          "label": "a",
+          "expr": "a",
+          "digits": 0
+         },
+         {
+          "label": "頂點的 x",
+          "expr": "h",
+          "digits": 0
+         },
+         {
+          "label": "頂點的 y",
+          "expr": "k",
+          "digits": 0
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$y=(x-3)^2+2$",
+        "頂點 $(3,2)$，對稱軸 $x=3$"
+       ]
+      },
+      "task": "先找頂點和虛線，再拉動 h、k 看它們跟著走。"
+     },
+     {
+      "text": "換成 $y=(x+2)^2+1$。括號裡是加號，頂點的 $x$ 是多少？\n\n不用背口訣，問同一個問題就好：**括號什麼時候是 0？** $x+2=0$，所以 $x=-2$，曲線往左移 2 格。也可以把 $x+2$ 寫成 $x-(-2)$，同樣讀出 $h=-2$。\n\n最常見的失誤，就是把頂點寫成 $(2,1)$。括號外的 $+1$ 則照著讀，不必變號。",
+      "set": [
+       {
+        "name": "a",
+        "value": 1
+       },
+       {
+        "name": "h",
+        "value": -2
+       },
+       {
+        "name": "k",
+        "value": 1
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=(x+2)^2+1$",
+        "$x+2=0\\ \\Rightarrow\\ x=-2$",
+        "頂點 $(-2,1)$，對稱軸 $x=-2$"
+       ]
+      },
+      "task": "看頂點是不是到了 y 軸的左邊。"
+     },
+     {
+      "text": "最後把上一章的 $a$ 放回來：$y=-2(x-1)^2+4$。這種 $y=a(x-h)^2+k$ 的寫法叫**頂點式**，因為頂點 $(h,k)$ 可以直接讀出來。\n\n三個數各管一件事：$a$ 管開口方向和寬窄，$h$ 管左右，$k$ 管上下。而 $a$ 不會動到頂點，因為 $x=1$ 時括號是 0，乘以 $-2$ 還是 0，只留下 4。",
+      "set": [
+       {
+        "name": "a",
+        "value": -2
+       },
+       {
+        "name": "h",
+        "value": 1
+       },
+       {
+        "name": "k",
+        "value": 4
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=-2(x-1)^2+4$",
+        "開口朝下，比 $y=x^2$ 窄",
+        "頂點 $(1,4)$，對稱軸 $x=1$"
+       ]
+      },
+      "task": "拉動 h、k，確認曲線的形狀始終不變。"
+     },
+     {
+      "text": "反過來，看圖也能寫出式子。已知頂點是 $(2,-3)$，曲線又經過 $(4,5)$。\n\n頂點先給了 $h$ 和 $k$，式子就是 $y=a(x-2)^2-3$，只剩 $a$ 不知道。和上一章一樣，把另一個點代進去，就能解出 $a=2$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -6.5,
+         6.5
+        ],
+        "y": [
+         -5,
+         12
+        ],
+        "params": [
+         {
+          "name": "h",
+          "min": -3,
+          "max": 2,
+          "value": 2
+         },
+         {
+          "name": "k",
+          "min": -3,
+          "max": 1,
+          "value": -3
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "2*(x-2)^2-3",
+          "color": "muted",
+          "dashed": true,
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "2*(x-h)^2+k",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 4,
+          "y": 5,
+          "color": "ink",
+          "label": "(4, 5)",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": -3,
+          "color": "accent",
+          "label": "(2, −3)"
+         },
+         {
+          "type": "vector",
+          "from": [
+           2,
+           -3
+          ],
+          "to": [
+           -3,
+           -3
+          ],
+          "color": "ink",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           -3,
+           -3
+          ],
+          "to": [
+           -3,
+           1
+          ],
+          "color": "ink",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": "h",
+          "y": "k",
+          "color": "accent"
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$y=a(x-2)^2-3$，代入 $(4,5)$",
+        "$5=a\\times2^2-3$",
+        "$8=4a$",
+        "$a=2$",
+        "$y=2(x-2)^2-3$"
+       ]
+      },
+      "task": "對照圖上的兩個點和上方的算式。"
+     },
+     {
+      "text": "所以，如果把這條 $y=2(x-2)^2-3$ 往左搬 5 格，再往上搬 4 格，新的式子是什麼？\n\n不用追著每個點跑，**只搬頂點就好**：$2-5=-3$，$-3+4=1$，新頂點是 $(-3,1)$。形狀沒變，$a$ 還是 2，所以是 $y=2(x+3)^2+1$。",
+      "set": [
+       {
+        "name": "h",
+        "value": -3
+       },
+       {
+        "name": "k",
+        "value": 1
+       }
+      ],
+      "board": {
+       "lines": [
+        "頂點：$(2-5,\\ -3+4)=(-3,1)$",
+        "$y=2(x+3)^2+1$"
+       ]
+      },
+      "task": "沿著箭頭看頂點搬家的路線。"
+     },
+     {
+      "text": "換你讀式子。遇到括號就問自己：它什麼時候等於 0？",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "讀出頂點與對稱軸",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "blank",
+          "prompt": "拋物線 $y=3(x+4)^2-5$ 的頂點是（___ , ___），對稱軸是 $x=$ ___。",
+          "blanks": [
+           [
+            "-4",
+            "−4"
+           ],
+           [
+            "-5",
+            "−5"
+           ],
+           [
+            "-4",
+            "−4"
+           ]
+          ],
+          "hint": "先找出讓 $x+4=0$ 的 $x$。",
+          "explanation": "$x+4=0$ 時 $x=-4$，這時 $y=-5$，所以頂點是 $(-4,-5)$，對稱軸是 $x=-4$。括號外的 $-5$ 直接讀，不變號。"
+         },
+         {
+          "id": "q2",
+          "type": "choice",
+          "prompt": "把 $y=-x^2$ 的圖形往右移 2 格，再往上移 6 格，會得到哪一個函數？",
+          "options": [
+           "$y=-(x+2)^2+6$",
+           "$y=-(x-2)^2+6$",
+           "$y=(x-2)^2+6$",
+           "$y=-(x-6)^2+2$"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "先寫出新頂點，再想 $a$ 有沒有變。",
+          "explanation": "頂點從 $(0,0)$ 移到 $(2,6)$，$a$ 仍是 $-1$，所以是 $y=-(x-2)^2+6$。$(x+2)$ 是往左移；少了負號會變成開口朝上；最後一個把左右和上下弄反了。"
+         },
+         {
+          "id": "q3",
+          "type": "choice",
+          "prompt": "為什麼 $y=(x-3)^2$ 的圖形是把 $y=x^2$ 往右移，而不是往左？",
+          "options": [
+           "因為平方會把負號變成正號",
+           "因為每個 $y$ 值都減少了 3",
+           "因為 $x$ 要比原本多 3，括號裡的值才會和原本一樣",
+           "因為 $x$ 只能取大於 3 的數"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "兩個式子要得到同一個高度，例如 4，各需要什麼 $x$？",
+          "explanation": "括號會先扣掉 3，所以要多給 3 才會得到同樣的高度，每個點因此都在右邊 3 格。每個 $y$ 減 3 是 $y=x^2-3$，那是往下移；$x$ 則可以是任何數。"
+         },
+         {
+          "id": "q4",
+          "type": "choice",
+          "prompt": "關於 $y=-2(x+1)^2+8$，哪些敘述正確？（可複選）",
+          "options": [
+           "開口朝下",
+           "頂點是 $(1,8)$",
+           "最高點的高度是 8",
+           "對稱軸是 $x=-1$"
+          ],
+          "answer": [
+           0,
+           2,
+           3
+          ],
+          "hint": "先寫出頂點，再看開口方向。",
+          "explanation": "$a=-2$，開口朝下。$x+1=0$ 時 $x=-1$，所以頂點是 $(-1,8)$，不是 $(1,8)$。朝下時頂點就是最高點，高度是 8。"
+         },
+         {
+          "id": "q5",
+          "type": "short",
+          "prompt": "一條拋物線的頂點是 $(1,2)$，且通過 $(3,-10)$。寫成 $y=a(x-1)^2+2$ 時，$a$ 是多少？",
+          "accept": [
+           "-3",
+           "−3",
+           "a=-3"
+          ],
+          "hint": "把 $x=3$、$y=-10$ 代進去。",
+          "explanation": "$-10=a\\times(3-1)^2+2$，所以 $-12=4a$，$a=-3$。頂點在上、另一點在下，開口朝下，和負的 $a$ 相符。"
+         }
+        ]
+       }
+      },
+      "task": "完成五題，答錯的可以直接問我。"
+     }
+    ],
+    "suggestions": [
+     "如果式子是 y = x² − 6x + 11，要怎麼看出頂點？",
+     "先左右移再上下移，和反過來的順序，結果一樣嗎？",
+     "再給我幾題由頂點和一點求式子的練習"
+    ]
+   },
+   "suggestions": [
+    "如果式子是 y = x² − 6x + 11，要怎麼看出頂點？",
+    "先左右移再上下移，和反過來的順序，結果一樣嗎？",
+    "再給我幾題由頂點和一點求式子的練習"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.4221922,
+    "input": 4,
+    "output": 14753,
+    "cacheRead": 84661,
+    "cacheWrite": 13773
+   }
+  },
+  {
+   "question": "能用拼正方形的想法，把 y = ax² + bx + c 改寫成頂點式，並自己推出對稱軸 x = −b/(2a)。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "配方法：從一般式找出頂點",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "看到 $y=(x+3)^2+2$，你能立刻讀出頂點。但如果寫成 $y=x^2+6x+11$ 呢？這種展開的樣子叫**一般式**，頂點藏起來了。\n\n先看有 $x$ 的部分 $x^2+6x$，把它畫成面積：一塊邊長 $x$ 的正方形，旁邊接一塊寬 6、高 $x$ 的長方形。",
+      "scene": {
+       "kind": "sketch",
+       "sketch": {
+        "title": "把 x² + 6x 拼成正方形",
+        "alt": "正方形旁的長方形切成兩半，分別貼到上方和右方，只缺一個小角落",
+        "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"card\" x=\"60\" y=\"150\" width=\"150\" height=\"150\"/><rect class=\"soft\" x=\"210\" y=\"150\" width=\"120\" height=\"150\"/><path class=\"line\" d=\"M210 150H330V300H210\"/><text class=\"term\" x=\"135\" y=\"230\" text-anchor=\"middle\">x²</text><g data-step=\"0\"><text class=\"gloss\" x=\"135\" y=\"326\" text-anchor=\"middle\">寬 x</text><text class=\"gloss\" x=\"270\" y=\"326\" text-anchor=\"middle\">寬 6</text><text class=\"gloss\" x=\"45\" y=\"230\" text-anchor=\"end\">x</text></g><g data-step=\"0-0\"><text class=\"term\" x=\"270\" y=\"230\" text-anchor=\"middle\">6x</text></g><g data-step=\"1\"><path class=\"line dash hot\" d=\"M270 136V312\"/><text class=\"term\" x=\"240\" y=\"230\" text-anchor=\"middle\">3x</text><text class=\"term\" x=\"300\" y=\"230\" text-anchor=\"middle\">3x</text><text class=\"note\" x=\"270\" y=\"124\" text-anchor=\"middle\">切成兩半</text></g><g data-step=\"2\"><path class=\"line arrow\" d=\"M350 225H440\"/><rect class=\"card\" x=\"490\" y=\"190\" width=\"150\" height=\"150\"/><rect class=\"soft\" x=\"490\" y=\"130\" width=\"150\" height=\"60\"/><rect class=\"soft\" x=\"640\" y=\"190\" width=\"60\" height=\"150\"/><path class=\"line\" d=\"M490 190V130H640V190M640 190H700V340H640\"/><text class=\"term\" x=\"565\" y=\"270\" text-anchor=\"middle\">x²</text><text class=\"term\" x=\"565\" y=\"165\" text-anchor=\"middle\">3x</text><text class=\"term\" x=\"670\" y=\"270\" text-anchor=\"middle\">3x</text></g><g data-step=\"3\"><rect class=\"line dash hot\" x=\"640\" y=\"130\" width=\"60\" height=\"60\"/><text class=\"term\" x=\"670\" y=\"166\" text-anchor=\"middle\">9</text><text class=\"note\" x=\"670\" y=\"116\" text-anchor=\"middle\">缺 3 × 3</text><path class=\"line arrows\" d=\"M490 362H700\"/><text class=\"gloss\" x=\"595\" y=\"386\" text-anchor=\"middle\">x + 3</text></g><g data-step=\"4\"><text class=\"big hot\" x=\"400\" y=\"436\" text-anchor=\"middle\">x² + 6x = (x + 3)² − 9</text></g></svg>"
+       }
+      },
+      "task": "確認兩塊面積加起來就是 x² + 6x。"
+     },
+     {
+      "text": "我們想要的是 $(x+\\text{某數})^2$，也就是一整塊正方形。現在長方形全在右邊，太寬了。\n\n正方形的兩邊要一樣長，所以右邊和上方得加得一樣多。於是把寬 6 的長方形**切成兩半**，各寬 3。這就是配方法要「取一半」的原因。",
+      "task": "看切線落在哪裡。"
+     },
+     {
+      "text": "一半留在右邊，另一半轉個方向，貼到上方。面積沒有改變，還是 $x^2+6x$。\n\n這個形狀你看過：第 1 章正方形長大時多出來的 L 形，也是上方一條、右邊一條，再加一個角落。這次還少了什麼？",
+      "task": "找出右圖離完整正方形還差哪一塊。"
+     },
+     {
+      "text": "只缺右上角。它的寬和高都是剛才切出來的 3，所以要補的面積是 $3^2=9$。\n\n補上之後，整塊就是邊長 $x+3$ 的正方形：$x^2+6x+9=(x+3)^2$。**要補的數，就是 $x$ 係數的一半再平方。**（係數是乘在 $x$ 前面的數，這裡是 6。）",
+      "task": "看補上的角落有多大。"
+     },
+     {
+      "text": "但原式沒有這個 9，是我們自己加的。為了不改變原本的值，**加了多少，就要減回多少**。\n\n代一個數驗算：$x=1$ 時，左邊是 $1+6=7$，右邊是 $4^2-9=7$，相等。這個補成正方形再扣回的做法，叫**配方法**。",
+      "task": "看下方的等式，點出 −9 是哪一塊。"
+     },
+     {
+      "text": "回到 $y=x^2+6x+11$。常數 11 先放在旁邊，把 $x^2+6x$ 配成正方形，最後再合併 $-9+11=2$。\n\n得到 $y=(x+3)^2+2$，頂點是 $(-3,2)$。函數還是同一個，只是換了一種能讀出頂點的寫法。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -7,
+         7
+        ],
+        "y": [
+         -7,
+         12
+        ],
+        "params": [
+         {
+          "name": "a",
+          "min": 1,
+          "max": 2,
+          "value": 1
+         },
+         {
+          "name": "h",
+          "min": -3,
+          "max": 3,
+          "value": -3
+         },
+         {
+          "name": "k",
+          "min": -5,
+          "max": 2,
+          "value": 2
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "a*(x-h)^2+k",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "h",
+           -7
+          ],
+          "to": [
+           "h",
+           12
+          ],
+          "dashed": true,
+          "color": "muted",
+          "show": [
+           0,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": "h",
+          "y": "k",
+          "color": "accent",
+          "label": "頂點",
+          "show": [
+           0,
+           1
+          ]
+         },
+         {
+          "type": "segment",
+          "from": [
+           3,
+           -7
+          ],
+          "to": [
+           3,
+           12
+          ],
+          "dashed": true,
+          "color": "muted",
+          "show": [
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": -5,
+          "color": "accent",
+          "label": "頂點",
+          "show": [
+           3
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$y=x^2+6x+11$",
+        "$=(x^2+6x+9)-9+11$",
+        "$=(x+3)^2+2$"
+       ]
+      },
+      "task": "對照算式最後一行和圖上的頂點。"
+     },
+     {
+      "text": "換成減號：$y=x^2-4x+1$。$-4$ 的一半是 $-2$，平方後是 4。\n\n括號裡放的是那個一半，連同它的負號，所以是 $(x-2)^2$。而補上的數一定是正的，因為它是平方。",
+      "set": [
+       {
+        "name": "a",
+        "value": 1
+       },
+       {
+        "name": "h",
+        "value": 2
+       },
+       {
+        "name": "k",
+        "value": -3
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=x^2-4x+1$",
+        "$=(x^2-4x+4)-4+1$",
+        "$=(x-2)^2-3$"
+       ]
+      },
+      "task": "確認頂點移到了 (2, −3)。"
+     },
+     {
+      "text": "如果 $x^2$ 前面不是 1，例如 $y=2x^2-12x+13$，剛才的拼圖就不能直接用，因為現在有兩塊 $x^2$。\n\n所以先從前兩項**提出 2**，讓括號裡只剩一塊 $x^2$。注意 $-12x$ 也要除以 2，變成 $-6x$。常數 13 留在外面，不用除。",
+      "set": [
+       {
+        "name": "a",
+        "value": 2
+       },
+       {
+        "name": "h",
+        "value": 3
+       },
+       {
+        "name": "k",
+        "value": -5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=2x^2-12x+13$",
+        "$=2(x^2-6x)+13$"
+       ]
+      },
+      "task": "把 2 乘回去，檢查有沒有變回原式。"
+     },
+     {
+      "text": "括號裡照舊做：$-6$ 的一半是 $-3$，平方是 9，先加 9 再減 9。\n\n陷阱在下一步。$-9$ 是在括號裡，外面還乘著 2，所以搬出來時要變成 $2\\times(-9)=-18$，**不是 $-9$**。用圖來想：有兩塊正方形，每塊都補了一個 9，當然要扣回 18。",
+      "set": [
+       {
+        "name": "a",
+        "value": 2
+       },
+       {
+        "name": "h",
+        "value": 3
+       },
+       {
+        "name": "k",
+        "value": -5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=2(x^2-6x)+13$",
+        "$=2(x^2-6x+9-9)+13$",
+        "$=2(x-3)^2-18+13$",
+        "$=2(x-3)^2-5$"
+       ]
+      },
+      "task": "找出 −9 在哪一行變成 −18。"
+     },
+     {
+      "text": "每次都重算有點累。把數字換成 $a$、$b$、$c$ 算一次，就能得到適用於所有二次函數的結果。\n\n做法完全相同。提出 $a$ 後，$x$ 的係數從 $b$ 變成 $\\frac{b}{a}$；再取一半，就是 $\\frac{b}{2a}$。所以分母的 $2a$ 是這樣來的：**$a$ 是提出來的，2 是切兩半的**。",
+      "scene": {
+       "kind": "compare",
+       "compare": {
+        "title": "同一套步驟，左邊用數字，右邊用字母",
+        "columns": [
+         {
+          "id": "num",
+          "title": "$y=2x^2-12x+13$"
+         },
+         {
+          "id": "gen",
+          "title": "$y=ax^2+bx+c$"
+         }
+        ],
+        "rows": [
+         {
+          "id": "r1",
+          "label": "提出 $a$",
+          "cells": [
+           "$2(x^2-6x)+13$",
+           "$a\\left(x^2+\\frac{b}{a}x\\right)+c$"
+          ]
+         },
+         {
+          "id": "r2",
+          "label": "$x$ 係數的一半",
+          "cells": [
+           "$-3$",
+           "$\\frac{b}{2a}$"
+          ]
+         },
+         {
+          "id": "r3",
+          "label": "配成正方形",
+          "cells": [
+           "$2(x-3)^2-18+13$",
+           "$a\\left(x+\\frac{b}{2a}\\right)^2-\\frac{b^2}{4a}+c$"
+          ]
+         },
+         {
+          "id": "r4",
+          "label": "對稱軸",
+          "cells": [
+           "$x=3$",
+           "$x=-\\frac{b}{2a}$"
+          ]
+         }
+        ]
+       }
+      },
+      "reveal": [
+       "r1",
+       "r2"
+      ],
+      "task": "一列一列左右對照，右邊只是把數字換成字母。"
+     },
+     {
+      "text": "接著補上一半的平方，再扣回來。扣的時候要乘上外面的 $a$：\n\n$$a\\times\\left(\\frac{b}{2a}\\right)^2=\\frac{b^2}{4a}$$\n\n這和左邊的 $2\\times9=18$ 是同一件事。這串式子不用背，我們真正要看的是括號。",
+      "reveal": [
+       "r3"
+      ],
+      "focus": [
+       "r3"
+      ]
+     },
+     {
+      "text": "用上一章的問題：**括號什麼時候是 0？** $x+\\frac{b}{2a}=0$，所以 $x=-\\frac{b}{2a}$。這就是對稱軸，也是頂點的 $x$。\n\n用左邊驗算：$a=2$、$b=-12$，$-\\frac{-12}{2\\times2}=3$，沒錯。最容易漏掉的是最前面的負號，它來自括號裡的加號。",
+      "reveal": [
+       "r4"
+      ],
+      "focus": [
+       "r4"
+      ]
+     },
+     {
+      "text": "有了它，找頂點就快多了。以 $y=-x^2+8x-10$ 為例，$a=-1$、$b=8$，先算出 $x=4$。\n\n頂點的 $y$ 不用另外背公式。頂點就在曲線上，**把 $x=4$ 代回原式**就是它的高度：6。代入時小心，$-4^2$ 在這裡是先平方再加負號，等於 $-16$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -1.5,
+         9.5
+        ],
+        "y": [
+         -12,
+         11
+        ],
+        "params": [
+         {
+          "name": "c",
+          "min": -10,
+          "max": -7,
+          "value": -10
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "-x^2+8*x-10",
+          "color": "muted",
+          "dashed": true,
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "-x^2+8*x+c",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           4,
+           -12
+          ],
+          "to": [
+           4,
+           11
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "vector",
+          "from": [
+           4,
+           6
+          ],
+          "to": [
+           4,
+           9
+          ],
+          "color": "ink",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 4,
+          "y": "16+c",
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 5.4,
+          "y": 7.2,
+          "text": "(4, 6)",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 5.4,
+          "y": 9.8,
+          "text": "(4, 9)",
+          "color": "accent",
+          "show": [
+           1
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$x=-\\dfrac{8}{2\\times(-1)}=4$",
+        "$y=-4^2+8\\times4-10=6$",
+        "頂點 $(4,6)$"
+       ]
+      },
+      "task": "先找對稱軸，再沿著它找到頂點的高度。"
+     },
+     {
+      "text": "所以，如果只把常數從 $-10$ 改成 $-7$，頂點會到哪裡？先想想，不用重新配方。\n\n對稱軸 $x=-\\frac{b}{2a}$ 裡沒有 $c$，所以還是 $x=4$。每一點都多了 3，整條往上 3 格，頂點變成 $(4,9)$。**改 $c$ 只會上下移，不會左右移。**",
+      "set": [
+       {
+        "name": "c",
+        "value": -7
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=-x^2+8x-7$",
+        "對稱軸仍是 $x=4$",
+        "頂點：$(4,\\ 6+3)=(4,9)$"
+       ]
+      },
+      "task": "比較新舊兩條曲線的對稱軸。"
+     },
+     {
+      "text": "換你配方。序號亂掉時，就回想那個缺角的正方形：取一半，補上角落，再扣回來。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "配方與找頂點",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "blank",
+          "prompt": "填空，讓等式成立：$x^2+10x+$ ___ $=(x+$ ___ $)^2$",
+          "blanks": [
+           [
+            "25"
+           ],
+           [
+            "5"
+           ]
+          ],
+          "hint": "先取 10 的一半。",
+          "explanation": "10 的一半是 5，所以正方形的邊長是 $x+5$，要補的角落是 $5^2=25$。"
+         },
+         {
+          "id": "q2",
+          "type": "choice",
+          "prompt": "把 $y=2x^2+8x+3$ 寫成頂點式，是哪一個？",
+          "options": [
+           "$y=2(x+2)^2-1$",
+           "$y=2(x+4)^2-29$",
+           "$y=2(x+2)^2-5$",
+           "$y=2(x-2)^2-5$"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "先從前兩項提出 2，扣回去的數也要乘以 2。",
+          "explanation": "$2(x^2+4x)+3=2(x^2+4x+4-4)+3=2(x+2)^2-8+3=2(x+2)^2-5$。得到 $-1$ 是忘了把 $-4$ 乘以 2；寫成 $x+4$ 是提出 2 後忘了再取一半；寫成 $x-2$ 則是號錯了。"
+         },
+         {
+          "id": "q3",
+          "type": "short",
+          "prompt": "二次函數 $y=-3x^2+12x-5$ 的對稱軸是 $x$ 等於多少？",
+          "accept": [
+           "2",
+           "x=2"
+          ],
+          "hint": "$a=-3$，$b=12$。",
+          "explanation": "$x=-\\frac{12}{2\\times(-3)}=-\\frac{12}{-6}=2$。如果得到 $-2$，是漏了其中一個負號。"
+         },
+         {
+          "id": "q4",
+          "type": "blank",
+          "prompt": "二次函數 $y=x^2-8x+10$ 的頂點是（___ , ___）。",
+          "blanks": [
+           [
+            "4"
+           ],
+           [
+            "-6",
+            "−6"
+           ]
+          ],
+          "hint": "先找頂點的 $x$，再代回原式。",
+          "explanation": "$x^2-8x+10=(x-4)^2-16+10=(x-4)^2-6$，頂點是 $(4,-6)$。也可以用 $x=-\\frac{-8}{2}=4$，再代入得 $16-32+10=-6$。"
+         },
+         {
+          "id": "q5",
+          "type": "choice",
+          "prompt": "小明這樣配方：\n\n① $y=3x^2-6x+7$\n\n② $=3(x^2-2x)+7$\n\n③ $=3(x^2-2x+1)-1+7$\n\n④ $=3(x-1)^2+6$\n\n他第一次出錯是在哪一行？",
+          "options": [
+           "②，7 也應該除以 3",
+           "③，應該補 4，不是補 1",
+           "③，應該扣回 3，不是扣回 1",
+           "④，括號應該是 $x+1$"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "代 $x=0$ 進每一行，看從哪一行開始不等於 7。",
+          "explanation": "括號裡加 1，外面乘著 3，實際上多加了 3，所以要扣回 3。正確結果是 $3(x-1)^2+4$。代 $x=0$：② 得 7，③ 卻得 $3-1+7=9$，就是從這裡開始錯的。"
+         }
+        ]
+       }
+      },
+      "task": "完成五題，答錯的可以直接問我。"
+     }
+    ],
+    "suggestions": [
+     "x 的係數是奇數時，例如 y = x² + 5x + 1，要怎麼配方？",
+     "a 是負數時，完整配方一次給我看",
+     "改變 b 的時候，頂點會怎麼移動？"
+    ]
+   },
+   "suggestions": [
+    "x 的係數是奇數時，例如 y = x² + 5x + 1，要怎麼配方？",
+    "a 是負數時，完整配方一次給我看",
+    "改變 b 的時候，頂點會怎麼移動？"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.42648280000000005,
+    "input": 4,
+    "output": 14381,
+    "cacheRead": 98434,
+    "cacheWrite": 14895
+   }
+  },
+  {
+   "question": "把解方程式 ax² + bx + c = 0 看成找拋物線碰到 x 軸的位置，並用 b² − 4ac 判斷交點有兩個、一個或沒有。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "與 x 軸的交點：根與判別式",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "球什麼時候落地？把地面當成 $x$ 軸，就是在問拋物線哪裡碰到 $x$ 軸。\n\n$x$ 軸上每一點的高度都是 0。所以要找 $y=x^2-6x+5$ 和 $x$ 軸的交點，就讓 $y=0$，變成方程式 $x^2-6x+5=0$。\n\n圖上的交點在 $x=1$ 和 $x=5$，它們就是方程式的解，也叫**根**。代入驗算：$1-6+5=0$，$25-30+5=0$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -1.5,
+         7.5
+        ],
+        "y": [
+         -5.5,
+         9
+        ],
+        "params": [
+         {
+          "name": "k",
+          "min": -4,
+          "max": 2,
+          "value": -4
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "(x-3)^2+k",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           3,
+           -4
+          ],
+          "to": [
+           3,
+           0
+          ],
+          "dashed": true,
+          "color": "muted",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           3,
+           0
+          ],
+          "to": [
+           1,
+           0
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "vector",
+          "from": [
+           3,
+           0
+          ],
+          "to": [
+           5,
+           0
+          ],
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2.1,
+          "y": 0.8,
+          "text": "2 格",
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.9,
+          "y": 0.8,
+          "text": "2 格",
+          "color": "ink",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": "k",
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "3-sqrt(max(-k,0))",
+          "y": 0,
+          "color": "accent",
+          "show": [
+           0,
+           4
+          ]
+         },
+         {
+          "type": "point",
+          "x": "3+sqrt(max(-k,0))",
+          "y": 0,
+          "color": "accent",
+          "show": [
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      },
+      "task": "找出曲線碰到 x 軸的兩個地方。"
+     },
+     {
+      "text": "不看圖，要怎麼算出來？先配方：$y=(x-3)^2-4$，頂點在 $x$ 軸下方 4 格。\n\n要回到高度 0，平方部分必須剛好補上 4，也就是 $(x-3)^2=4$。平方是 4 的數有 2 和 $-2$，所以**從對稱軸往左、往右各走 2 格**。\n\n開根號時只寫 $+2$，就會漏掉左邊的交點。",
+      "set": [
+       {
+        "name": "k",
+        "value": -4
+       }
+      ],
+      "board": {
+       "lines": [
+        "$(x-3)^2-4=0$",
+        "$(x-3)^2=4$",
+        "$x-3=\\pm2$",
+        "$x=5\\ \\text{或}\\ 1$"
+       ]
+      },
+      "task": "對照 ±2 和圖上左右兩支箭頭。"
+     },
+     {
+      "text": "同一個式子也能**因式分解**，也就是拆成相乘：$x^2-6x+5=(x-1)(x-5)$。兩數相乘是 0，表示至少有一個是 0，所以 $x=1$ 或 $x=5$。\n\n這種寫法把交點直接寫在括號裡，叫**交點式**。兩個交點到對稱軸一樣遠，所以正中間 $\\frac{1+5}{2}=3$ 就是對稱軸。",
+      "set": [
+       {
+        "name": "k",
+        "value": -4
+       }
+      ],
+      "board": {
+       "lines": [
+        "$x^2-6x+5=0$",
+        "$(x-1)(x-5)=0$",
+        "$x=1\\ \\text{或}\\ 5$"
+       ]
+      },
+      "task": "看兩個括號各自在哪個 x 變成 0。"
+     },
+     {
+      "text": "把常數改成 7：$y=x^2-6x+7=(x-3)^2-2$。頂點變高，只在軸下方 2 格。\n\n這次 $(x-3)^2=2$，所以左右各走 $\\sqrt2$，約 1.41 格。答案不是整數，很難用分解猜出來，**但配方法照樣能算**。",
+      "set": [
+       {
+        "name": "k",
+        "value": -2
+       }
+      ],
+      "board": {
+       "lines": [
+        "$(x-3)^2=2$",
+        "$x=3\\pm\\sqrt2$",
+        "$x\\approx4.41\\ \\text{或}\\ 1.59$"
+       ]
+      },
+      "task": "頂點上升時，看兩個交點怎麼移動。"
+     },
+     {
+      "text": "再往上，常數改成 9：$y=x^2-6x+9=(x-3)^2$。頂點剛好在 $x$ 軸上。\n\n這時左右都走 0 格，兩個交點合在一起，只剩 $x=3$。這種根叫**重根**。曲線只是輕輕碰到軸，沒有穿過去。",
+      "set": [
+       {
+        "name": "k",
+        "value": 0
+       }
+      ],
+      "board": {
+       "lines": [
+        "$(x-3)^2=0$",
+        "$x=3$（重根）"
+       ]
+      },
+      "task": "確認頂點和交點是同一點。"
+     },
+     {
+      "text": "常數再改成 11，就是上一章配方的模樣：$y=(x-3)^2+2$。頂點在軸上方，開口又朝上，曲線永遠碰不到 $x$ 軸。\n\n算式也說了同一件事：$(x-3)^2=-2$，但平方不會是負數，所以**沒有實數根**。實數就是數線上找得到的數。\n\n三種情況到齊了。決定答案的，是平方等於的那個數：正的、剩 0、還是負的。",
+      "set": [
+       {
+        "name": "k",
+        "value": 2
+       }
+      ],
+      "board": {
+       "lines": [
+        "$(x-3)^2=-2$",
+        "沒有實數根"
+       ]
+      },
+      "task": "看曲線和 x 軸之間的空隙。"
+     },
+     {
+      "text": "每次都配到最後才知道正負，太慢了。跟上一章一樣，把數字換成字母，算一次就好。\n\n整理後，平方等於 $\\frac{b^2-4ac}{4a^2}$。分母 $4a^2$ 一定是正的，所以**正負完全由上面的 $b^2-4ac$ 決定**。它叫**判別式**，因為它能分辨交點有幾個。",
+      "scene": {
+       "kind": "compare",
+       "compare": {
+        "title": "令 y = 0，左邊用數字，右邊用字母",
+        "columns": [
+         {
+          "id": "num",
+          "title": "$2x^2-12x+13=0$"
+         },
+         {
+          "id": "gen",
+          "title": "$ax^2+bx+c=0$"
+         }
+        ],
+        "rows": [
+         {
+          "id": "r1",
+          "label": "配方後移項",
+          "cells": [
+           "$2(x-3)^2=5$",
+           "$a\\left(x+\\frac{b}{2a}\\right)^2=\\frac{b^2}{4a}-c$"
+          ]
+         },
+         {
+          "id": "r2",
+          "label": "兩邊除以 $a$",
+          "cells": [
+           "$(x-3)^2=\\frac52=\\frac{40}{16}$",
+           "$\\left(x+\\frac{b}{2a}\\right)^2=\\frac{b^2-4ac}{4a^2}$"
+          ]
+         },
+         {
+          "id": "r3",
+          "label": "開根號",
+          "cells": [
+           "$x=\\frac{12\\pm\\sqrt{40}}{4}$",
+           "$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$"
+          ]
+         }
+        ]
+       }
+      },
+      "reveal": [
+       "r1",
+       "r2"
+      ],
+      "task": "確認左邊的 40 就是 (−12)² − 4 × 2 × 13。"
+     },
+     {
+      "text": "如果判別式不是負的，就能繼續開根號，得到**公式解**：\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$\n\n把它拆開看比較好記：$-\\frac{b}{2a}$ 是對稱軸的位置，$\\pm$ 後面是左右各走多遠。左邊的例子就是從 3 出發，左右各走 $\\frac{\\sqrt{40}}{4}$，約 1.58。",
+      "reveal": [
+       "r3"
+      ],
+      "focus": [
+       "r3"
+      ],
+      "task": "在公式裡找出對稱軸和左右距離。"
+     },
+     {
+      "text": "自己把 $y=x^2-6x+c$ 的常數 $c$ 慢慢拉大，同時看判別式。這裡 $a=1$、$b=-6$，所以它是 $36-4c$。\n\n- 判別式大於 0：**兩個交點**\n- 判別式等於 0：**一個交點**\n- 判別式小於 0：**沒有交點**\n\n轉折點在 $c=9$，正是剛才只碰到一點的那條。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -2,
+         8
+        ],
+        "y": [
+         -10,
+         14
+        ],
+        "params": [
+         {
+          "name": "c",
+          "label": "c",
+          "min": 0,
+          "max": 14,
+          "step": 1,
+          "value": 5,
+          "slider": true
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "x^2-6*x+c",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": "c-9",
+          "color": "accent",
+          "label": "頂點"
+         }
+        ],
+        "readouts": [
+         {
+          "label": "判別式 36 − 4c",
+          "expr": "36-4*c",
+          "digits": 0
+         },
+         {
+          "label": "頂點的高度",
+          "expr": "c-9",
+          "digits": 0
+         }
+        ]
+       }
+      },
+      "task": "把 c 從 0 拉到 14，在判別式變號的地方停一下。"
+     },
+     {
+      "text": "開口朝下也適用。看 $y=-x^2+2x+3$，判別式是 16，大於 0，所以有兩個交點。\n\n代進公式：$x=\\frac{-2\\pm4}{-2}$，得到 $-1$ 和 3。代負數時記得加括號，$-4\\times(-1)\\times3$ 是 $+12$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4.8,
+         4.8
+        ],
+        "y": [
+         -9,
+         9
+        ],
+        "params": [
+         {
+          "name": "a",
+          "min": -1,
+          "max": 2,
+          "value": -1
+         },
+         {
+          "name": "b",
+          "min": 1,
+          "max": 2,
+          "value": 2
+         },
+         {
+          "name": "c",
+          "min": -6,
+          "max": 3,
+          "value": 3
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "a*x^2+b*x+c",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": -1,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "point",
+          "x": 0,
+          "y": -6,
+          "color": "ink",
+          "label": "(0, −6)",
+          "show": [
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": -2,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": 1.5,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           2
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$a=-1,\\ b=2,\\ c=3$",
+        "$b^2-4ac=4-4\\times(-1)\\times3=16$",
+        "$x=-1\\ \\text{或}\\ 3$"
+       ]
+      },
+      "task": "先算判別式，再對照圖上的交點。"
+     },
+     {
+      "text": "只把常數改成 $-3$，判別式變成 $-8$，就沒有交點了。\n\n這裡有個常見誤會：判別式小於 0，**不代表曲線在 $x$ 軸下方**。它只說明曲線碰不到軸。在上方還是下方，要看 $a$：朝上的整條在上方，朝下的整條在下方。",
+      "set": [
+       {
+        "name": "a",
+        "value": -1
+       },
+       {
+        "name": "b",
+        "value": 2
+       },
+       {
+        "name": "c",
+        "value": -3
+       }
+      ],
+      "board": {
+       "lines": [
+        "$a=-1,\\ b=2,\\ c=-3$",
+        "$b^2-4ac=4-4\\times(-1)\\times(-3)=-8$",
+        "沒有交點"
+       ]
+      },
+      "task": "和上一步比較，只有上下位置變了。"
+     },
+     {
+      "text": "所以，如果看到 $y=2x^2+x-6$，還沒算判別式，能先確定交點有幾個嗎？\n\n能。$x=0$ 時 $y=-6$，曲線有一點在軸下方；開口又朝上，左右兩邊都會升上去，所以**一定穿過兩次**。\n\n判別式也同意：$a$ 和 $c$ 一正一負時，$-4ac$ 必定是正的，加上不會是負數的 $b^2$，總和一定大於 0。",
+      "set": [
+       {
+        "name": "a",
+        "value": 2
+       },
+       {
+        "name": "b",
+        "value": 1
+       },
+       {
+        "name": "c",
+        "value": -6
+       }
+      ],
+      "board": {
+       "lines": [
+        "$b^2-4ac=1-4\\times2\\times(-6)=49$",
+        "$x=\\dfrac{-1\\pm7}{4}$",
+        "$x=1.5\\ \\text{或}\\ -2$"
+       ]
+      },
+      "task": "從 (0, −6) 出發，向左、向右各走到 x 軸。"
+     },
+     {
+      "text": "換你判斷。先想想拋物線的位置，再用算式確認。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "交點有幾個，在哪裡",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "match",
+          "prompt": "把每個函數配上它的圖形與 $x$ 軸的交點數。",
+          "pairs": [
+           {
+            "left": "$y=x^2-4x+1$",
+            "right": "兩個交點"
+           },
+           {
+            "left": "$y=x^2-4x+4$",
+            "right": "一個交點"
+           },
+           {
+            "left": "$y=x^2-4x+7$",
+            "right": "沒有交點"
+           }
+          ],
+          "hint": "三個都有 $a=1$、$b=-4$，只要比較 $16-4c$。",
+          "explanation": "判別式分別是 $16-4=12$、$16-16=0$、$16-28=-12$，所以依序是兩個、一個、沒有。"
+         },
+         {
+          "id": "q2",
+          "type": "blank",
+          "prompt": "方程式 $x^2-2x-8=0$ 的兩根，較小的是 ___，較大的是 ___。",
+          "blanks": [
+           [
+            "-2",
+            "−2"
+           ],
+           [
+            "4"
+           ]
+          ],
+          "hint": "配方成 $(x-1)^2=9$ 試試。",
+          "explanation": "$(x-1)^2=9$，所以 $x-1=\\pm3$，$x=4$ 或 $-2$。也可以分解成 $(x-4)(x+2)=0$。"
+         },
+         {
+          "id": "q3",
+          "type": "short",
+          "prompt": "拋物線 $y=x^2+6x+k$ 和 $x$ 軸剛好只有一個交點，$k$ 是多少？",
+          "accept": [
+           "9",
+           "k=9"
+          ],
+          "hint": "只有一個交點時，判別式是多少？",
+          "explanation": "判別式要等於 0：$36-4k=0$，所以 $k=9$。這時 $y=(x+3)^2$，頂點剛好在 $x$ 軸上。"
+         },
+         {
+          "id": "q4",
+          "type": "choice",
+          "prompt": "關於 $y=-2x^2+3x-4$ 的圖形，哪一個敘述正確？",
+          "options": [
+           "和 $x$ 軸有兩個交點",
+           "沒有交點，整條在 $x$ 軸上方",
+           "沒有交點，整條在 $x$ 軸下方",
+           "和 $x$ 軸只有一個交點"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "先算判別式，再看開口方向。",
+          "explanation": "判別式是 $9-4\\times(-2)\\times(-4)=9-32=-23$，所以沒有交點。$a=-2$，開口朝下，整條都在軸下方。如果把判別式算成 $9+32=41$，是漏看了一個負號。"
+         },
+         {
+          "id": "q5",
+          "type": "choice",
+          "prompt": "小華解 $(x-1)^2=9$，寫成 $x-1=3$，所以答案只有 $x=4$。問題在哪裡？",
+          "options": [
+           "沒有問題",
+           "漏了 $x-1=-3$，還有 $x=-2$",
+           "漏了 $x=-4$",
+           "應該是 $x-1=9$，所以 $x=10$"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "哪些數的平方是 9？",
+          "explanation": "$(-3)^2$ 也是 9，所以 $x-1=-3$ 也成立，得到 $x=-2$。兩個根對稱於 $x=1$，不是對稱於 0，所以另一個根不是 $-4$。"
+         }
+        ]
+       }
+      },
+      "task": "完成五題，答錯的可以直接問我。"
+     }
+    ],
+    "suggestions": [
+     "什麼時候用因式分解，什麼時候用公式解？",
+     "拋物線和一條直線的交點，也能用判別式嗎？",
+     "再給我幾題用公式解求根的練習"
+    ]
+   },
+   "suggestions": [
+    "什麼時候用因式分解，什麼時候用公式解？",
+    "拋物線和一條直線的交點，也能用判別式嗎？",
+    "再給我幾題用公式解求根的練習"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.41586980000000007,
+    "input": 4,
+    "output": 13845,
+    "cacheRead": 113329,
+    "cacheWrite": 14536
+   }
+  },
+  {
+   "question": "能用頂點求出最大值或最小值，並在 x 有範圍限制時，判斷答案落在頂點還是端點。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "最大值與最小值",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "成本最低是多少？球最高飛到哪裡？這類問題問的都是 $y$ 能到多小或多大，在圖上就是曲線的高低。\n\n看 $y=x^2-6x+11$，配方後是 $(x-3)^2+2$。平方最小是 0，所以 $y$ 不會低於 2。這個 2 就是**最小值**，發生在 $x=3$。\n\n曲線可以一直往上，所以它沒有最大值。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -3,
+         8
+        ],
+        "y": [
+         -4,
+         12
+        ],
+        "params": [
+         {
+          "name": "a",
+          "min": -1,
+          "max": 1,
+          "value": 1
+         },
+         {
+          "name": "h",
+          "min": 2,
+          "max": 3,
+          "value": 3
+         },
+         {
+          "name": "k",
+          "min": 2,
+          "max": 5,
+          "value": 2
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "a*(x-h)^2+k",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           -3,
+           "k"
+          ],
+          "to": [
+           8,
+           "k"
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "h",
+          "y": "k",
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 3,
+          "y": 0.9,
+          "text": "最小值 2",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2,
+          "y": 6.1,
+          "text": "最大值 5",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         }
+        ]
+       }
+      },
+      "task": "看曲線有沒有任何一點低於虛線。"
+     },
+     {
+      "text": "開口朝下就反過來。$y=-(x-2)^2+5$ 是從 5 扣掉一個平方，最少扣 0，所以最高就是 5。它有**最大值** 5，沒有最小值。\n\n常見的錯誤是把最大值答成 2。要分清楚：**最大值是高度 $y$**，$x=2$ 只是它發生的位置。",
+      "set": [
+       {
+        "name": "a",
+        "value": -1
+       },
+       {
+        "name": "h",
+        "value": 2
+       },
+       {
+        "name": "k",
+        "value": 5
+       }
+      ],
+      "task": "分清楚頂點的左右位置和高度。"
+     },
+     {
+      "text": "但在現實中，$x$ 常常不能隨便取。邊長不能是負的，時間也有起訖。\n\n例如 $y=x^2-4x+1$，只允許 $0\\le x\\le5$。這時只剩下曲線的一段，兩頭的點叫**端點**。所以要問的是：**在這一段裡**，哪裡最低、哪裡最高？",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -2.5,
+         6.5
+        ],
+        "y": [
+         -5,
+         9
+        ],
+        "params": [
+         {
+          "name": "p",
+          "min": 0,
+          "max": 3,
+          "value": 0
+         },
+         {
+          "name": "q",
+          "min": 5,
+          "max": 6,
+          "value": 5
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "x^2-4*x+1",
+          "color": "muted",
+          "dashed": true
+         },
+         {
+          "type": "function",
+          "expr": "x^2-4*x+1",
+          "a": "p",
+          "b": "q",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "p",
+           -5
+          ],
+          "to": [
+           "p",
+           9
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "q",
+           -5
+          ],
+          "to": [
+           "q",
+           9
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "p",
+          "y": "p^2-4*p+1",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": "q",
+          "y": "q^2-4*q+1",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": -3,
+          "color": "accent",
+          "show": [
+           1,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2,
+          "y": -4.1,
+          "text": "最小值 −3",
+          "color": "accent",
+          "show": [
+           1,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.7,
+          "y": 6.6,
+          "text": "最大值 6",
+          "color": "accent",
+          "show": [
+           2,
+           3
+          ]
+         },
+         {
+          "type": "text",
+          "x": 0.8,
+          "y": 1.6,
+          "text": "高度 1",
+          "color": "ink",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": -3,
+          "color": "muted",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "text",
+          "x": 1.6,
+          "y": -4.1,
+          "text": "頂點不在範圍內",
+          "color": "muted",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4.1,
+          "y": -2.2,
+          "text": "最小值 −2",
+          "color": "accent",
+          "show": [
+           3,
+           3
+          ]
+         }
+        ]
+       }
+      },
+      "task": "只看兩條直立虛線之間的實線。"
+     },
+     {
+      "text": "先找最低點。配方得到 $y=(x-2)^2-3$，頂點在 $x=2$。\n\n關鍵是檢查 2 **在不在範圍內**。$0\\le2\\le5$，在。整條曲線都沒有比它更低的地方，這一段當然也沒有，所以最小值是 $-3$。",
+      "set": [
+       {
+        "name": "p",
+        "value": 0
+       },
+       {
+        "name": "q",
+        "value": 5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=(x-2)^2-3$",
+        "$0\\le2\\le5$：頂點在範圍內"
+       ]
+      },
+      "task": "確認頂點落在兩條虛線之間。"
+     },
+     {
+      "text": "再找最高點。原本沒有最大值，現在有了，因為曲線在端點就停住。\n\n從頂點往左、往右都是越走越高，所以**離對稱軸越遠越高**。$x=0$ 離 2 有 2 格，$x=5$ 離 2 有 3 格，所以最高點在 $x=5$，最大值是 6。",
+      "set": [
+       {
+        "name": "p",
+        "value": 0
+       },
+       {
+        "name": "q",
+        "value": 5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$x=0$：$(0-2)^2-3=1$",
+        "$x=5$：$(5-2)^2-3=6$"
+       ]
+      },
+      "task": "比較兩個端點到對稱軸的距離。"
+     },
+     {
+      "text": "把範圍改成 $3\\le x\\le5$。頂點在 $x=2$，已經不在範圍內，所以最小值不能再答 $-3$，因為這一段根本到不了那麼低。**不檢查範圍就直接寫頂點，是這類題目最常見的失誤。**\n\n剩下的這段一路上升，所以兩個答案都在端點：離對稱軸較近的 $x=3$ 最低，較遠的 $x=5$ 最高。",
+      "set": [
+       {
+        "name": "p",
+        "value": 3
+       },
+       {
+        "name": "q",
+        "value": 5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$x=3$：$(3-2)^2-3=-2$",
+        "$x=5$：$(5-2)^2-3=6$"
+       ]
+      },
+      "task": "看頂點被擋在哪一邊。"
+     },
+     {
+      "text": "自己移動範圍看看。寬度固定是 2，從 $t$ 到 $t+2$。\n\n先看最小值：只要範圍裡包含 $x=2$，也就是 $t$ 在 0 到 2 之間，它就停在 $-3$；一離開，就改成較近的端點。\n\n再停在 $t=1$：頂點在正中間，兩個端點一樣遠，也就一樣高，**最大值同時發生在兩個地方**。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -3,
+         7
+        ],
+        "y": [
+         -5,
+         14
+        ],
+        "params": [
+         {
+          "name": "t",
+          "label": "t",
+          "min": -2,
+          "max": 4,
+          "step": 0.5,
+          "value": -1,
+          "slider": true
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "(x-2)^2-3",
+          "color": "muted",
+          "dashed": true
+         },
+         {
+          "type": "function",
+          "expr": "(x-2)^2-3",
+          "a": "t",
+          "b": "t+2",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "t",
+           -5
+          ],
+          "to": [
+           "t",
+           14
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "t+2",
+           -5
+          ],
+          "to": [
+           "t+2",
+           14
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": -3,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "t",
+          "y": "(t-2)^2-3",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": "t+2",
+          "y": "t^2-3",
+          "color": "accent"
+         }
+        ],
+        "readouts": [
+         {
+          "label": "最小值",
+          "expr": "(max(t,min(2,t+2))-2)^2-3",
+          "digits": 2
+         },
+         {
+          "label": "最大值",
+          "expr": "max((t-2)^2,t^2)-3",
+          "digits": 2
+         }
+        ]
+       }
+      },
+      "task": "把 t 從 −2 拉到 4，找出最小值停住不動的那一段。"
+     },
+     {
+      "text": "開口朝下時，概念一樣，高低相反：**離對稱軸越遠越低**。\n\n看 $y=-x^2+6x-4$，範圍是 $0\\le x\\le4$。頂點 $(3,5)$ 在範圍內，所以最大值是 5。$x=0$ 離對稱軸 3 格，比 $x=4$ 的 1 格遠，所以最小值在 $x=0$，是 $-4$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -1.5,
+         7.5
+        ],
+        "y": [
+         -7,
+         8
+        ],
+        "params": [
+         {
+          "name": "p",
+          "min": 0,
+          "max": 4,
+          "value": 0
+         },
+         {
+          "name": "q",
+          "min": 4,
+          "max": 6,
+          "value": 4
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "-(x-3)^2+5",
+          "color": "muted",
+          "dashed": true
+         },
+         {
+          "type": "function",
+          "expr": "-(x-3)^2+5",
+          "a": "p",
+          "b": "q",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "p",
+           -7
+          ],
+          "to": [
+           "p",
+           8
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "q",
+           -7
+          ],
+          "to": [
+           "q",
+           8
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "p",
+          "y": "-(p-3)^2+5",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": "q",
+          "y": "-(q-3)^2+5",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": 5,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2.6,
+          "y": 6.2,
+          "text": "最大值 5",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 1.2,
+          "y": -4.4,
+          "text": "最小值 −4",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 5,
+          "y": 4.8,
+          "text": "最大值 4",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4.9,
+          "y": -4.4,
+          "text": "最小值 −4",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$y=-(x-3)^2+5$",
+        "頂點 $x=3$，在 $0\\le x\\le4$ 內",
+        "$x=0$：$y=-4$，$\\quad x=4$：$y=4$"
+       ]
+      },
+      "task": "先看頂點在不在範圍內，再比兩個端點。"
+     },
+     {
+      "text": "所以，如果範圍改成 $4\\le x\\le6$，最大值和最小值會在哪裡？\n\n頂點 $x=3$ 不在範圍內，答案就全在端點。開口朝下，較近的 $x=4$ 比較高，最大值是 4；較遠的 $x=6$ 比較低，最小值是 $-4$。\n\n每題都可以這樣想：**先看開口，再看頂點在不在範圍內，最後比較端點的遠近。**",
+      "set": [
+       {
+        "name": "p",
+        "value": 4
+       },
+       {
+        "name": "q",
+        "value": 6
+       }
+      ],
+      "board": {
+       "lines": [
+        "頂點 $x=3$，不在 $4\\le x\\le6$ 內",
+        "$x=4$：$y=-(4-3)^2+5=4$",
+        "$x=6$：$y=-(6-3)^2+5=-4$"
+       ]
+      },
+      "task": "先遮住算式，自己說出兩個答案。"
+     },
+     {
+      "text": "換你試試。有範圍的題目，在紙上畫一條簡單的曲線，再標出範圍，會容易很多。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "最大值與最小值",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "blank",
+          "prompt": "二次函數 $y=2x^2-8x+3$ 在 $x=$ ___ 時，有最小值 ___。",
+          "blanks": [
+           [
+            "2"
+           ],
+           [
+            "-5",
+            "−5"
+           ]
+          ],
+          "hint": "先用 $-\\frac{b}{2a}$ 找對稱軸，再代回原式。",
+          "explanation": "$x=-\\frac{-8}{4}=2$，代入得 $8-16+3=-5$。也就是 $y=2(x-2)^2-5$。"
+         },
+         {
+          "id": "q2",
+          "type": "choice",
+          "prompt": "關於 $y=-3(x+2)^2+7$（$x$ 可以是任何數），哪一個正確？",
+          "options": [
+           "最大值是 $-2$",
+           "最大值是 7，沒有最小值",
+           "最小值是 7，沒有最大值",
+           "最大值是 7，最小值是 $-3$"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "先看開口朝哪一邊。",
+          "explanation": "開口朝下，頂點 $(-2,7)$ 是最高點，所以最大值是 7。$-2$ 是它發生的位置，不是最大值。曲線會一直往下，所以沒有最小值。"
+         },
+         {
+          "id": "q3",
+          "type": "choice",
+          "prompt": "函數 $y=(x-1)^2+4$，範圍是 $2\\le x\\le5$。最小值和最大值是？",
+          "options": [
+           "最小值 4，最大值 20",
+           "最小值 5，最大值 20",
+           "最小值 5，沒有最大值",
+           "最小值 4，最大值 5"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "頂點的 $x$ 是多少？它在範圍內嗎？",
+          "explanation": "頂點在 $x=1$，不在範圍內，所以最小值不是 4。較近的端點 $x=2$ 給出最小值 $1+4=5$，較遠的 $x=5$ 給出最大值 $16+4=20$。"
+         },
+         {
+          "id": "q4",
+          "type": "blank",
+          "prompt": "函數 $y=-x^2+4x+1$，範圍是 $0\\le x\\le5$。最大值是 ___，最小值是 ___。",
+          "blanks": [
+           [
+            "5"
+           ],
+           [
+            "-4",
+            "−4"
+           ]
+          ],
+          "hint": "配方成 $-(x-2)^2+5$，再比較哪個端點離 2 比較遠。",
+          "explanation": "頂點 $(2,5)$ 在範圍內，最大值是 5。$x=5$ 離對稱軸 3 格，比 $x=0$ 的 2 格遠，所以最小值是 $-25+20+1=-4$。如果答 1，是只算了 $x=0$。"
+         },
+         {
+          "id": "q5",
+          "type": "choice",
+          "prompt": "某拋物線開口朝上，對稱軸是 $x=4$。當 $1\\le x\\le6$ 時，最大值發生在哪裡？",
+          "options": [
+           "$x=1$",
+           "$x=4$",
+           "$x=6$",
+           "條件不夠，無法判斷"
+          ],
+          "answer": [
+           0
+          ],
+          "hint": "不需要知道式子，比較距離就好。",
+          "explanation": "開口朝上時，離對稱軸越遠越高。$x=1$ 離 4 有 3 格，$x=6$ 只有 2 格，所以最大值在 $x=1$。$x=4$ 是最小值的位置。"
+         }
+        ]
+       }
+      },
+      "task": "完成五題，答錯的可以直接問我。"
+     }
+    ],
+    "suggestions": [
+     "如果範圍是 0 ≤ x < 5，不含端點，還有最大值嗎？",
+     "如果 x 只能是整數，最大值要怎麼找？",
+     "給我一題範圍裡有未知數的挑戰題"
+    ]
+   },
+   "suggestions": [
+    "如果範圍是 0 ≤ x < 5，不含端點，還有最大值嗎？",
+    "如果 x 只能是整數，最大值要怎麼找？",
+    "給我一題範圍裡有未知數的挑戰題"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.38088900000000026,
+    "input": 4,
+    "output": 12177,
+    "cacheRead": 127865,
+    "cacheWrite": 13970
+   }
+  },
+  {
+   "question": "能把圍籬面積、定價收入、拋球高度這類情境列成二次函數，解出答案並檢查是否合理。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "用二次函數解生活問題",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "你有 20 公尺的圍籬，想靠著一面牆圍出長方形菜園。靠牆那邊不用圍，所以只要圍三邊。怎麼圍，面積最大？\n\n先試一個：深 2 公尺。左右兩邊用掉 4 公尺，剩下 16 公尺全給寬，面積是 $2\\times16=32$ 平方公尺。",
+      "scene": {
+       "kind": "html",
+       "html": "<style>body{margin:0}svg text{font-family:var(--sans)}</style><script>\nconst s=U.svg(800,460);\nconst S=[{x:2,c:0,d:0},{x:8,c:0,d:1},{x:3,c:1,d:1},{x:5,c:1,d:1}];\nconst cx=230,top=84,m=18,ox=470,oy=370,sx=28,sy=5.2;\nconst A=x=>x*(20-2*x),px=x=>ox+x*sx,py=a=>oy-a*sy;\nconst f=v=>String(Math.round(v*10)/10);\nU.text(s,cx,58,'牆',{size:16,anchor:'middle',color:'var(--fg-2)'});\nconst pen=U.el(s,'rect',{y:top,fill:'var(--acc-soft)'});\nconst fence=U.el(s,'path',{fill:'none',stroke:'var(--acc)','stroke-width':3,'stroke-linejoin':'round'});\nU.el(s,'line',{x1:44,y1:top,x2:416,y2:top,stroke:'var(--fg-2)','stroke-width':6});\nconst tD=U.text(s,0,0,'',{size:16,anchor:'end'}),tW=U.text(s,cx,0,'',{size:16,anchor:'middle'});\nconst tA=U.text(s,cx,350,'',{size:22,anchor:'middle',weight:600});\nconst tF=U.text(s,cx,380,'',{size:15,anchor:'middle',color:'var(--fg-2)'});\nU.arrow(s,ox,oy,776,oy,{color:'var(--fg-3)'});\nU.arrow(s,ox,oy,ox,84,{color:'var(--fg-3)'});\nU.text(s,ox,68,'面積（m²）',{size:15,anchor:'middle',color:'var(--fg-2)'});\nU.text(s,768,416,'深度（m）',{size:15,anchor:'end',color:'var(--fg-2)'});\n[0,5,10].forEach(v=>U.text(s,px(v),392,String(v),{size:14,anchor:'middle',color:'var(--fg-2)'}));\n[25,50].forEach(v=>{U.text(s,ox-10,py(v)+5,String(v),{size:14,anchor:'end',color:'var(--fg-2)'});U.el(s,'line',{x1:ox,y1:py(v),x2:px(10),y2:py(v),stroke:'var(--line)'})});\nlet d='';for(let i=0;i<=100;i++)d+=(i?'L':'M')+px(i/10)+' '+py(A(i/10));\nconst cur=U.el(s,'path',{d:d,fill:'none',stroke:'var(--acc)','stroke-width':2.5,opacity:0});\nconst p1=U.el(s,'circle',{cx:px(2),cy:py(32),r:5,fill:'var(--fg-3)',opacity:0});\nconst drop=U.el(s,'line',{stroke:'var(--fg-3)','stroke-dasharray':'4 4'});\nconst dot=U.el(s,'circle',{r:7,fill:'var(--acc)'});\nconst hit=U.el(s,'rect',{x:ox-10,y:84,width:310,height:310,fill:'transparent',style:'cursor:ew-resize;touch-action:none'});\nlet X=2,run=0;\nfunction draw(x){X=x;const w=(20-2*x)*m,h=x*m,l=cx-w/2;\npen.setAttribute('x',l);pen.setAttribute('width',w);pen.setAttribute('height',h);\nfence.setAttribute('d',`M${l} ${top}V${top+h}H${l+w}V${top}`);\ntD.setAttribute('x',l-10);tD.setAttribute('y',top+h/2+6);tD.textContent=f(x)+' m';\ntW.setAttribute('y',top+h+24);tW.textContent=f(20-2*x)+' m';\nconst a=Math.round(A(x)*100)/100;tA.textContent='面積 '+a+' m²';tF.textContent=f(x)+' × '+f(20-2*x);\ndot.setAttribute('cx',px(x));dot.setAttribute('cy',py(A(x)));\ndrop.setAttribute('x1',px(x));drop.setAttribute('x2',px(x));drop.setAttribute('y1',oy);drop.setAttribute('y2',py(A(x)));}\nU.onStep((i,an)=>{const q=S[Math.min(i,S.length-1)],from=X,id=++run;cur.setAttribute('opacity',q.c);p1.setAttribute('opacity',q.d);\nif(an)U.tween(700,t=>{if(id===run)draw(U.lerp(from,q.x,t))});else draw(q.x);});\nlet on=false;\nfunction mv(e){const r=s.getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(r);run++;draw(Math.max(1,Math.min(9,Math.round((p.x-ox)/sx*10)/10)));}\nhit.addEventListener('pointerdown',e=>{on=true;hit.setPointerCapture(e.pointerId);mv(e)});\nhit.addEventListener('pointermove',e=>{if(on)mv(e)});\nhit.addEventListener('pointerup',()=>{on=false});\nhit.addEventListener('pointercancel',()=>{on=false});\ndraw(2);\n</script>"
+      },
+      "task": "在右邊的圖上左右拖曳，可以改變菜園的深度。"
+     },
+     {
+      "text": "換個極端：深 8 公尺。兩側用掉 16 公尺，寬只剩 4 公尺，面積剛好又是 32。\n\n太扁不好，太深也不好，因為圍籬總長固定，**一邊變長，另一邊就得變短**。最好的答案應該在中間某處。",
+      "task": "比較深度 2 和深度 8 在右圖上的高度。"
+     },
+     {
+      "text": "不必一個一個試，列式就好。列式的方法是：**選一個量叫 $x$，再把其他的量都用 $x$ 寫出來。**\n\n設深度是 $x$，兩側用掉 $2x$，寬就是 $20-2x$。兩個都含有 $x$ 的量相乘，$x^2$ 就出現了。\n\n最後寫上範圍：深和寬都要大於 0，所以 $0<x<10$。",
+      "board": {
+       "lines": [
+        "深：$x$，$\\quad$寬：$20-2x$",
+        "$y=x(20-2x)$",
+        "$y=-2x^2+20x,\\quad 0<x<10$"
+       ]
+      },
+      "task": "在曲線上拖曳，對照左邊菜園的形狀。"
+     },
+     {
+      "text": "開口朝下，最大值在頂點。對稱軸 $x=-\\frac{20}{2\\times(-2)}=5$，在範圍內，所以深 5 公尺、寬 10 公尺，面積最大，是 50 平方公尺。\n\n再回到題目檢查：$5+10+5=20$，圍籬剛好用完。它也正好在 2 和 8 的中間，和剛才兩次試算的對稱相符。",
+      "board": {
+       "lines": [
+        "$y=-2x^2+20x$",
+        "$=-2(x-5)^2+50$",
+        "深 5 m、寬 10 m，最大面積 $50\\,\\text{m}^2$"
+       ]
+      },
+      "task": "往左右各拖一點，確認面積都會變小。"
+     },
+     {
+      "text": "第二個情境：定價。某店一杯飲料賣 40 元，每天賣 300 杯。假設**每漲 1 元，就少賣 5 杯**。要賣多少錢，收入才最高？\n\n這次設**漲了 $x$ 元**比較方便，因為價格和杯數都跟著漲幅變。價格是 $40+x$，杯數是 $300-5x$，收入就是它們相乘。\n\n跟圍籬一樣：一個變大，另一個就變小。杯數不能是負的，所以 $0\\le x\\le60$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -6,
+         66
+        ],
+        "y": [
+         -1500,
+         14500
+        ],
+        "params": [
+         {
+          "name": "x0",
+          "label": "漲價 x",
+          "min": 0,
+          "max": 60,
+          "step": 1,
+          "value": 0,
+          "slider": true
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "-5*x^2+100*x+12000",
+          "a": 0,
+          "b": 60,
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           "x0",
+           0
+          ],
+          "to": [
+           "x0",
+           "-5*x0^2+100*x0+12000"
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": "x0",
+          "y": "-5*x0^2+100*x0+12000",
+          "color": "accent",
+          "drag": "x0"
+         }
+        ],
+        "readouts": [
+         {
+          "label": "單價（元）",
+          "expr": "40+x0",
+          "digits": 0
+         },
+         {
+          "label": "杯數",
+          "expr": "300-5*x0",
+          "digits": 0
+         },
+         {
+          "label": "收入（元）",
+          "expr": "-5*x0^2+100*x0+12000",
+          "digits": 0
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "單價：$40+x$，$\\quad$杯數：$300-5x$",
+        "$y=(40+x)(300-5x)$",
+        "$y=-5x^2+100x+12000$"
+       ]
+      },
+      "task": "拉動漲價，自己先找找收入最高的地方。"
+     },
+     {
+      "text": "對稱軸是 $x=-\\frac{100}{2\\times(-5)}=10$，在範圍內。但答案不是 10 元！**$x$ 是漲價，題目問的是售價**，所以是 $40+10=50$ 元。\n\n驗算：賣 250 杯，$50\\times250=12500$ 元，比原本的 12000 多。\n\n這個答案依賴「每漲 1 元少賣 5 杯」的假設。而且它是收入最高，不是利潤最高，因為我們沒有扣掉成本。",
+      "set": [
+       {
+        "name": "x0",
+        "value": 10
+       }
+      ],
+      "board": {
+       "lines": [
+        "$y=-5(x-10)^2+12500$",
+        "漲 10 元，售價 $40+10=50$ 元",
+        "最高收入 $50\\times250=12500$ 元"
+       ]
+      },
+      "task": "核對單價、杯數和收入是否吻合。"
+     },
+     {
+      "text": "第三個情境：從 25 公尺高的平台，用每秒 20 公尺的速度往上丟球。$t$ 秒時的高度大約是 $h=-5t^2+20t+25$（不計空氣阻力）。\n\n三項都有意思：25 是起點高度，$20t$ 是往上丟帶來的上升，$-5t^2$ 是第 1 章石頭的落下距離。\n\n小心看圖：橫軸是**時間**，不是水平距離。就算球垂直上下，這張圖仍然是拋物線。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -2,
+         6.5
+        ],
+        "y": [
+         -6,
+         54
+        ],
+        "params": [
+         {
+          "name": "t",
+          "min": 0,
+          "max": 5,
+          "value": 0
+         }
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "-5*x^2+20*x+25",
+          "color": "muted",
+          "dashed": true,
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "-5*x^2+20*x+25",
+          "a": 0,
+          "b": 5,
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 5.7,
+          "y": 3.5,
+          "text": "時間（秒）",
+          "color": "muted",
+          "show": [
+           0,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 1,
+          "y": 51,
+          "text": "高度（公尺）",
+          "color": "muted"
+         },
+         {
+          "type": "segment",
+          "from": [
+           0,
+           45
+          ],
+          "to": [
+           2,
+           45
+          ],
+          "dashed": true,
+          "color": "muted",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 3.2,
+          "y": 47,
+          "text": "2 秒，45 公尺",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": -1,
+          "y": 0,
+          "color": "muted",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": -1.3,
+          "y": 4,
+          "text": "不合",
+          "color": "muted",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 5.7,
+          "y": 4,
+          "text": "5 秒落地",
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "segment",
+          "from": [
+           0,
+           40
+          ],
+          "to": [
+           5,
+           40
+          ],
+          "dashed": true,
+          "color": "ink",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": 1,
+          "y": 40,
+          "color": "accent",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "text",
+          "x": 5.6,
+          "y": 40,
+          "text": "40 公尺",
+          "color": "ink",
+          "show": [
+           3,
+           3
+          ]
+         },
+         {
+          "type": "point",
+          "x": "t",
+          "y": "-5*t^2+20*t+25",
+          "color": "accent"
+         }
+        ]
+       }
+      },
+      "task": "在圖上找出起點高度 25。"
+     },
+     {
+      "text": "問「最高到哪裡」，就是找最大值。配方後頂點是 $(2,45)$：丟出後 2 秒到達最高點，離地 45 公尺。\n\n兩個數各回答一個問題：**「何時」看 2，「多高」看 45。**",
+      "set": [
+       {
+        "name": "t",
+        "value": 2
+       }
+      ],
+      "board": {
+       "lines": [
+        "$h=-5t^2+20t+25$",
+        "$=-5(t-2)^2+45$"
+       ]
+      },
+      "task": "跟著球走到最高點。"
+     },
+     {
+      "text": "問「何時落地」，落地時高度是 0，所以要找根。解出來有兩個：$t=5$ 和 $t=-1$。\n\n$-1$ 秒是還沒丟球的時候，所以不合，答案是 5 秒。**方程式只管算式，不知道你的情境**，所以合不合理要由你檢查。",
+      "set": [
+       {
+        "name": "t",
+        "value": 5
+       }
+      ],
+      "board": {
+       "lines": [
+        "$-5t^2+20t+25=0$",
+        "$t^2-4t-5=0$",
+        "$(t-5)(t+1)=0$",
+        "$t=5$，或 $t=-1$（不合）"
+       ]
+      },
+      "task": "看虛線上的那個根，它發生在丟球之前。"
+     },
+     {
+      "text": "所以，如果問「球什麼時候離地 40 公尺」，會有幾個答案？\n\n最高點 45 比 40 高，起點 25 比 40 低，所以球上去時經過一次，下來時又經過一次。令 $h=40$，算出 1 秒和 3 秒，這次**兩個答案都合理**。\n\n如果問的是 50 公尺，不用算就知道到不了，因為它超過最大值 45。",
+      "set": [
+       {
+        "name": "t",
+        "value": 3
+       }
+      ],
+      "board": {
+       "lines": [
+        "$-5(t-2)^2+45=40$",
+        "$(t-2)^2=1$",
+        "$t=1\\ \\text{或}\\ 3$"
+       ]
+      },
+      "task": "找出曲線和 40 公尺水平線的兩個交點。"
+     },
+     {
+      "text": "換你列式。每題都先想清楚 $x$ 代表什麼，算完再回頭看題目問的是什麼。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "列式、求解、檢查",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "short",
+          "prompt": "用 36 公尺的繩子圍成一個長方形，四邊都要圍。最大面積是多少平方公尺？",
+          "accept": [
+           "81",
+           "81平方公尺",
+           "81 m²",
+           "81m2"
+          ],
+          "hint": "設長是 $x$，長加寬是 18。",
+          "explanation": "設長 $x$，寬就是 $18-x$，$y=x(18-x)=-(x-9)^2+81$。$x=9$ 時最大，面積是 81，這時剛好是正方形。"
+         },
+         {
+          "id": "q2",
+          "type": "choice",
+          "prompt": "某商品賣 60 元時，每天賣 120 個；每降價 1 元，就多賣 4 個。設降價 $x$ 元，每天收入 $y$ 元，列式是？",
+          "options": [
+           "$y=(60-x)(120-4x)$",
+           "$y=(60+x)(120-4x)$",
+           "$y=(60-x)(120+4x)$",
+           "$y=(60-4x)(120+x)$"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "分別寫出降價後的單價和數量。",
+          "explanation": "降價 $x$ 元後，單價是 $60-x$，數量增加 $4x$，是 $120+4x$，收入是兩者相乘。可用 $x=1$ 檢查：應該是 $59\\times124$。"
+         },
+         {
+          "id": "q3",
+          "type": "short",
+          "prompt": "某商品降價 $x$ 元時，單價是 $60-x$ 元，每天收入是 $y=-4x^2+120x+7200$ 元（$0\\le x\\le60$）。收入最高時，單價是多少元？",
+          "accept": [
+           "45",
+           "45元"
+          ],
+          "hint": "先找對稱軸，再看題目要的是不是 $x$。",
+          "explanation": "$x=-\\frac{120}{2\\times(-4)}=15$，這是降價幅度，所以單價是 $60-15=45$ 元。答 15 就是把降價當成售價了。"
+         },
+         {
+          "id": "q4",
+          "type": "blank",
+          "prompt": "地面上發射的水火箭，$t$ 秒後的高度是 $h=-5t^2+30t$ 公尺。它最高到 ___ 公尺，發射後 ___ 秒落回地面。",
+          "blanks": [
+           [
+            "45"
+           ],
+           [
+            "6"
+           ]
+          ],
+          "hint": "第一格找頂點，第二格令 $h=0$。",
+          "explanation": "$h=-5(t-3)^2+45$，所以最高 45 公尺。令 $h=0$：$-5t(t-6)=0$，$t=0$ 是發射的時候，$t=6$ 才是落回地面。"
+         },
+         {
+          "id": "q5",
+          "type": "choice",
+          "prompt": "用 20 公尺圍籬靠牆圍長方形（靠牆那邊不用圍），深 $x$ 公尺時面積是 $y=-2(x-5)^2+50$ 平方公尺。如果場地限制深度**最多 4 公尺**，最大面積是多少？",
+          "options": [
+           "50 平方公尺",
+           "48 平方公尺",
+           "32 平方公尺",
+           "40 平方公尺"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "頂點還在允許的範圍內嗎？",
+          "explanation": "頂點 $x=5$ 超過了限制，所以要取最接近對稱軸的 $x=4$：$-2\\times1+50=48$。驗算：深 4、寬 12，$4\\times12=48$。"
+         }
+        ]
+       }
+      },
+      "task": "完成五題，答錯的可以直接問我。"
+     }
+    ],
+    "suggestions": [
+     "飲料每杯成本 20 元，利潤最高的售價是多少？",
+     "籃球或拱橋的形狀，要怎麼用二次函數表示？",
+     "再給我兩題自己列式的應用題"
+    ]
+   },
+   "suggestions": [
+    "飲料每杯成本 20 元，利潤最高的售價是多少？",
+    "籃球或拱橋的形狀，要怎麼用二次函數表示？",
+    "再給我兩題自己列式的應用題"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.4309829999999999,
+    "input": 4,
+    "output": 15208,
+    "cacheRead": 141835,
+    "cacheWrite": 12305
+   }
+  },
+  {
+   "question": "能依題目需要選用一般式、頂點式或交點式，獨立完成畫圖、求式子、求極值的綜合題。",
+   "mode": "chapter",
+   "course": true,
+   "lesson": {
+    "title": "總整理與綜合練習",
+    "subject": "math",
+    "crumbs": [
+     "數學",
+     "二次函數"
+    ],
+    "steps": [
+     {
+      "text": "同一條拋物線，你已經看過三種寫法。這一章要練的，是看到題目就知道**該用哪一種**。\n\n先看一般式 $y=x^2-2x-3$。代 $x=0$，前兩項都變成 0，只剩 $c$。所以它最快告訴你和 **$y$ 軸的交點** $(0,-3)$。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4,
+         6
+        ],
+        "y": [
+         -6,
+         8
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "x^2-2*x-3",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 0,
+          "y": -3,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": -1.5,
+          "y": -3.2,
+          "text": "(0, −3)",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "segment",
+          "from": [
+           1,
+           -6
+          ],
+          "to": [
+           1,
+           8
+          ],
+          "dashed": true,
+          "color": "muted",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 1,
+          "y": -4,
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2,
+          "y": -5,
+          "text": "(1, −4)",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": -1,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": -2.2,
+          "y": 0.8,
+          "text": "(−1, 0)",
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4.2,
+          "y": 0.8,
+          "text": "(3, 0)",
+          "color": "accent",
+          "show": [
+           2,
+           2
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "一般式：$y=x^2-2x-3$"
+       ]
+      },
+      "task": "留意曲線沒變，變的是能直接讀出的點。"
+     },
+     {
+      "text": "配方之後是頂點式 $y=(x-1)^2-4$。曲線還是同一條，但現在能直接讀出**頂點** $(1,-4)$ 和對稱軸。\n\n問最大值、最小值或平移，就轉成這一種。",
+      "board": {
+       "lines": [
+        "一般式：$y=x^2-2x-3$",
+        "頂點式：$y=(x-1)^2-4$"
+       ]
+      },
+      "task": "找出式子裡的 1 和 −4 在圖上的位置。"
+     },
+     {
+      "text": "因式分解之後是交點式 $y=(x+1)(x-3)$，能直接讀出**和 $x$ 軸的交點** $-1$ 和 3。\n\n讀的方法和頂點式一樣，問括號什麼時候是 0。所以 $(x+1)$ 對應的是 $-1$，不是 1。",
+      "board": {
+       "lines": [
+        "一般式：$y=x^2-2x-3$",
+        "頂點式：$y=(x-1)^2-4$",
+        "交點式：$y=(x+1)(x-3)$"
+       ]
+      },
+      "task": "確認兩個交點的正中間就是 x = 1。"
+     },
+     {
+      "text": "三種形式裡的 $a$ 永遠相同，所以開口方向和寬窄看哪一種都可以。差別在於各自把哪個資訊擺在面前。\n\n有個限制要記得：**不是每條拋物線都有交點式**。如果判別式小於 0，根本沒碰到 $x$ 軸，就沒有交點可以寫。一般式和頂點式則一定寫得出來。",
+      "scene": {
+       "kind": "compare",
+       "compare": {
+        "title": "看題目要什麼，就選什麼形式",
+        "columns": [
+         {
+          "id": "g",
+          "title": "一般式"
+         },
+         {
+          "id": "v",
+          "title": "頂點式"
+         },
+         {
+          "id": "r",
+          "title": "交點式"
+         }
+        ],
+        "rows": [
+         {
+          "id": "f",
+          "label": "長相",
+          "cells": [
+           "$ax^2+bx+c$",
+           "$a(x-h)^2+k$",
+           "$a(x-p)(x-q)$"
+          ]
+         },
+         {
+          "id": "s",
+          "label": "直接讀出",
+          "cells": [
+           "和 $y$ 軸交於 $(0,c)$",
+           "頂點 $(h,k)$",
+           "和 $x$ 軸交於 $p$、$q$"
+          ]
+         },
+         {
+          "id": "u",
+          "label": "已知什麼時用",
+          "cells": [
+           "任意三點",
+           "頂點和另一點",
+           "兩個 $x$ 軸交點和另一點"
+          ]
+         },
+         {
+          "id": "h",
+          "label": "從一般式怎麼變",
+          "cells": [
+           "不用變",
+           "配方，或用 $-\\frac{b}{2a}$",
+           "因式分解，或用公式解"
+          ]
+         }
+        ]
+       }
+      },
+      "task": "遮住「已知什麼時用」那一列，自己說說看。"
+     },
+     {
+      "text": "第一類題目：**畫圖**。用 $y=-x^2+4x+5$ 走一遍，先定下頂點。\n\n$a=-1$，開口朝下。對稱軸 $x=-\\frac{4}{2\\times(-1)}=2$，代回得 $-4+8+5=9$，頂點是 $(2,9)$。有了它，就知道曲線在哪裡轉彎。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -3.5,
+         7.5
+        ],
+        "y": [
+         -4,
+         11
+        ],
+        "params": [
+         {
+          "name": "w",
+          "min": 0,
+          "max": 4.5,
+          "value": 0.01
+         }
+        ],
+        "items": [
+         {
+          "type": "segment",
+          "from": [
+           2,
+           -4
+          ],
+          "to": [
+           2,
+           11
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "function",
+          "expr": "-x^2+4*x+5",
+          "a": "2-w",
+          "b": "2+w",
+          "color": "accent",
+          "show": [
+           2
+          ]
+         },
+         {
+          "type": "point",
+          "x": 2,
+          "y": 9,
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 3.2,
+          "y": 9.9,
+          "text": "(2, 9)",
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": -1,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 5,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": -2.1,
+          "y": 0.8,
+          "text": "(−1, 0)",
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 6,
+          "y": 0.8,
+          "text": "(5, 0)",
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 0,
+          "y": 5,
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": -1.1,
+          "y": 5.4,
+          "text": "(0, 5)",
+          "color": "accent",
+          "show": [
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 4,
+          "y": 5,
+          "color": "ink",
+          "show": [
+           2
+          ]
+         },
+         {
+          "type": "segment",
+          "from": [
+           0,
+           5
+          ],
+          "to": [
+           4,
+           5
+          ],
+          "dashed": true,
+          "color": "ink",
+          "show": [
+           2
+          ]
+         },
+         {
+          "type": "text",
+          "x": 5.1,
+          "y": 5.4,
+          "text": "(4, 5)",
+          "color": "ink",
+          "show": [
+           2
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$y=-x^2+4x+5$",
+        "頂點 $(2,9)$，開口朝下"
+       ]
+      },
+      "task": "拿一張紙，跟著一步一步畫。"
+     },
+     {
+      "text": "接著找和坐標軸的交點。令 $x=0$，得 $(0,5)$。令 $y=0$，分解後得 $x=-1$ 或 5。\n\n兩者很容易弄反，回想一下：**$y$ 軸上的點 $x$ 是 0，$x$ 軸上的點 $y$ 是 0**。",
+      "board": {
+       "lines": [
+        "$x=0$：$y=5$",
+        "$y=0$：$x^2-4x-5=0$",
+        "$(x+1)(x-5)=0$，$\\ x=-1\\ \\text{或}\\ 5$"
+       ]
+      },
+      "task": "檢查 −1 和 5 到對稱軸是不是一樣遠。"
+     },
+     {
+      "text": "最後利用對稱送你一個點：$(0,5)$ 在對稱軸左邊 2 格，所以右邊 2 格的 $(4,5)$ 也在曲線上，不用計算。\n\n五個點用平滑的曲線連起來就完成了。如果連起來左右不對稱，就表示前面有地方算錯。",
+      "set": [
+       {
+        "name": "w",
+        "value": 4.5
+       }
+      ],
+      "board": {
+       "lines": [
+        "頂點 $(2,9)$",
+        "交點 $(-1,0)$、$(5,0)$、$(0,5)$",
+        "對稱點 $(4,5)$"
+       ]
+      },
+      "task": "用你畫的圖和這張比對。"
+     },
+     {
+      "text": "第二類：**求式子**。已知曲線穿過 $(-2,0)$、$(4,0)$、$(0,-4)$。\n\n看到兩個 $x$ 軸交點，就用交點式 $y=a(x+2)(x-4)$，只剩 $a$ 要找。代入 $(0,-4)$，得到 $a=\\frac12$。\n\n最常見的失誤是**忘了寫 $a$**。穿過同樣兩個交點的拋物線有無限多條，需要第三個點才能決定是哪一條。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -4,
+         6
+        ],
+        "y": [
+         -10,
+         10
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "(x+2)*(x-4)",
+          "color": "muted",
+          "dashed": true,
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 2.8,
+          "y": -8.8,
+          "text": "a = 1",
+          "color": "muted",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "0.5*(x+2)*(x-4)",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "text",
+          "x": 1,
+          "y": -3.3,
+          "text": "a = ½",
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "point",
+          "x": -2,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "point",
+          "x": 4,
+          "y": 0,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "point",
+          "x": 0,
+          "y": -4,
+          "color": "accent",
+          "show": [
+           0,
+           0
+          ]
+         },
+         {
+          "type": "function",
+          "expr": "x^2-2*x+3",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 0,
+          "y": 3,
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 1,
+          "y": 2,
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": 6,
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": -1,
+          "y": 2.2,
+          "text": "(0, 3)",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 1,
+          "y": 0.8,
+          "text": "(1, 2)",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         },
+         {
+          "type": "text",
+          "x": 4,
+          "y": 5.6,
+          "text": "(3, 6)",
+          "color": "accent",
+          "show": [
+           1,
+           1
+          ]
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "$y=a(x+2)(x-4)$，代入 $(0,-4)$",
+        "$-4=a\\times2\\times(-4)=-8a$",
+        "$a=\\frac12$",
+        "$y=\\frac12(x+2)(x-4)$"
+       ]
+      },
+      "task": "看兩條曲線共用交點，只有一條穿過 (0, −4)。"
+     },
+     {
+      "text": "如果三個點都不特別，例如 $(0,3)$、$(1,2)$、$(3,6)$，就用一般式，把三點都代進去。\n\n先代 $x=0$ 的點，立刻得到 $c=3$。剩下兩點給出 $a$ 和 $b$ 的兩個式子，相減消去 $b$ 就能解。**三個未知數，所以需要三個點。**",
+      "board": {
+       "lines": [
+        "$(0,3)$：$c=3$",
+        "$(1,2)$：$a+b+3=2\\ \\Rightarrow\\ a+b=-1$",
+        "$(3,6)$：$9a+3b+3=6\\ \\Rightarrow\\ 3a+b=1$",
+        "相減：$2a=2\\ \\Rightarrow\\ a=1,\\ b=-2$",
+        "$y=x^2-2x+3$"
+       ]
+      },
+      "task": "把 (3, 6) 代回最後的式子，驗算一次。"
+     },
+     {
+      "text": "第三類：條件藏起來的題目。如果曲線穿過 $(0,2)$ 和 $(6,2)$，最小值是 $-7$，該用哪一種？\n\n兩點**一樣高**，就一定對稱，所以對稱軸在正中間 $x=3$。最小值又告訴你頂點的高度。於是頂點是 $(3,-7)$，用頂點式，再代一點求出 $a=1$。\n\n所以遇到陌生的題目，就問：**這些條件能給我頂點、交點，還是只是普通的點？** 答案就決定了形式。",
+      "scene": {
+       "kind": "plot",
+       "plot": {
+        "x": [
+         -2.5,
+         8.5
+        ],
+        "y": [
+         -9,
+         9
+        ],
+        "items": [
+         {
+          "type": "function",
+          "expr": "(x-3)^2-7",
+          "color": "accent"
+         },
+         {
+          "type": "segment",
+          "from": [
+           0,
+           2
+          ],
+          "to": [
+           6,
+           2
+          ],
+          "dashed": true,
+          "color": "ink"
+         },
+         {
+          "type": "segment",
+          "from": [
+           3,
+           -9
+          ],
+          "to": [
+           3,
+           9
+          ],
+          "dashed": true,
+          "color": "muted"
+         },
+         {
+          "type": "point",
+          "x": 0,
+          "y": 2,
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 6,
+          "y": 2,
+          "color": "accent"
+         },
+         {
+          "type": "point",
+          "x": 3,
+          "y": -7,
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": -1.2,
+          "y": 1.6,
+          "text": "(0, 2)",
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 7.2,
+          "y": 1.6,
+          "text": "(6, 2)",
+          "color": "accent"
+         },
+         {
+          "type": "text",
+          "x": 4.2,
+          "y": -8,
+          "text": "(3, −7)",
+          "color": "accent"
+         }
+        ]
+       }
+      },
+      "board": {
+       "lines": [
+        "對稱軸：$x=\\dfrac{0+6}{2}=3$",
+        "$y=a(x-3)^2-7$，代入 $(0,2)$",
+        "$2=9a-7\\ \\Rightarrow\\ a=1$",
+        "$y=(x-3)^2-7$"
+       ]
+      },
+      "task": "先只看兩個一樣高的點，說出對稱軸。"
+     },
+     {
+      "text": "最後是全課的綜合練習，共八題。每題先選形式，再動筆算。最後一題要用自己的話說明，寫完可以送給我看。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "二次函數綜合練習",
+        "questions": [
+         {
+          "id": "q1",
+          "type": "match",
+          "prompt": "求二次函數的式子時，每種已知條件最適合先列出哪一種形式？",
+          "pairs": [
+           {
+            "left": "頂點和另一點",
+            "right": "$y=a(x-h)^2+k$"
+           },
+           {
+            "left": "兩個 $x$ 軸交點和另一點",
+            "right": "$y=a(x-p)(x-q)$"
+           },
+           {
+            "left": "三個普通的點",
+            "right": "$y=ax^2+bx+c$"
+           }
+          ],
+          "hint": "想想哪一種形式能把已知條件直接填進去。",
+          "explanation": "頂點可以直接填成 $h$、$k$；兩個 $x$ 軸交點可以直接填成 $p$、$q$，都只剩 $a$ 要求。普通的點填不進這些位置，所以用一般式代入三次。"
+         },
+         {
+          "id": "q2",
+          "type": "blank",
+          "prompt": "拋物線 $y=x^2+2x-8$ 的頂點是（___ , ___）；它和 $x$ 軸交於兩點，較小的 $x$ 是 ___，較大的 $x$ 是 ___。",
+          "blanks": [
+           [
+            "-1",
+            "−1"
+           ],
+           [
+            "-9",
+            "−9"
+           ],
+           [
+            "-4",
+            "−4"
+           ],
+           [
+            "2"
+           ]
+          ],
+          "hint": "頂點用配方，交點用因式分解。",
+          "explanation": "$x^2+2x-8=(x+1)^2-9$，頂點是 $(-1,-9)$。又等於 $(x+4)(x-2)$，所以交點在 $-4$ 和 2，正中間果然是 $-1$。"
+         },
+         {
+          "id": "q3",
+          "type": "choice",
+          "prompt": "拋物線 $y=ax^2+bx+c$ 開口朝下，對稱軸在 $y$ 軸右邊，和 $y$ 軸的交點在 $x$ 軸上方。$a$、$b$、$c$ 的正負是？",
+          "options": [
+           "$a<0,\\ b>0,\\ c>0$",
+           "$a<0,\\ b<0,\\ c>0$",
+           "$a<0,\\ b>0,\\ c<0$",
+           "$a>0,\\ b<0,\\ c>0$"
+          ],
+          "answer": [
+           0
+          ],
+          "hint": "對稱軸 $-\\frac{b}{2a}$ 是正的，而 $a$ 的正負已經知道了。",
+          "explanation": "朝下表示 $a<0$。和 $y$ 軸的交點是 $(0,c)$，在上方表示 $c>0$。$-\\frac{b}{2a}>0$，而 $2a$ 是負的，所以 $b$ 必須是正的。例如 $y=-x^2+4x+5$。"
+         },
+         {
+          "id": "q4",
+          "type": "short",
+          "prompt": "拋物線和 $x$ 軸交於 $(1,0)$、$(5,0)$，並通過 $(2,6)$。寫成 $y=a(x-1)(x-5)$ 時，$a$ 是多少？",
+          "accept": [
+           "-2",
+           "−2",
+           "a=-2"
+          ],
+          "hint": "把 $x=2$、$y=6$ 代進去。",
+          "explanation": "$6=a\\times(2-1)\\times(2-5)=-3a$，所以 $a=-2$。兩交點之間的點在 $x$ 軸上方，和開口朝下相符。"
+         },
+         {
+          "id": "q5",
+          "type": "choice",
+          "prompt": "函數 $y=x^2-6x+4$，範圍是 $0\\le x\\le4$。最小值和最大值是？",
+          "options": [
+           "最小值 $-4$，最大值 4",
+           "最小值 $-5$，最大值 $-4$",
+           "最小值 $-5$，沒有最大值",
+           "最小值 $-5$，最大值 4"
+          ],
+          "answer": [
+           3
+          ],
+          "hint": "先找頂點，再比較兩個端點離對稱軸多遠。",
+          "explanation": "$y=(x-3)^2-5$，頂點 $x=3$ 在範圍內，最小值是 $-5$。$x=0$ 離對稱軸較遠，給出最大值 4；$x=4$ 只得到 $-4$。"
+         },
+         {
+          "id": "q6",
+          "type": "blank",
+          "prompt": "從 15 公尺高的平台往上丟球，$t$ 秒後的高度是 $h=-5t^2+10t+15$ 公尺。球最高到 ___ 公尺，丟出後 ___ 秒落地。",
+          "blanks": [
+           [
+            "20"
+           ],
+           [
+            "3"
+           ]
+          ],
+          "hint": "第一格用頂點，第二格令 $h=0$，並檢查根是否合理。",
+          "explanation": "$h=-5(t-1)^2+20$，最高 20 公尺。令 $h=0$：$t^2-2t-3=0$，$(t-3)(t+1)=0$，$t=-1$ 不合，所以 3 秒落地。"
+         },
+         {
+          "id": "q7",
+          "type": "short",
+          "prompt": "某拋物線通過 $(-2,5)$ 和 $(6,5)$。它的對稱軸是 $x$ 等於多少？",
+          "accept": [
+           "2",
+           "x=2"
+          ],
+          "hint": "這兩個點的高度有什麼關係？",
+          "explanation": "兩點一樣高，所以對稱軸在正中間：$\\frac{-2+6}{2}=2$。答 4 是算成距離的一半，不是中間的位置。"
+         },
+         {
+          "id": "q8",
+          "type": "short",
+          "prompt": "同學想把 $y=x^2+4x+7$ 寫成交點式，怎麼試都不成功。請用自己的話說明原因，並描述這條拋物線和 $x$ 軸的位置關係。",
+          "hint": "算算判別式，或者找出頂點和開口方向。",
+          "explanation": "判別式是 $16-28=-12$，小於 0，所以沒有實數根，也就沒有交點可以寫進括號。從圖來看，$y=(x+2)^2+3$，頂點 $(-2,3)$ 在 $x$ 軸上方，開口又朝上，整條都在 $x$ 軸上方。"
+         }
+        ]
+       }
+      },
+      "task": "完成八題，卡住時先打開提示。"
+     }
+    ],
+    "suggestions": [
+     "根據我答錯的題目，再出一組練習",
+     "用一題大題把全部觀念串起來",
+     "學完二次函數，接下來可以學什麼？"
+    ]
+   },
+   "suggestions": [
+    "根據我答錯的題目，再出一組練習",
+    "用一題大題把全部觀念串起來",
+    "學完二次函數，接下來可以學什麼？"
+   ],
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.4953512,
+    "input": 6,
+    "output": 15361,
+    "cacheRead": 323616,
+    "cacheWrite": 15423
+   }
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "part": 3,
+   "k": 4,
+   "start": 28,
+   "end": 39,
+   "quote": "加了多少，就要減回多少",
+   "at": 1798044222275
+  },
+  {
+   "id": "n2",
+   "part": 3,
+   "k": 1,
+   "start": 85,
+   "end": 89,
+   "quote": "切成兩半",
+   "at": 1798044222336,
+   "talk": [
+    {
+     "q": "為什麼是取一半？取三分之一不行嗎？",
+     "a": "不行，因為長方形只貼在**兩個地方**：右邊和上方，而且兩邊要加得一樣寬，所以 6 只能平分成 3 和 3。如果取三分之一，右邊加 2，上方就得加剩下的 4，整塊會變成寬 $x+2$、高 $x+4$，不是正方形。用算式看也一樣：$(x+2)^2=x^2+4x+4$，只有 $4x$，湊不到 $6x$；$(x+3)^2$ 才會有兩份 $3x$，剛好是 $6x$。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 1.3365199999999997,
+      "input": 2,
+      "output": 334,
+      "cacheRead": 0,
+      "cacheWrite": 166229
+     },
+     "at": 1798044222336
+    }
+   ]
+  }
+ ],
+ "retells": [
+  {
+   "id": "r1",
+   "part": 2,
+   "said": "x 減 3 就是把整條線往左搬 3 格，因為減就是往左。後面加的 2 是往上 2 格，所以頂點在 (-3, 2)",
+   "text": "後面的 $+2$ 讓整條線往上 2 格，這點你說對了；你也知道 3 管左右、2 管上下，而且形狀不變。\n\n要改的是方向：$x-3$ 是往**右** 3 格，頂點在 $(3,2)$。「減就是往左」在這裡不成立，因為這個 3 是在平方之前先從 $x$ 扣掉的，$x$ 得多走 3 格，括號裡才會回到原本的值，就像晚 3 秒才放手的石頭。\n\n代進去就能檢查：$x=3$ 時，$y=0^2+2=2$，是最低點；但 $x=-3$ 時，$y=(-6)^2+2=38$，離頂點很遠。下次別看加減號猜方向，直接問「括號什麼時候是 0？」",
+   "sketches": [
+    {
+     "title": "y = (x − 3)² + 2 怎麼搬家",
+     "alt": "學生的模型：拋物線從原點往左搬 3 格、再往上 2 格，頂點落在 (−3, 2)",
+     "svg": "<svg viewBox=\"0 0 560 400\"><text class=\"term\" x=\"280\" y=\"34\" text-anchor=\"middle\">y = (x − 3)² + 2</text><path class=\"line arrow\" d=\"M50 310H515\"/><path class=\"line arrow\" d=\"M280 318V56\"/><text class=\"gloss\" x=\"526\" y=\"315\">x</text><text class=\"gloss\" x=\"292\" y=\"64\">y</text><path class=\"line dash\" d=\"M208 166Q280 454 352 166\"/><text class=\"gloss\" x=\"362\" y=\"172\">原本的 y = x²</text><path class=\"line wrong\" d=\"M100 94Q172 382 244 94\"/><path class=\"line arrow wrong\" d=\"M280 310H174\"/><text class=\"term wrong\" x=\"196\" y=\"342\" text-anchor=\"middle\">減 3：往左 3 格</text><text class=\"gloss\" x=\"196\" y=\"366\" text-anchor=\"middle\">「減就是往左」</text><path class=\"line arrow\" d=\"M172 308V246\"/><text class=\"term\" x=\"160\" y=\"292\" text-anchor=\"end\">加 2：往上 2 格</text><circle class=\"solid\" cx=\"172\" cy=\"238\" r=\"6\"/><text class=\"term wrong\" x=\"156\" y=\"258\" text-anchor=\"end\">頂點 (−3, 2)</text></svg>"
+    },
+    {
+     "title": "y = (x − 3)² + 2 怎麼搬家",
+     "alt": "修正後的模型：拋物線從原點往右搬 3 格、再往上 2 格，頂點落在 (3, 2)",
+     "svg": "<svg viewBox=\"0 0 560 400\"><text class=\"term\" x=\"280\" y=\"34\" text-anchor=\"middle\">y = (x − 3)² + 2</text><path class=\"line arrow\" d=\"M50 310H515\"/><path class=\"line arrow\" d=\"M280 318V56\"/><text class=\"gloss\" x=\"526\" y=\"315\">x</text><text class=\"gloss\" x=\"268\" y=\"64\" text-anchor=\"end\">y</text><path class=\"line dash\" d=\"M208 166Q280 454 352 166\"/><text class=\"gloss\" x=\"198\" y=\"172\" text-anchor=\"end\">原本的 y = x²</text><path class=\"line\" d=\"M316 94Q388 382 460 94\"/><path class=\"line arrow hot\" d=\"M280 310H386\"/><text class=\"term hot\" x=\"390\" y=\"342\" text-anchor=\"middle\">減 3：往右 3 格</text><text class=\"gloss\" x=\"390\" y=\"366\" text-anchor=\"middle\">x 到 3，括號才是 0</text><path class=\"line arrow\" d=\"M388 308V246\"/><text class=\"term\" x=\"400\" y=\"292\">加 2：往上 2 格</text><circle class=\"solid\" cx=\"388\" cy=\"238\" r=\"6\"/><text class=\"term\" x=\"404\" y=\"258\">頂點 (3, 2)</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "那 y = (x + 4)² − 1 的頂點在哪裡？讓我先試試",
+    "為什麼括號外的 +2 不用反過來？",
+    "給我幾題只練左右移方向的題目"
+   ],
+   "kept": true,
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.20099200000000028,
+    "input": 6,
+    "output": 5034,
+    "cacheRead": 333440,
+    "cacheWrite": 4200
+   },
+   "at": 1798044229709
+  }
+ ]
+}

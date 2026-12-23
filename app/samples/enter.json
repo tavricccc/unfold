@@ -1,0 +1,457 @@
+{
+ "id": "enter",
+ "question": "在網址列按下 Enter，到網頁出現，中間發生了什麼？",
+ "status": "ready",
+ "createdAt": 1798043544099,
+ "step": 0,
+ "lesson": {
+  "title": "按下 Enter 之後：從網址到畫面",
+  "subject": "software",
+  "crumbs": [
+   "資訊科技",
+   "網路與瀏覽器"
+  ],
+  "steps": [
+   {
+    "text": "想像你要打電話向一家餐廳訂餐，但手上只有店名。你得先查到號碼、撥通、點餐，才等得到餐點。\n\n瀏覽器按下 Enter 時也一樣：它只有一個**名字** `example.com`，網頁卻放在遠方另一台電腦上。那台負責把網頁交給別人的電腦，叫做**伺服器**。\n\n接下來的每一步都遵守同一條規則：**瀏覽器看自己還缺什麼，就先去補什麼。**",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "瀏覽器怎麼拿到網頁",
+      "alt": "左邊的瀏覽器先向右上的 DNS 查地址，再與右下的伺服器建立加密連線，最後要到 HTML，過程像打電話訂餐。",
+      "svg": "<svg viewBox=\"0 0 800 460\"><text class=\"term\" x=\"145\" y=\"50\" text-anchor=\"middle\">你的瀏覽器</text><rect class=\"card\" x=\"30\" y=\"70\" width=\"230\" height=\"320\" rx=\"12\"/><rect class=\"card\" x=\"46\" y=\"84\" width=\"198\" height=\"30\" rx=\"15\"/><text class=\"gloss\" x=\"145\" y=\"104\" text-anchor=\"middle\">https://example.com</text><text class=\"gloss\" data-step=\"0-5\" x=\"145\" y=\"260\" text-anchor=\"middle\">畫面還是空白</text><rect class=\"card\" x=\"600\" y=\"250\" width=\"170\" height=\"140\" rx=\"12\"/><g data-icon=\"server\" data-x=\"685\" data-y=\"292\" data-size=\"40\"></g><text class=\"term\" x=\"685\" y=\"345\" text-anchor=\"middle\">網站伺服器</text><text class=\"gloss\" x=\"685\" y=\"368\" text-anchor=\"middle\">存放網頁的電腦</text><g data-step=\"1\"><rect class=\"card\" x=\"600\" y=\"50\" width=\"170\" height=\"112\" rx=\"12\"/><g data-icon=\"book-open\" data-x=\"685\" data-y=\"80\" data-size=\"30\"></g><text class=\"term\" x=\"685\" y=\"122\" text-anchor=\"middle\">DNS 伺服器</text><text class=\"gloss\" x=\"685\" y=\"145\" text-anchor=\"middle\">網路的電話簿</text><path class=\"line arrow\" d=\"M264 92H594\"/><text class=\"note\" x=\"430\" y=\"78\" text-anchor=\"middle\">example.com 的地址是？</text></g><g data-step=\"2\"><path class=\"line arrow\" d=\"M596 132H266\"/><text class=\"note\" x=\"430\" y=\"156\" text-anchor=\"middle\">是 203.0.113.10</text><text class=\"gloss hot\" x=\"145\" y=\"144\" text-anchor=\"middle\">已查到 203.0.113.10</text><text class=\"gloss\" x=\"685\" y=\"414\" text-anchor=\"middle\">203.0.113.10</text></g><g data-step=\"3\"><rect class=\"soft\" x=\"264\" y=\"242\" width=\"332\" height=\"146\" rx=\"8\"/><text class=\"term\" x=\"350\" y=\"226\" text-anchor=\"middle\">TCP 連線</text></g><g data-step=\"3-3\"><path class=\"line arrow\" d=\"M276 284H584\"/><text class=\"note\" x=\"430\" y=\"274\" text-anchor=\"middle\">在嗎？</text><path class=\"line arrow\" d=\"M584 328H276\"/><text class=\"note\" x=\"430\" y=\"318\" text-anchor=\"middle\">在，你聽得到我嗎？</text><path class=\"line arrow\" d=\"M276 372H584\"/><text class=\"note\" x=\"430\" y=\"362\" text-anchor=\"middle\">聽得到</text></g><g data-step=\"4\"><g data-icon=\"lock\" data-x=\"455\" data-y=\"220\" data-size=\"22\"></g><text class=\"term\" x=\"474\" y=\"226\">TLS 加密</text></g><g data-step=\"4-4\"><path class=\"line arrow\" d=\"M584 298H276\"/><text class=\"note\" x=\"430\" y=\"286\" text-anchor=\"middle\">憑證：我真的是 example.com</text><path class=\"line arrows\" d=\"M276 356H584\"/><text class=\"note\" x=\"430\" y=\"344\" text-anchor=\"middle\">約好只有雙方知道的金鑰</text></g><g data-step=\"5\"><path class=\"line arrow\" d=\"M276 298H584\"/><text class=\"note\" x=\"430\" y=\"286\" text-anchor=\"middle\">GET /（請給我首頁）</text></g><g data-step=\"6\"><path class=\"line arrow hot\" d=\"M584 356H276\"/><text class=\"note\" x=\"430\" y=\"344\" text-anchor=\"middle\">200 OK，附上 HTML</text><g data-icon=\"file-text\" data-x=\"145\" data-y=\"245\" data-size=\"44\"></g><text class=\"gloss\" x=\"145\" y=\"292\" text-anchor=\"middle\">收到一份 HTML</text></g></svg>"
+     }
+    },
+    "task": "看看左右兩邊：瀏覽器知道什麼？還缺什麼？"
+   },
+   {
+    "text": "第一個缺的是**地址**。網路送資料時認的是一組數字，叫 **IP 位址**，就像電話網路認號碼、不認店名。名字是給人記的。\n\n所以瀏覽器先問 **DNS**，也就是把網站名字翻成 IP 位址的查詢系統，相當於網路的電話簿。",
+    "task": "看瀏覽器把問題送給了誰。"
+   },
+   {
+    "text": "DNS 回答了一組數字（圖中是示範用的位址）。DNS 的工作到此為止：它**只告訴你地址，不會給你網頁**，就像電話簿不會幫你送餐。\n\n這個答案會被記住一段時間，短期內再來同一個網站就不必重查。這種「先存起來，下次直接用」的做法叫**快取**。",
+    "task": "DNS 送回來的是地址還是網頁？"
+   },
+   {
+    "text": "有了號碼，接著要撥通。瀏覽器和伺服器來回三句話，建立 **TCP 連線**，也就是一條會確認資料有沒有送到的通道。\n\n為什麼要三句？因為雙方都得確認「我說的你聽得到」。網路途中可能掉資料，先建立這個關係，之後少了哪一段才能發現並重送。",
+    "task": "數一數，雙方來回了幾句？"
+   },
+   {
+    "text": "電話通了，但可能有人偷聽，接電話的也可能是冒牌貨。網址開頭是 `https`，所以還要再做一次 **TLS** 握手，它補上兩件事：\n\n- 伺服器出示**憑證**，證明自己真的是 `example.com`。\n- 雙方約好一把**金鑰**，之後的內容都加密，中途的人只看得到亂碼。\n\n小心一個誤解：鎖頭只代表**連線安全、對方確實是這個網域**，不代表這個網站是好人。詐騙網站也能有鎖頭。",
+    "task": "看這一輪多了哪兩樣東西。"
+   },
+   {
+    "text": "通道安全了，終於可以點餐。瀏覽器送出一個 **HTTP 請求**，HTTP 就是雙方約定好的問答格式。\n\n`GET` 是「請給我」，後面的 `/` 是「首頁」。如果你輸入的是 `example.com/menu`，這裡就會變成 `GET /menu`。",
+    "task": "找出請求裡的「請給我」和「首頁」。"
+   },
+   {
+    "text": "伺服器送回**回應**。`200 OK` 表示「有，給你」；如果找不到這一頁，就會是你大概見過的 `404`。\n\n回應裡附的是 **HTML**：一份描述網頁有哪些內容的文字檔。注意，送來的**不是一張畫好的畫面**，而是食材和食譜。最後的烹調要在你自己的電腦上完成。",
+    "task": "看伺服器送回來的是圖片還是文字。"
+   },
+   {
+    "text": "換到瀏覽器內部。假設收到的是一家麵店的首頁。瀏覽器從頭讀這串文字，整理成一棵樹，叫 **DOM**，記錄網頁裡有哪些東西、誰包著誰。\n\n為什麼要整理？一長串文字很難直接操作。變成樹之後，瀏覽器才能說「把那個標題變大」或「把那張圖換掉」。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "瀏覽器怎麼把 HTML 變成畫面",
+      "alt": "左邊的 HTML 文字被整理成中間的樹，缺的檔案再向伺服器要，最後在右邊排版並畫成麵店首頁。",
+      "svg": "<svg viewBox=\"0 0 800 460\"><text class=\"term\" x=\"140\" y=\"44\" text-anchor=\"middle\">HTML：一串文字</text><rect class=\"card\" x=\"30\" y=\"60\" width=\"220\" height=\"350\" rx=\"12\"/><text class=\"gloss\" x=\"48\" y=\"100\">&lt;link href=\"style.css\"&gt;</text><text class=\"gloss\" x=\"48\" y=\"145\">&lt;h1&gt;今日菜單&lt;/h1&gt;</text><text class=\"gloss\" x=\"48\" y=\"190\">&lt;img src=\"noodle.jpg\"&gt;</text><text class=\"gloss\" x=\"48\" y=\"235\">&lt;p&gt;牛肉麵 120 元&lt;/p&gt;</text><text class=\"term\" x=\"395\" y=\"44\" text-anchor=\"middle\">DOM：內容的樹</text><path class=\"line\" d=\"M395 114L310 170M395 114V170M395 114L480 170\"/><rect class=\"card\" x=\"355\" y=\"74\" width=\"80\" height=\"40\" rx=\"8\"/><text class=\"term\" x=\"395\" y=\"99\" text-anchor=\"middle\">網頁</text><rect class=\"card\" x=\"275\" y=\"170\" width=\"70\" height=\"40\" rx=\"8\"/><text class=\"term\" x=\"310\" y=\"195\" text-anchor=\"middle\">標題</text><rect class=\"card\" x=\"360\" y=\"170\" width=\"70\" height=\"40\" rx=\"8\"/><text class=\"term\" x=\"395\" y=\"195\" text-anchor=\"middle\">圖片</text><rect class=\"card\" x=\"445\" y=\"170\" width=\"70\" height=\"40\" rx=\"8\"/><text class=\"term\" x=\"480\" y=\"195\" text-anchor=\"middle\">段落</text><g data-step=\"1\"><path class=\"line hot\" d=\"M48 108H200M48 198H200\"/><rect class=\"card\" x=\"330\" y=\"335\" width=\"150\" height=\"75\" rx=\"12\"/><text class=\"term\" x=\"405\" y=\"366\" text-anchor=\"middle\">網站伺服器</text><text class=\"gloss\" x=\"405\" y=\"390\" text-anchor=\"middle\">再送來 2 個檔案</text><path class=\"line arrow\" d=\"M252 372H325\"/><text class=\"note\" x=\"290\" y=\"358\" text-anchor=\"middle\">再要一次</text><path class=\"line arrow\" d=\"M395 332V216\"/><text class=\"note\" x=\"408\" y=\"280\">樣式和圖片送到</text></g><g data-step=\"2\"><text class=\"term\" x=\"665\" y=\"44\" text-anchor=\"middle\">你看到的畫面</text><rect class=\"card\" x=\"560\" y=\"60\" width=\"210\" height=\"350\" rx=\"12\"/><path class=\"line arrow\" d=\"M520 190H555\"/></g><g data-step=\"2-2\"><path class=\"line dash\" d=\"M580 84H750V124H580ZM580 140H750V270H580ZM580 286H750V326H580Z\"/><text class=\"gloss\" x=\"665\" y=\"109\" text-anchor=\"middle\">標題的位置</text><text class=\"gloss\" x=\"665\" y=\"210\" text-anchor=\"middle\">圖片的位置</text><text class=\"gloss\" x=\"665\" y=\"311\" text-anchor=\"middle\">段落的位置</text><text class=\"note\" x=\"665\" y=\"434\" text-anchor=\"middle\">先算好每塊多大、放哪裡</text></g><g data-step=\"3\"><text class=\"term\" x=\"665\" y=\"109\" text-anchor=\"middle\">今日菜單</text><rect class=\"soft hot\" x=\"580\" y=\"140\" width=\"170\" height=\"130\" rx=\"8\"/><g data-icon=\"utensils\" data-x=\"665\" data-y=\"205\" data-size=\"60\"></g><text class=\"term\" x=\"665\" y=\"311\" text-anchor=\"middle\">牛肉麵 120 元</text><text class=\"note\" x=\"665\" y=\"434\" text-anchor=\"middle\">填上文字、顏色和圖片</text></g></svg>"
+     }
+    },
+    "task": "對照左邊每一行文字，找出它變成樹上的哪一塊。"
+   },
+   {
+    "text": "讀著讀著，瀏覽器發現還缺東西。HTML 只寫了檔名：一個 `style.css`，一張 `noodle.jpg`。\n\n前者是 **CSS**，規定字多大、什麼顏色、怎麼排列。規則照舊，缺什麼就補什麼，所以瀏覽器**再送出兩個請求**。\n\n這就是「打開一個網頁」通常不只一次問答的原因：常見的網頁會要幾十個檔案。",
+    "task": "找出 HTML 裡只寫了檔名的兩樣東西。"
+   },
+   {
+    "text": "有了內容（DOM）和外觀規則（CSS），瀏覽器開始**排版**：算出每一塊多寬、多高、放在哪裡。\n\n這一步得先於上色，因為標題多高，決定了圖片從哪裡開始。你把視窗拉窄時文字會重新換行，就是排版重算了一次。",
+    "task": "看每一塊的大小和位置先被算出來。"
+   },
+   {
+    "text": "最後是**繪製**：把文字、顏色、圖片填進算好的位置，網頁出現了。\n\n圖片其實不必等齊。瀏覽器通常會等 CSS，免得先閃出一個沒有樣式的醜版面，但不等圖片。所以網路慢時，你常看到**文字先出現，圖片才慢慢補上**。",
+    "task": "最後補上的是顏色、文字還是圖片？"
+   },
+   {
+    "text": "這些步驟花多少時間？假設訊息到伺服器來回一趟要 50 毫秒，查 DNS 要 20 毫秒。TCP、TLS（以目前的 1.3 版計）和 HTTP 請求各要跑一趟。\n\n看長條的比例：在真正開口要網頁之前，已經花掉 120 毫秒，都用在**找到對方和建立連線**。這裡沒有計入伺服器準備內容、下載和繪製的時間。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "等待 HTML 的時間花在哪裡",
+      "alt": "時間長條圖：第一次造訪依序花在 DNS、TCP、TLS 和請求，共 170 毫秒；點同站下一頁只剩請求的 50 毫秒。",
+      "svg": "<svg viewBox=\"0 0 800 340\"><text class=\"term\" x=\"30\" y=\"110\">第一次造訪</text><rect class=\"card\" x=\"180\" y=\"80\" width=\"60\" height=\"50\"/><text class=\"term\" x=\"210\" y=\"110\" text-anchor=\"middle\">DNS</text><text class=\"gloss\" x=\"210\" y=\"152\" text-anchor=\"middle\">20 ms</text><rect class=\"card\" x=\"240\" y=\"80\" width=\"150\" height=\"50\"/><text class=\"term\" x=\"315\" y=\"110\" text-anchor=\"middle\">TCP 連線</text><text class=\"gloss\" x=\"315\" y=\"152\" text-anchor=\"middle\">50 ms</text><rect class=\"card\" x=\"390\" y=\"80\" width=\"150\" height=\"50\"/><text class=\"term\" x=\"465\" y=\"110\" text-anchor=\"middle\">TLS 加密</text><text class=\"gloss\" x=\"465\" y=\"152\" text-anchor=\"middle\">50 ms</text><rect class=\"soft hot\" x=\"540\" y=\"80\" width=\"150\" height=\"50\"/><text class=\"term\" x=\"615\" y=\"110\" text-anchor=\"middle\">要網頁</text><text class=\"gloss\" x=\"615\" y=\"152\" text-anchor=\"middle\">50 ms</text><text class=\"term\" x=\"704\" y=\"110\">共 170 ms</text><g data-step=\"1\"><text class=\"term\" x=\"30\" y=\"250\">點同站下一頁</text><rect class=\"soft hot\" x=\"180\" y=\"220\" width=\"150\" height=\"50\"/><text class=\"term\" x=\"255\" y=\"250\" text-anchor=\"middle\">要網頁</text><text class=\"term\" x=\"346\" y=\"250\">共 50 ms</text><text class=\"note\" x=\"180\" y=\"296\">地址和連線都還在，直接開口</text></g></svg>"
+     }
+    },
+    "task": "比較四段的長度：哪些花在準備，哪一段才是在要網頁？"
+   },
+   {
+    "text": "現在用「缺什麼補什麼」來預測。你看完首頁，馬上點了**同一個網站的下一頁**，會怎樣？\n\n地址查過了，不缺。連線通常還開著，也不缺。只缺新的一頁，所以直接送請求，從 170 毫秒降到 50 毫秒。\n\n反過來，**如果只有 DNS 壞了**，就會卡在第一關：網站好好的，你的網路也通，瀏覽器卻找不到地址，畫面會顯示「找不到伺服器」之類的訊息。",
+    "task": "看下面那條少了哪幾段，想想每一段為什麼可以省。"
+   },
+   {
+    "text": "換你來推。想不出來時，就問自己：這一刻，瀏覽器還缺什麼？",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "從 Enter 到畫面",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "match",
+        "prompt": "打開一個 https 網站時，下列各項分別負責補上什麼？",
+        "pairs": [
+         {
+          "left": "DNS",
+          "right": "網站的 IP 位址"
+         },
+         {
+          "left": "TCP",
+          "right": "會確認資料有沒有送到的連線"
+         },
+         {
+          "left": "TLS",
+          "right": "身分證明與加密"
+         },
+         {
+          "left": "HTTP",
+          "right": "索取與回覆網頁內容的格式"
+         }
+        ],
+        "hint": "用打電話訂餐想：查號碼、撥通、確認對方並防偷聽、點餐。",
+        "explanation": "DNS 給地址，TCP 建立可靠的連線，TLS 確認對方身分並加密，HTTP 才是真正開口要網頁。最容易混淆的是 TCP 和 TLS：TCP 管有沒有送到，TLS 管對方是誰、有沒有人偷看。"
+       },
+       {
+        "id": "q2",
+        "type": "choice",
+        "prompt": "網路很慢時打開一個新聞網頁，文字已經出現，照片的位置卻還是空的。最合理的解釋是什麼？",
+        "options": [
+         "DNS 只查到一半的地址",
+         "圖片是另外的檔案，請求還沒完成",
+         "TLS 還沒有把圖片解密的金鑰約好",
+         "伺服器把整頁畫好後，分段傳送畫面"
+        ],
+        "answer": [
+         1
+        ],
+        "hint": "HTML 裡放的是圖片本身，還是圖片的檔名？",
+        "explanation": "HTML 只寫了圖片的檔名，瀏覽器要另外送請求去拿，而且不會等圖片到齊才顯示文字。文字能出現，表示那個網站的地址和加密連線都已成功；伺服器送的也不是畫好的畫面，畫面由瀏覽器自己繪製。"
+       },
+       {
+        "id": "q3",
+        "type": "blank",
+        "prompt": "某網站的訊息來回一趟要 40 毫秒，查 DNS 要 10 毫秒，TCP 連線、TLS 握手、HTTP 請求各需要來回一趟。忽略伺服器處理與下載時間，第一次造訪從查 DNS 到收到回應，共需 ___ 毫秒。",
+        "blanks": [
+         [
+          "130",
+          "130 毫秒",
+          "130ms"
+         ]
+        ],
+        "hint": "先數一數總共跑了幾趟來回，再加上查 DNS 的時間。",
+        "explanation": "三趟來回是 3 × 40 = 120 毫秒，加上 DNS 的 10 毫秒，共 130 毫秒。如果算出 50，是漏掉了 TCP 和 TLS 各自的一趟。"
+       },
+       {
+        "id": "q4",
+        "type": "choice",
+        "prompt": "你在瀏覽器看到一個網址旁有鎖頭圖示（https 連線正常）。這能保證什麼？",
+        "options": [
+         "網站經營者誠實可靠",
+         "網站上沒有病毒",
+         "連線有加密，而且對方確實持有這個網域的憑證",
+         "網站的內容都是正確的"
+        ],
+        "answer": [
+         2
+        ],
+        "hint": "憑證證明的是「你連到的是誰」，還是「他是好人」？",
+        "explanation": "TLS 保證的是連線加密，以及對方確實是網址上的那個網域。詐騙者也能為自己的網域申請憑證，所以仍要看清楚網址本身是不是你要去的地方。"
+       }
+      ]
+     }
+    },
+    "task": "完成四題，每題作答後看看解說。"
+   }
+  ],
+  "suggestions": [
+   "DNS 伺服器自己又是怎麼知道地址的？",
+   "TLS 怎麼在有人偷聽時約好金鑰？",
+   "怎麼用瀏覽器的開發者工具親眼看到這些步驟？"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.2654993,
+  "input": 2,
+  "output": 11871,
+  "cacheRead": 56374,
+  "cacheWrite": 2070
+ },
+ "more": [
+  {
+   "question": "約金鑰的時候，偷聽的人不是也全都聽得到嗎？為什麼他還是不知道金鑰是什麼？",
+   "mode": "chapter",
+   "suggestions": [
+    "憑證是誰發的？瀏覽器為什麼相信它？",
+    "簽名為什麼別人能檢查，卻偽造不出來？",
+    "有人先錄下加密內容，以後能解開嗎？"
+   ],
+   "lesson": {
+    "title": "被偷聽時，怎麼約好金鑰",
+    "subject": "software",
+    "crumbs": [
+     "資訊科技",
+     "網路與瀏覽器"
+    ],
+    "steps": [
+     {
+      "text": "你的懷疑很合理：偷聽的人確實每句都聽得到。如果瀏覽器直接說「金鑰是 12」，那就完了。\n\n關鍵在於，**金鑰從頭到尾沒有被說出口**。雙方各藏一個數字，只交換「加工過」的結果，再各自在家裡算出同一把金鑰。這個方法叫 **迪菲－赫爾曼金鑰交換**（Diffie–Hellman）。\n\n我們用很小的數字，實際算一次。",
+      "scene": {
+       "kind": "sketch",
+       "sketch": {
+        "title": "電話被偷聽，仍能約好金鑰",
+        "alt": "瀏覽器與伺服器各藏一個秘密數字，只在被偷聽的線路上交換加工結果，最後各自算出相同的金鑰 12。",
+        "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"card\" x=\"30\" y=\"50\" width=\"200\" height=\"300\" rx=\"12\"/><text class=\"term\" x=\"130\" y=\"82\" text-anchor=\"middle\">瀏覽器</text><rect class=\"card\" x=\"570\" y=\"50\" width=\"200\" height=\"300\" rx=\"12\"/><text class=\"term\" x=\"670\" y=\"82\" text-anchor=\"middle\">伺服器</text><rect class=\"card\" x=\"270\" y=\"330\" width=\"260\" height=\"110\" rx=\"12\"/><g data-icon=\"eye\" data-x=\"340\" data-y=\"355\" data-size=\"24\"></g><text class=\"term\" x=\"400\" y=\"361\" text-anchor=\"middle\">偷聽的人</text><path class=\"line dash arrow\" d=\"M400 262V324\"/><text class=\"gloss\" x=\"414\" y=\"298\">線上的話全聽得到</text><g data-step=\"1\"><path class=\"line arrows\" d=\"M236 118H564\"/><text class=\"note\" x=\"400\" y=\"104\" text-anchor=\"middle\">公開約定：5 和 23</text><text class=\"gloss\" x=\"292\" y=\"392\">聽到：5、23</text></g><g data-step=\"2\"><rect class=\"soft hot\" x=\"60\" y=\"104\" width=\"140\" height=\"40\" rx=\"8\"/><text class=\"term\" x=\"130\" y=\"129\" text-anchor=\"middle\">秘密數字 6</text><rect class=\"soft hot\" x=\"600\" y=\"104\" width=\"140\" height=\"40\" rx=\"8\"/><text class=\"term\" x=\"670\" y=\"129\" text-anchor=\"middle\">秘密數字 7</text></g><g data-step=\"3\"><text class=\"gloss\" x=\"130\" y=\"186\" text-anchor=\"middle\">5⁶ 除以 23，餘 8</text><path class=\"line arrow\" d=\"M236 182H564\"/><text class=\"note\" x=\"400\" y=\"169\" text-anchor=\"middle\">送出 8</text><text class=\"gloss\" x=\"670\" y=\"236\" text-anchor=\"middle\">5⁷ 除以 23，餘 17</text><path class=\"line arrow\" d=\"M564 232H236\"/><text class=\"note\" x=\"400\" y=\"219\" text-anchor=\"middle\">送出 17</text><text class=\"gloss\" x=\"392\" y=\"392\">還有 8、17</text></g><g data-step=\"4\"><text class=\"gloss\" x=\"130\" y=\"276\" text-anchor=\"middle\">17⁶ 除以 23，餘</text><text class=\"big hot\" x=\"130\" y=\"312\" text-anchor=\"middle\">12</text><text class=\"gloss\" x=\"130\" y=\"337\" text-anchor=\"middle\">金鑰</text><text class=\"gloss\" x=\"670\" y=\"276\" text-anchor=\"middle\">8⁷ 除以 23，餘</text><text class=\"big hot\" x=\"670\" y=\"312\" text-anchor=\"middle\">12</text><text class=\"gloss\" x=\"670\" y=\"337\" text-anchor=\"middle\">金鑰</text></g><g data-step=\"5\"><text class=\"note\" x=\"292\" y=\"420\">缺：6 或 7，所以得不到 12</text></g></svg>"
+       }
+      },
+      "task": "留意每個數字出現在哪裡：在線上，還是只在某一方的框裡？"
+     },
+     {
+      "text": "雙方先公開講好兩個數字：**5** 和 **23**。5 拿來連乘，23 拿來除、取餘數。\n\n這兩個數字是共用的計算規則，不是秘密，被聽到也沒關係。",
+      "task": "這兩個數字寫在線上，偷聽的人看得到嗎？"
+     },
+     {
+      "text": "接著各自**在心裡選一個秘密數字**：瀏覽器選 6，伺服器選 7。\n\n這兩個數字不會送出去，連對方都不知道。偷聽的人只能聽線上的話，看不到誰心裡想什麼。整個方法的安全就靠這一點。",
+      "task": "6 和 7 各寫在誰的框裡？有沒有出現在線上？"
+     },
+     {
+      "text": "秘密數字不能說，那就說加工後的結果。瀏覽器把 5 連乘 6 次，除以 23，只報出餘數 8。伺服器同樣用 7 去算，報出 17。\n\n為什麼要取餘數？因為 5⁶ 是 15625，直接說出來，人家一直除以 5，除幾次就知道是 6。**只留餘數，就把這條線索抹掉了。**",
+      "task": "看線上傳的是秘密數字，還是餘數。",
+      "board": {
+       "lines": [
+        "5⁶ = 15625",
+        "15625 = 23 × 679 + 8",
+        "送出的只有 8"
+       ]
+      }
+     },
+     {
+      "text": "現在輪到各自收尾：拿**對方送來的數字**，配上**自己的秘密數字**，再做一次同樣的計算。兩邊都得到 12，這就是金鑰。\n\n為什麼一定相同？瀏覽器算的是「5 先連乘 7 次，再 6 次方」，伺服器算的是「先 6 次，再 7 次方」。兩邊都等於 5 連乘 42 次，順序不影響結果，中途取餘數也不影響最後的餘數。",
+      "task": "比較兩邊最後算出的數字。",
+      "board": {
+       "lines": [
+        "瀏覽器：(5⁷)⁶ = 5⁴²",
+        "伺服器：(5⁶)⁷ = 5⁴²",
+        "除以 23，兩邊都餘 12"
+       ]
+      }
+     },
+     {
+      "text": "換到偷聽的人的位置。他手上有 5、23、8、17，一個都沒漏聽。\n\n但要算出 12，得有 6 或 7 其中一個，而這兩個數字**從沒上過線**。把 8 和 17 乘起來也沒用，那會得到 5 連乘 13 次，不是 42 次。\n\n他只剩一條路：從 8 倒推出 6。",
+      "task": "數一數偷聽的人手上有哪些數字，獨缺哪一個。",
+      "board": {}
+     },
+     {
+      "text": "倒推有多難？圖上是 5 連乘 1 到 11 次的餘數。它忽高忽低，沒有「太大了，往小一點猜」這種提示，看到 8 也看不出該往哪邊找。\n\n這裡只有 23，一個個試很快就中。真正的 TLS 用的是約 **256 位元**的秘密數字，可能性約有 70 多位數那麼多，現代版本也多半改用「橢圓曲線」上的運算，但道理一樣：**正著算很快，目前沒有人知道夠快的倒推方法**。\n\n所以他是「算不完」，而不是「絕對不可能」。夠強的量子電腦可以破解這一類方法，因此瀏覽器已開始加入能抵抗它的新方法。",
+      "scene": {
+       "kind": "chart",
+       "chart": {
+        "type": "line",
+        "title": "5 連乘幾次後，除以 23 的餘數",
+        "labels": [
+         "1 次",
+         "2 次",
+         "3 次",
+         "4 次",
+         "5 次",
+         "6 次",
+         "7 次",
+         "8 次",
+         "9 次",
+         "10 次",
+         "11 次"
+        ],
+        "series": [
+         {
+          "id": "rem",
+          "name": "餘數",
+          "values": [
+           5,
+           2,
+           10,
+           4,
+           20,
+           8,
+           17,
+           16,
+           11,
+           9,
+           22
+          ]
+         }
+        ],
+        "marks": [
+         {
+          "id": "m6",
+          "label": "6 次",
+          "series": "rem",
+          "text": "瀏覽器送出的 8"
+         }
+        ],
+        "yMin": 0,
+        "yMax": 24
+       }
+      },
+      "task": "假裝不知道次數，只看高低起伏，你能猜出 8 在哪裡嗎？"
+     },
+     {
+      "text": "用這條規則推一個新情況：如果對方不只偷聽，還能**攔下電話、冒充伺服器**，會怎樣？\n\n他可以自己選一個秘密數字，和瀏覽器約出一把金鑰，再和真的伺服器約另一把。然後兩邊轉話，全部看光。金鑰交換只保證「旁聽的人不知道」，**沒有保證電話那頭是誰**。",
+      "scene": {
+       "kind": "sketch",
+       "sketch": {
+        "title": "有人攔在中間，就要靠憑證",
+        "alt": "冒充者站在瀏覽器與伺服器之間，分別約出兩把金鑰，但拿不出 example.com 的簽名而被瀏覽器掛斷。",
+        "svg": "<svg viewBox=\"0 0 800 300\"><rect class=\"card\" x=\"30\" y=\"80\" width=\"150\" height=\"110\" rx=\"12\"/><g data-icon=\"laptop\" data-x=\"105\" data-y=\"118\" data-size=\"34\"></g><text class=\"term\" x=\"105\" y=\"166\" text-anchor=\"middle\">瀏覽器</text><rect class=\"card\" x=\"325\" y=\"80\" width=\"150\" height=\"110\" rx=\"12\"/><g data-icon=\"user\" data-x=\"400\" data-y=\"118\" data-size=\"34\"></g><text class=\"term\" x=\"400\" y=\"166\" text-anchor=\"middle\">冒充者</text><rect class=\"card\" x=\"620\" y=\"80\" width=\"150\" height=\"110\" rx=\"12\"/><g data-icon=\"server\" data-x=\"695\" data-y=\"118\" data-size=\"34\"></g><text class=\"term\" x=\"695\" y=\"166\" text-anchor=\"middle\">真的伺服器</text><path class=\"line arrows\" d=\"M186 135H319\"/><text class=\"note\" x=\"252\" y=\"120\" text-anchor=\"middle\">第一把金鑰</text><path class=\"line arrows\" d=\"M481 135H614\"/><text class=\"note\" x=\"548\" y=\"120\" text-anchor=\"middle\">第二把金鑰</text><g data-step=\"1\"><g data-icon=\"x\" data-x=\"252\" data-y=\"160\" data-size=\"30\"></g><text class=\"note\" x=\"252\" y=\"224\" text-anchor=\"middle\">拿不出 example.com 的簽名<tspan x=\"252\" dy=\"1.4em\">瀏覽器中止連線</tspan></text></g></svg>"
+       }
+      },
+      "task": "看看瀏覽器其實是在和誰約金鑰。"
+     },
+     {
+      "text": "所以 TLS 的兩件事缺一不可。真的伺服器會替這次交換的內容**簽名**，也就是附上一段只有憑證持有人做得出、別人卻能檢查的證明。冒充者換掉了數字，卻簽不出 `example.com` 的名，瀏覽器一檢查就中止連線。\n\n回到電話的比喻：**金鑰交換擋偷聽，憑證擋冒牌貨。**",
+      "task": "看冒充的人卡在哪一步。"
+     },
+     {
+      "text": "換你站在各方的位置想一想：誰手上有什麼，又缺什麼？",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "誰算得出金鑰",
+        "questions": [
+         {
+          "id": "k1",
+          "type": "choice",
+          "prompt": "瀏覽器和伺服器用迪菲－赫爾曼方法約金鑰。有人完整錄下線上的每一句話，為什麼仍得不到金鑰？",
+          "options": [
+           "金鑰送出前已經先加密過",
+           "雙方的秘密數字和金鑰都沒有在線上出現，也很難倒推",
+           "伺服器會偵測到有人偷聽並換線",
+           "公開約定的數字是用憑證藏起來的"
+          ],
+          "answer": [
+           1
+          ],
+          "hint": "列出線上出現過的數字，再看算金鑰需要哪些。",
+          "explanation": "線上只有公開數字和加工後的結果。算金鑰至少需要一方的秘密數字，而從結果倒推它，在數字夠大時算不完。金鑰根本沒有被送出，所以談不上先加密再送；純粹的旁聽，伺服器通常也察覺不到。"
+         },
+         {
+          "id": "k2",
+          "type": "blank",
+          "prompt": "雙方公開約定 2 和 13：各自算「2 的秘密數字次方，除以 13 的餘數」後送出。你的秘密數字是 2，對方送來的數字是 6。你們的金鑰是 ___。",
+          "blanks": [
+           [
+            "10"
+           ]
+          ],
+          "hint": "拿對方送來的數字，用你的秘密數字當次方，再除以 13 取餘數。",
+          "explanation": "6² = 36，36 = 13 × 2 + 10，所以金鑰是 10。驗算：對方的秘密數字是 5，你送出的是 2² = 4，對方算 4⁵ = 1024，除以 13 也餘 10。如果答 36，是忘了取餘數。"
+         },
+         {
+          "id": "k3",
+          "type": "choice",
+          "prompt": "假設某個連線只做迪菲－赫爾曼金鑰交換，完全不檢查憑證。最直接的危險是什麼？",
+          "options": [
+           "旁聽的人能直接聽到金鑰",
+           "雙方會算出不同的金鑰而無法通話",
+           "你可能是在和冒充者約金鑰，卻不知道",
+           "之後的內容完全不會加密"
+          ],
+          "answer": [
+           2
+          ],
+          "hint": "金鑰交換有沒有確認電話那頭是誰？",
+          "explanation": "金鑰交換擋得住只聽不動手的人，但不確認對方身分。攔在中間的人可以分別和兩邊約好金鑰，內容照樣加密，只是加密給了錯的人。憑證和簽名就是用來補這個洞。"
+         }
+        ]
+       }
+      },
+      "task": "完成三題，第二題可以拿紙筆算。"
+     }
+    ],
+    "suggestions": [
+     "憑證是誰發的？瀏覽器為什麼相信它？",
+     "簽名為什麼別人能檢查，卻偽造不出來？",
+     "有人先錄下加密內容，以後能解開嗎？"
+    ]
+   },
+   "quote": "雙方約好一把金鑰",
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.39651040000000004,
+    "input": 4,
+    "output": 8444,
+    "cacheRead": 138552,
+    "cacheWrite": 24988
+   }
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "part": 0,
+   "k": 6,
+   "start": 43,
+   "end": 46,
+   "quote": "404",
+   "at": 1798043789622,
+   "talk": [
+    {
+     "q": "如果我把網址打錯，是誰告訴我找不到的？",
+     "a": "要看你打錯哪一段。`example.com/menu` 的 `/menu` 打錯，電話還是打到了對的店，所以是**網站伺服器**回你 `404`：「我在，但沒有這一頁。」\n\n如果打錯的是 `example.com`，而那個名字沒有人用，DNS 就查不到地址，根本沒有伺服器可以回話。這時是**瀏覽器自己**顯示「找不到伺服器」之類的訊息，不會是 `404`。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 0.12565040000000005,
+      "input": 2,
+      "output": 301,
+      "cacheRead": 83432,
+      "cacheWrite": 12867
+     },
+     "at": 1798043789622
+    }
+   ]
+  }
+ ],
+ "retells": [
+  {
+   "id": "r1",
+   "part": 0,
+   "said": "我打網址以後，DNS 會去把那個網頁找來給我。然後伺服器把畫面畫好，用加密的方式傳過來，所以我就看到網頁了",
+   "text": "你抓對了兩件事：DNS 排在最前面，而且內容是由伺服器**加密**傳過來的。\n\n要修正的有兩處。第一，**DNS 只給地址，不會去找網頁**。它像電話簿，查到號碼就沒它的事了，接著是瀏覽器自己連到伺服器，開口要網頁。照你的版本，DNS 一回答就該有網頁，那就解釋不了為什麼查到了地址，卻還是可能收到 `404`。\n\n第二，**伺服器送來的不是畫好的畫面**，而是 HTML 這份文字檔，畫面由你的瀏覽器排版、繪製。如果送來的是整張畫面，就不會出現文字先到、圖片後補的情形，把視窗拉窄時文字也不會重新換行。",
+   "sketches": [
+    {
+     "title": "從網址到畫面",
+     "alt": "學生的模型：DNS 替瀏覽器去伺服器找網頁，伺服器畫好畫面後加密傳回；少了瀏覽器自己向伺服器要網頁這一步。",
+     "svg": "<svg viewBox=\"0 0 560 400\"><rect class=\"card\" x=\"210\" y=\"30\" width=\"140\" height=\"80\" rx=\"12\"/><text class=\"term\" x=\"280\" y=\"64\" text-anchor=\"middle\">DNS</text><text class=\"gloss wrong\" x=\"280\" y=\"90\" text-anchor=\"middle\">把網頁找來</text><rect class=\"card\" x=\"20\" y=\"140\" width=\"140\" height=\"160\" rx=\"12\"/><text class=\"term\" x=\"90\" y=\"172\" text-anchor=\"middle\">瀏覽器</text><g data-icon=\"monitor\" data-x=\"90\" data-y=\"212\" data-size=\"40\"></g><text class=\"gloss\" x=\"90\" y=\"268\" text-anchor=\"middle\">看到網頁</text><rect class=\"card\" x=\"400\" y=\"140\" width=\"140\" height=\"160\" rx=\"12\"/><text class=\"term\" x=\"470\" y=\"172\" text-anchor=\"middle\">伺服器</text><g data-icon=\"server\" data-x=\"470\" data-y=\"212\" data-size=\"40\"></g><text class=\"gloss wrong\" x=\"470\" y=\"268\" text-anchor=\"middle\">把畫面畫好</text><path class=\"line arrow\" d=\"M90 134V70H204\"/><text class=\"note\" x=\"140\" y=\"56\" text-anchor=\"middle\">打網址</text><path class=\"line arrow wrong\" d=\"M356 70H470V134\"/><text class=\"note wrong\" x=\"420\" y=\"56\" text-anchor=\"middle\">去找網頁</text><path class=\"line arrow missing\" d=\"M166 200H394\"/><text class=\"note missing\" x=\"280\" y=\"186\" text-anchor=\"middle\">瀏覽器自己去要網頁</text><path class=\"line arrow\" d=\"M394 260H166\"/><text class=\"note wrong\" x=\"280\" y=\"246\" text-anchor=\"middle\">畫好的畫面</text><g data-icon=\"lock\" data-x=\"246\" data-y=\"280\" data-size=\"18\"></g><text class=\"gloss\" x=\"262\" y=\"285\">加密傳送</text></svg>"
+    },
+    {
+     "title": "從網址到畫面",
+     "alt": "修正後：DNS 只回地址，瀏覽器自己向伺服器要網頁，伺服器加密送回 HTML，再由瀏覽器畫出畫面。",
+     "svg": "<svg viewBox=\"0 0 560 400\"><rect class=\"card\" x=\"210\" y=\"30\" width=\"140\" height=\"80\" rx=\"12\"/><text class=\"term\" x=\"280\" y=\"64\" text-anchor=\"middle\">DNS</text><text class=\"gloss hot\" x=\"280\" y=\"90\" text-anchor=\"middle\">只查地址</text><rect class=\"card\" x=\"20\" y=\"140\" width=\"140\" height=\"160\" rx=\"12\"/><text class=\"term\" x=\"90\" y=\"172\" text-anchor=\"middle\">瀏覽器</text><g data-icon=\"monitor\" data-x=\"90\" data-y=\"212\" data-size=\"40\"></g><text class=\"gloss hot\" x=\"90\" y=\"268\" text-anchor=\"middle\">自己畫出畫面</text><rect class=\"card\" x=\"400\" y=\"140\" width=\"140\" height=\"160\" rx=\"12\"/><text class=\"term\" x=\"470\" y=\"172\" text-anchor=\"middle\">伺服器</text><g data-icon=\"server\" data-x=\"470\" data-y=\"212\" data-size=\"40\"></g><text class=\"gloss\" x=\"470\" y=\"268\" text-anchor=\"middle\">存放網頁檔案</text><path class=\"line arrows\" d=\"M90 134V70H204\"/><text class=\"note\" x=\"136\" y=\"56\" text-anchor=\"middle\">問名字，回地址</text><path class=\"line arrow hot\" d=\"M166 200H394\"/><text class=\"note hot\" x=\"280\" y=\"186\" text-anchor=\"middle\">連上後，自己要網頁</text><path class=\"line arrow\" d=\"M394 260H166\"/><text class=\"note hot\" x=\"280\" y=\"246\" text-anchor=\"middle\">HTML 文字檔</text><g data-icon=\"lock\" data-x=\"246\" data-y=\"280\" data-size=\"18\"></g><text class=\"gloss\" x=\"262\" y=\"285\">加密傳送</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "為什麼伺服器不直接畫好畫面再傳過來？",
+    "出幾題讓我分辨 DNS、伺服器和瀏覽器各做什麼",
+    "我再講一次，你幫我看對不對"
+   ],
+   "kept": true,
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.08513979999999999,
+    "input": 2,
+    "output": 2922,
+    "cacheRead": 96299,
+    "cacheWrite": 929
+   },
+   "at": 1798043795769
+  }
+ ]
+}

@@ -1,0 +1,308 @@
+{
+ "id": "ice",
+ "question": "為什麼冰塊會浮在水上？",
+ "status": "ready",
+ "createdAt": 1798043529909,
+ "step": 0,
+ "lesson": {
+  "title": "冰塊為什麼會浮：同樣大小，冰比水輕",
+  "subject": "physics",
+  "crumbs": [
+   "物理",
+   "浮力與密度"
+  ],
+  "steps": [
+   {
+    "text": "把冰塊和鐵釘丟進水裡：冰塊浮著，鐵釘沉底。直覺會說「因為冰比較輕」，可是一座幾萬噸的冰山照樣浮著，一根幾克的鐵釘卻會沉。所以重點不是總共多重，而是**跟同樣大小的水比起來，誰比較重**。接下來就看看為什麼要這樣比。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "水推得動誰？",
+      "alt": "一個水槽，用一塊 100 立方公分的水和同樣大小的冰，比較重量與水的上推力，說明冰為什麼浮起。",
+      "svg": "<svg viewBox=\"0 0 800 460\"><rect class=\"soft\" x=\"200\" y=\"150\" width=\"400\" height=\"270\"/><path class=\"line\" d=\"M200 90V420H600V90\"/><text class=\"gloss\" x=\"616\" y=\"155\">水面</text><g data-step=\"0-0\"><rect class=\"card\" x=\"340\" y=\"140\" width=\"120\" height=\"120\" rx=\"6\"/><text class=\"term\" x=\"400\" y=\"206\" text-anchor=\"middle\">冰塊</text><rect class=\"solid\" x=\"500\" y=\"408\" width=\"60\" height=\"6\" rx=\"2\"/><text class=\"term\" x=\"530\" y=\"394\" text-anchor=\"middle\">鐵釘</text></g><g data-step=\"1-2\"><path class=\"line dash\" d=\"M340 220H460V340H340Z\"/><text class=\"term\" x=\"400\" y=\"276\" text-anchor=\"middle\">這塊水</text><text class=\"gloss\" x=\"400\" y=\"298\" text-anchor=\"middle\">100 cm³</text><path class=\"line arrow\" d=\"M370 342V402\"/><text class=\"note\" x=\"356\" y=\"378\" text-anchor=\"end\">重量 100 克重</text></g><g data-step=\"2-3\"><path class=\"line arrow hot\" d=\"M430 402V342\"/><text class=\"term\" x=\"444\" y=\"378\">水往上推 100 克重</text></g><g data-step=\"3-3\"><rect class=\"card\" x=\"340\" y=\"220\" width=\"120\" height=\"120\" rx=\"6\"/><text class=\"term\" x=\"400\" y=\"276\" text-anchor=\"middle\">冰</text><text class=\"gloss\" x=\"400\" y=\"298\" text-anchor=\"middle\">100 cm³</text><path class=\"line arrow\" d=\"M370 342V397\"/><text class=\"note\" x=\"356\" y=\"378\" text-anchor=\"end\">重量 91.7 克重</text></g><g data-step=\"4\"><rect class=\"card\" x=\"340\" y=\"140\" width=\"120\" height=\"120\" rx=\"6\"/><text class=\"term\" x=\"400\" y=\"206\" text-anchor=\"middle\">冰</text><path class=\"line arrow\" d=\"M370 262V317\"/><text class=\"term\" x=\"356\" y=\"296\" text-anchor=\"end\">91.7 克重</text><path class=\"line arrow\" d=\"M430 317V262\"/><text class=\"term\" x=\"444\" y=\"296\">91.7 克重</text><path class=\"line arrows hot\" d=\"M476 152V258\"/><text class=\"note\" x=\"488\" y=\"210\">水下 91.7%</text><text class=\"note\" x=\"476\" y=\"136\">露出 8.3%</text></g></svg>"
+     }
+    },
+    "task": "先想想：冰山那麼重，為什麼不會沉？"
+   },
+   {
+    "text": "先不放任何東西，只在水裡用想像的線圈出一塊水，體積 100 cm³。1 cm³ 的水重約 1 **克重**（1 克的東西受到的重力），所以這塊水重 100 克重。它有重量，卻沒有往下掉，靜靜待在原地。",
+    "task": "看虛線框：它有重量，為什麼不往下沉？"
+   },
+   {
+    "text": "沒往下掉，代表有東西剛好托住它，那就是周圍的水。越深的地方水壓越大，所以下方往上推的力，大過上方往下壓的力，多出來的部分就是**浮力**。這塊水靜止不動，可見浮力剛好等於它自己的重量：100 克重。"
+   },
+   {
+    "text": "現在把這塊水換成一樣大的冰。周圍的水並不知道裡面換了東西，占的位置一樣，推力就一樣，仍是 100 克重。可是 100 cm³ 的冰只有約 91.7 克重。**往上推的比往下拉的大**，冰就被推上去了。",
+    "task": "比較兩支箭頭的長度。"
+   },
+   {
+    "text": "冰不會一直往上升。它一露出水面，水下的部分就變少，占掉的水變少，浮力也跟著變小。降到 91.7 克重時，剛好和冰的重量打平，冰就停住了。這時水下占 91.7%，所以我們看到的只是**冰山一角**。",
+    "task": "看冰停在哪個高度。"
+   },
+   {
+    "text": "還剩一個問題：同樣大小的冰，憑什麼比水輕？把水放大來看，每個圓點是一個水分子。分子之間有**氫鍵**，也就是一種讓水分子互相拉住的吸引力。在液態水裡，分子動得快，氫鍵不斷斷開又重連，分子可以擠進彼此的空隙。",
+    "scene": {
+     "kind": "html",
+     "html": "<style>html,body{margin:0;height:100%;background:transparent}svg{font-family:var(--sans)}</style><script>\nconst s=U.svg(800,460);\nconst S=[{t:0,hole:0,vol:0},{t:1,hole:1,vol:0},{t:1,hole:1,vol:1}];\nconst a=58,dx=a*Math.sqrt(3)/2,X0=110,B=385,P=[],E=[];\nconst rnd=n=>{const v=Math.sin(n*127.1+11.7)*43758.5453;return v-Math.floor(v)};\nU.el(s,'path',{d:'M84 50V410H488V50',fill:'none',stroke:'var(--fg-3)','stroke-width':2});\nconst hole=U.el(s,'polygon',{points:'',fill:'var(--acc-soft)',stroke:'none',opacity:0});\nfor(let r=0;r<4;r++)for(let c=0;c<8;c++){const i=r*8+c;\nP.push({lx:X0+c*dx+(rnd(i)-.5)*16,ly:B-217+r*62+(c%2)*31+(rnd(i+50)-.5)*16,ix:X0+c*dx,iy:B-290+r*1.5*a+((r+c)%2?a/2:0),p:rnd(i+90)*6.28});\nif(c<7)E.push([i,i+1]);if(r<3&&(r+c)%2)E.push([i,i+8]);}\nconst L=E.map(()=>U.el(s,'line',{stroke:'var(--fg-3)','stroke-width':2}));\nconst D=P.map(()=>U.el(s,'circle',{r:12,fill:'var(--acc)'}));\nconst title=U.text(s,520,240,'',{size:18,weight:600});\nconst sub=U.text(s,520,268,'',{size:15,color:'var(--fg-2)'});\nU.text(s,520,404,'示意圖：空隙畫得比實際誇張',{size:14,color:'var(--fg-3)'});\nconst g=U.el(s,'g',{opacity:0});\n[[146,'結冰前 100 cm³'],[73,'結冰後 約 109 cm³']].forEach(q=>{U.el(g,'line',{x1:84,x2:506,y1:q[0],y2:q[0],stroke:'var(--fg-2)','stroke-width':1.5,'stroke-dasharray':'5 5'});U.text(g,516,q[0]+5,q[1],{size:16});});\nlet cur={...S[0]},run=0;\nfunction draw(ms){const T=ms/1000,t=cur.t,am=U.lerp(7,1.2,t),sp=U.lerp(2,5,t);\nconst Q=P.map((p,i)=>[U.lerp(p.lx,p.ix,t)+am*Math.sin(T*sp+p.p),U.lerp(p.ly,p.iy,t)+am*Math.cos(T*sp*.83+p.p*2)]);\nQ.forEach((q,i)=>{D[i].setAttribute('cx',q[0]);D[i].setAttribute('cy',q[1]);});\nE.forEach((e,k)=>{const l=L[k],m=Q[e[0]],n=Q[e[1]];l.setAttribute('x1',m[0]);l.setAttribute('y1',m[1]);l.setAttribute('x2',n[0]);l.setAttribute('y2',n[1]);l.setAttribute('opacity',U.lerp(Math.max(0,Math.sin(T*1.6+k*2.4)),1,t));});\nhole.setAttribute('points',[10,11,12,20,19,18].map(i=>Q[i].join(',')).join(' '));\nhole.setAttribute('opacity',cur.hole);g.setAttribute('opacity',cur.vol);}\nfunction loop(ms){draw(ms);requestAnimationFrame(loop);}\nrequestAnimationFrame(loop);\nU.onStep((i,animate)=>{const to=S[Math.min(i,2)],from={...cur},id=++run;\ntitle.textContent=to.t?'冰':'液態水';\nsub.textContent=to.t?'氫鍵固定，中間留下空洞':'氫鍵斷斷續續，分子擠得較近';\nif(!animate){cur={...to};return;}\nU.tween(1400,t=>{if(id!==run)return;for(const k in to)cur[k]=U.lerp(from[k],to[k],t);});});\n</script>"
+    },
+    "task": "看圓點之間的連線：它們時有時無。"
+   },
+   {
+    "text": "降到 0°C 結冰時，分子動得不夠劇烈，掙不開氫鍵，就被固定在位子上。氫鍵有方向性，每個分子只能在特定的角度拉住鄰居，於是排成**六角形的骨架**，中間空出一個個洞。洞裡什麼都沒有，連空氣也沒有。",
+    "task": "看分子怎麼散開，留下中間的空洞。"
+   },
+   {
+    "text": "分子一個沒多、一個沒少，占的空間卻變大了：100 克的水結冰後，從 100 cm³ 變成約 109 cm³。每 1 cm³ 裝了多少克，叫做**密度**。冰的密度比水小，前面那塊 100 cm³ 的冰才會只有 91.7 克重。常見的誤會是「分子結冰後變大了」，其實變大的是**分子之間的空隙**。",
+    "board": {
+     "lines": [
+      "水的密度 = 100 g ÷ 100 cm³ = 1.00 g/cm³",
+      "冰的密度 = 100 g ÷ 109 cm³ ≈ 0.917 g/cm³"
+     ]
+    },
+    "task": "比較兩條高度線，再看算式。"
+   },
+   {
+    "text": "把兩件事接起來，就有一條能到處用的規則：**密度比液體小就浮，比液體大就沉**。浮著的時候，水下的比例等於「物體密度 ÷ 液體密度」。冰在水裡是 0.917 ÷ 1.00，也就是 91.7% 在水下。",
+    "scene": {
+     "kind": "plot",
+     "plot": {
+      "x": [
+       -20,
+       20
+      ],
+      "y": [
+       -20,
+       10
+      ],
+      "equalAxes": true,
+      "params": [
+       {
+        "name": "d",
+        "label": "物體密度 g/cm³",
+        "min": 0.1,
+        "max": 1.5,
+        "step": 0.001,
+        "value": 0.917,
+        "slider": true
+       },
+       {
+        "name": "L",
+        "label": "液體密度 g/cm³",
+        "min": 0.7,
+        "max": 1.3,
+        "step": 0.01,
+        "value": 1,
+        "slider": true
+       }
+      ],
+      "items": [
+       {
+        "type": "polygon",
+        "points": [
+         [
+          -16,
+          -18
+         ],
+         [
+          16,
+          -18
+         ],
+         [
+          16,
+          0
+         ],
+         [
+          -16,
+          0
+         ]
+        ],
+        "color": "muted"
+       },
+       {
+        "type": "polygon",
+        "points": [
+         [
+          "-5",
+          "-10*min(d/L,1)-min(8,max(0,(d/L-1)*400))"
+         ],
+         [
+          "5",
+          "-10*min(d/L,1)-min(8,max(0,(d/L-1)*400))"
+         ],
+         [
+          "5",
+          "10-10*min(d/L,1)-min(8,max(0,(d/L-1)*400))"
+         ],
+         [
+          "-5",
+          "10-10*min(d/L,1)-min(8,max(0,(d/L-1)*400))"
+         ]
+        ],
+        "color": "accent"
+       },
+       {
+        "type": "text",
+        "x": 12,
+        "y": 1.5,
+        "text": "液面"
+       }
+      ],
+      "readouts": [
+       {
+        "label": "液面下的比例 %",
+        "expr": "100*min(1,d/L)",
+        "digits": 1
+       }
+      ]
+     }
+    },
+    "set": [
+     {
+      "name": "d",
+      "value": 0.917
+     },
+     {
+      "name": "L",
+      "value": 1
+     }
+    ],
+    "task": "拖動「物體密度」，找出方塊從浮變沉的那一刻。"
+   },
+   {
+    "text": "只換物體試試。一塊密度 0.60 的木頭放進水裡，只要水下占 60%，浮力就夠撐住它了，所以它比冰浮得高。密度越小，露出來的越多。",
+    "set": [
+     {
+      "name": "d",
+      "value": 0.6
+     },
+     {
+      "name": "L",
+      "value": 1
+     }
+    ],
+    "task": "看方塊比剛才高了多少。"
+   },
+   {
+    "text": "所以，如果把冰塊放進純酒精，會怎樣？冰沒變，還是 0.917；但酒精的密度只有約 0.79，比冰小。就算冰整塊沒入，占掉的酒精也比冰輕，推力不夠，冰就會**沉到底**。可見「冰會浮」不是冰自己的本事，而是冰和水比較的結果。",
+    "set": [
+     {
+      "name": "d",
+      "value": 0.917
+     },
+     {
+      "name": "L",
+      "value": 0.79
+     }
+    ],
+    "task": "先預測再看結果，然後把液體密度慢慢調高，讓冰重新浮起來。"
+   },
+   {
+    "text": "換你用這條規則判斷幾個新情況。",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "浮還是沉？",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "choice",
+        "prompt": "一顆小冰塊和一座巨大的冰山，密度都是 0.917 g/cm³，都浮在密度 1.00 g/cm³ 的淡水上。哪一個露出水面的「比例」比較大？",
+        "options": [
+         "小冰塊，因為它比較輕",
+         "冰山，因為它受到的浮力比較大",
+         "兩者一樣",
+         "要知道各自的重量才能判斷"
+        ],
+        "answer": [
+         2
+        ],
+        "hint": "水下的比例由哪兩個量決定？裡面有沒有體積或重量？",
+        "explanation": "水下比例 = 物體密度 ÷ 液體密度 = 0.917，只看密度，不看大小，所以兩者都露出約 8.3%。冰山受到的浮力確實比較大，但它也重了同樣的倍數，兩個效果抵消。"
+       },
+       {
+        "id": "q2",
+        "type": "blank",
+        "prompt": "一塊體積 200 cm³、密度 0.90 g/cm³ 的塑膠，浮在密度 1.00 g/cm³ 的水上。它在水面下的體積是 ___ cm³。",
+        "blanks": [
+         [
+          "180",
+          "180 cm³",
+          "180立方公分"
+         ]
+        ],
+        "tolerance": 0.5,
+        "hint": "先算這塊塑膠多重，再想要排開多少水才會一樣重。",
+        "explanation": "塑膠的質量是 200 × 0.90 = 180 克。要浮著不動，排開的水也得是 180 克，也就是 180 cm³。剩下的 20 cm³ 露在水面上。"
+       },
+       {
+        "id": "q3",
+        "type": "choice",
+        "prompt": "水結成冰之後體積會變大，主要原因是什麼？",
+        "options": [
+         "每個水分子受冷後變大",
+         "水分子的數量變多",
+         "氫鍵把分子固定成有空洞的骨架",
+         "空氣進到分子之間，把冰撐開"
+        ],
+        "answer": [
+         2
+        ],
+        "hint": "結冰前後，分子本身和分子的排列，哪一個改變了？",
+        "explanation": "分子的大小和數量都沒變，變的是排列。氫鍵把分子固定成六角形骨架，中間留下空洞，所以同樣多的分子占了更大的空間。冰塊裡有時看得到氣泡，但完全沒有氣泡的冰一樣會浮。"
+       }
+      ]
+     }
+    },
+    "task": "三題都答完，再看每題的解釋。"
+   }
+  ],
+  "suggestions": [
+   "杯裡的冰塊融化後，水位會上升嗎？",
+   "為什麼湖水是從表面開始結冰？",
+   "鐵會沉，為什麼鐵做的船能浮？"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.25594910000000004,
+  "input": 2,
+  "output": 11404,
+  "cacheRead": 56374,
+  "cacheWrite": 2057
+ },
+ "notes": [
+  {
+   "id": "n1",
+   "part": 0,
+   "k": 4,
+   "start": 89,
+   "end": 93,
+   "quote": "冰山一角",
+   "at": 1798043716723,
+   "talk": [
+    {
+     "q": "那北極的冰山全部融化，海平面會變高嗎？",
+     "a": "幾乎不會。浮著的冰排開的水，剛好和冰自己一樣重，所以它融化後變成的水，正好補滿原本水下的那個位置。（海水比融出的淡水鹹、密度稍大，所以實際上會高出一點點，但非常小。）真正會讓海平面明顯上升的，是**原本在陸地上的冰**，例如格陵蘭和南極的冰層，因為它們流進海裡的水是多出來的。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 0.1663982,
+      "input": 2,
+      "output": 302,
+      "cacheRead": 58431,
+      "cacheWrite": 18583
+     },
+     "at": 1798043716723
+    }
+   ]
+  },
+  {
+   "id": "n2",
+   "part": 0,
+   "k": 7,
+   "start": 132,
+   "end": 139,
+   "quote": "分子之間的空隙",
+   "at": 1798043723096
+  }
+ ]
+}

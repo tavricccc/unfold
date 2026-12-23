@@ -334,6 +334,18 @@ export function playableSteps(steps: Step[], closed: boolean): number {
 }
 
 /**
+ * Plot parameters nothing can move: whatever grows with one (a curve drawn up to it) never appears.
+ * Told only once a scene is whole, since a later step may still set it.
+ */
+function stuckParams(w: Widget, steps: Step[]): string[] {
+  if (w.kind !== 'plot' || !w.plot) return [];
+  const moved = new Set([...steps.flatMap((st) => (st.set ?? []).map((a) => a.name)), ...w.plot.items.flatMap((it) => it.drag ?? [])]);
+  const used = JSON.stringify(w.plot.items.map(({ label: _l, text: _t, ...it }) => it));
+  return (w.plot.params ?? []).filter((p) => !p.slider && !moved.has(p.name) && new RegExp(`(?<![A-Za-z])${p.name}(?![A-Za-z(])`).test(used))
+    .map((p) => `plot parameter "${p.name}" stays at ${p.value}: no step sets it and it has no slider or draggable point; set it where the picture should change, or write the number in its place`);
+}
+
+/**
  * Problems with the scenes a run of steps opens; `base` is the scene the steps before the first one
  * continue (a follow-up's steps on the chapter's last scene). Without it the first step must open one.
  */
@@ -364,6 +376,7 @@ export function sceneProblems(steps: Step[], base?: { widget: Widget; steps: Ste
     if (!w) return;
     seen.push(w);
     bad.push(...problems(w, own).map((p) => where + p));
+    if (st.scene) bad.push(...stuckParams(w, own).map((p) => where + p));
   });
   return bad;
 }
