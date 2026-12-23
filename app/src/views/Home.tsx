@@ -177,7 +177,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           {!demoMode && <>
           <Composer
             big autoFocus focusOnSlash onSubmit={ask} onPasteImage={pasteImage}
-            placeholder={refs.length ? (hasImage && !hasDir ? '問這張圖：解題、觀念、哪裡看不懂…' : '問這些資料：架構、原理、某份文件在講什麼…') : '一個問題、一個好奇、或直接 Ctrl+V 貼上題目截圖…'}
+            placeholder={refs.length ? (hasImage && !hasDir ? '問這張圖：解題、觀念、哪裡看不懂…' : '問這些資料：架構、原理、某份文件在講什麼…') : '問一個問題，或貼上題目截圖…'}
             head={refs.length > 0 && (
               <div className="refs">
                 {refs.map((r) => (

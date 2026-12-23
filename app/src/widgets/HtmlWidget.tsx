@@ -29,10 +29,12 @@ export const HtmlWidget = forwardRef<
     /** `state`: the quiz's answers as the frame has them, which may be newer than the saved record */
     onQuizAsk?: (questionIds: string[], state?: Record<string, QuizEntry>) => void;
     onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
+    /** width over height of a sketch as it was actually drawn */
+    onRatio?: (ratio: number) => void;
     /** words selected inside the visual, and where they are on the page; empty text when let go */
     onSelect?: (sel: { text: string; clientX: number; clientY: number }) => void;
   }
->(function HtmlWidget({ html, kit, step, animate, onError, quizState, onQuizChange, onQuizAsk, onContextMenu, onSelect }, ref) {
+>(function HtmlWidget({ html, kit, step, animate, onError, quizState, onQuizChange, onQuizAsk, onContextMenu, onSelect, onRatio }, ref) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const changedAt = useRef(0);
@@ -83,6 +85,8 @@ ${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
   ctxRef.current = onContextMenu;
   const selRef = useRef(onSelect);
   selRef.current = onSelect;
+  const ratioRef = useRef(onRatio);
+  ratioRef.current = onRatio;
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -96,6 +100,8 @@ ${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
       } else if (d.type === 'quiz-ask' && Array.isArray(d.questionIds)) {
         const state = d.state && typeof d.state === 'object' ? (d.state as Record<string, QuizEntry>) : undefined;
         quizAskRef.current?.(d.questionIds.map(String), state);
+      } else if (d.type === 'widget-ratio' && Number(d.ratio) > 0) {
+        ratioRef.current?.(Number(d.ratio));
       } else if (d.type === 'widget-select') {
         const rect = frame.current?.getBoundingClientRect();
         if (rect) selRef.current?.({ text: String(d.text ?? ''), clientX: rect.left + (Number(d.x) || 0), clientY: rect.top + (Number(d.y) || 0) });

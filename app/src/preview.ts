@@ -261,7 +261,7 @@ export const PREVIEW_SKETCH: Lesson = {
   <text class="term" x="275" y="284" text-anchor="middle">類囊體</text><text class="gloss" x="275" y="304" text-anchor="middle">一疊會吸光的膜</text>
   <circle class="card" id="calvin" cx="540" cy="205" r="48"/><text class="term" x="540" y="284" text-anchor="middle">基質</text><text class="gloss" x="540" y="304" text-anchor="middle">膜外面的液體</text>
   <g data-step="1"><g data-icon="sun" data-x="80" data-y="60" data-size="48"></g><path class="line arrow hot" d="M108 84L212 160"/><text class="note" x="178" y="98">光打在膜上</text></g>
-  <g data-step="2"><path class="line arrow" d="M70 250H208"/><text class="term" x="64" y="255" text-anchor="end">水</text><path class="line arrow" d="M240 248V400"/><text class="term" x="240" y="424" text-anchor="middle">氧氣</text><text class="note" x="256" y="384">水被拆開，氧氣排掉</text></g>
+  <g data-step="2"><path class="line arrow" d="M70 209H208"/><text class="term" x="64" y="214" text-anchor="end">水</text><path class="line arrow" d="M212 240C150 262 130 300 130 372"/><text class="term" x="130" y="398" text-anchor="middle">氧氣</text><text class="note" x="168" y="398">水被拆開，氧氣排掉</text></g>
   <g data-step="3"><path class="line arrow flow hot" d="M342 205H484"/><text class="term hot" x="412" y="190" text-anchor="middle">ATP</text><text class="gloss" x="412" y="232" text-anchor="middle">充好的電池</text></g>
   <g data-step="4"><path class="line arrow" d="M720 130L590 184"/><text class="term" x="728" y="124">CO₂</text><path class="line arrow hot" d="M586 226L700 290"/><text class="big hot" x="708" y="302">糖</text></g>
 </svg>` } } },

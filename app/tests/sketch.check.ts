@@ -35,6 +35,15 @@ const moved = sketchLabels(svg('<g transform="translate(30, 10)"><text x="100" y
 assert(moved.length === 2 && moved[0].x === 115 && Math.abs(moved[1].y - moved[0].y - 21) < 0.01, `lines and groups are placed: ${JSON.stringify(moved)}`);
 assert(sketchLabels(svg('<g transform="rotate(30)"><text x="1" y="1">轉</text></g><text x="1" y="1">正</text>')).length === 1, 'rotated text is left out, what follows is not');
 
+// lines through labels
+const word = '<text x="100" y="50">類囊體</text>';
+assert(has(of(`<path class="line" d="M120 10V90"/>${word}`), 'runs through'), 'a line through a label is caught');
+assert(has(of(`<g transform="translate(20 0)"><line class="line" x1="90" y1="45" x2="140" y2="45"/></g>${word}`), 'runs through'), 'so is one in a moved group');
+assert(of(`<path class="line" d="M120 60v40 M0 20 h300"/><path class="soft" d="M120 10V90"/>${word}`).length === 0, 'lines beside it and filled areas are fine');
+assert(of(`<path data-step="0-1" class="line" d="M120 10V90"/><g data-step="2">${word}</g>`, 3).length === 0, 'so is one gone by then');
+
+assert(has(of(`<path class="line" d="M20 20C60 70 180 70 220 20"/>${word.replace('y="50"', 'y="62"')}`), 'runs through'), 'a curve through a label is caught');
+
 // a sketch's ids are what steps can focus
 const w: Widget = { kind: 'sketch', sketch: { alt: 'a', svg: svg('<circle id="sun" cx="9" cy="9" r="4"/>') } };
 const steps = (id: string): Step[] => [{ text: 'a', focus: [id] }];

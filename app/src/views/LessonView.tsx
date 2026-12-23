@@ -2,6 +2,7 @@ import {
   Fragment, useCallback, useEffect, useMemo, useRef, useState,
   type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { api, inferRefKind, type FollowOpts, type Ref } from '../api';
 import { Composer } from '../components/Composer';
 import { useContextMenu, type MenuItem } from '../components/ContextMenu';
@@ -421,7 +422,7 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
       <main className="panel view-in">
         <header className="bar">
           <div className="crumb">
-            {d?.crumbs?.map((c) => <Fragment key={c}>{c}<Icon.chevron /></Fragment>)}
+            {d?.crumbs?.map((c) => <Fragment key={c}><span>{c}</span><Icon.chevron /></Fragment>)}
             <b>{failed ? '沒有生成成功' : '正在準備這一課'}</b>
           </div>
           <Refs refs={rec.refs} onError={reportErr} />
@@ -574,7 +575,7 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
       {draggingFile && <div className="drop-hint" aria-hidden="true"><Icon.paperclip />放開來，附上檔案或圖片一起追問</div>}
       <header className="bar">
         <div className="crumb">
-          {crumbs.filter((c) => c !== short).map((c) => <Fragment key={c}>{c}<Icon.chevron /></Fragment>)}
+          {crumbs.filter((c) => c !== short).map((c) => <Fragment key={c}><span>{c}</span><Icon.chevron /></Fragment>)}
           <b>{short}</b>
         </div>
         <Refs refs={rec.refs} onError={reportErr} />
@@ -772,7 +773,8 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
           )}
         </div>
       </div>
-      {selPop && (
+      {/* in the body: the panel's entrance transform would move anything fixed inside it */}
+      {selPop && createPortal(
         <div className="sel-pop" style={{ left: `${selPop.left}px`, top: `${selPop.top}px` }}>
           {!demoMode && (
             <button type="button" className="sel-ask" onMouseDown={(e) => e.preventDefault()} onClick={() => startNote(noteFrom(selPop))}>
@@ -789,7 +791,8 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
           >
             <Icon.copy />
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
       {!stageExpanded && !demoMode && (
         <Composer

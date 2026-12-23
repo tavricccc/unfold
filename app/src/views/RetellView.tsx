@@ -40,7 +40,7 @@ export function RetellView({ ch, tries, pending, status, busy, foot, onSend, onS
   return (
     <>
       <header className="bar">
-        <div className="crumb">{ch.title}<Icon.chevron /><b>換我講</b></div>
+        <div className="crumb"><span>{ch.title}</span><Icon.chevron /><b>換我講</b></div>
         <span className="sp" />
         <button type="button" className="go muted" onClick={onClose}><Icon.left />回到課文</button>
       </header>

@@ -52,14 +52,13 @@ const TEXT_SIZE: [RegExp, number][] = [[/\bbig\b/, 20], [/\bgloss\b/, 13], [/\bn
 
 interface Label { text: string; x: number; y: number; w: number; h: number; from: number; to: number }
 
-/**
- * The lines of text in a sketch with where they land and the steps they show on. An estimate, for
- * finding labels written over each other; text inside a rotated or scaled group is left out.
- */
-export function sketchLabels(svg: string): Label[] {
-  const out: Label[] = [];
-  const stack: { dx: number; dy: number; from: number; to: number; skip: boolean }[] = [{ dx: 0, dy: 0, from: 0, to: Infinity, skip: false }];
-  const enter = (tag: string) => {
+/** Where an element of a sketch is drawn and when; `skip` inside a rotated or scaled group. */
+interface Place { dx: number; dy: number; from: number; to: number; skip: boolean }
+
+/** Visits the elements `match` finds in a sketch, with the groups around each worked in. */
+function walkSvg(svg: string, match: RegExp, visit: (el: string, at: Place) => void) {
+  const stack: Place[] = [{ dx: 0, dy: 0, from: 0, to: Infinity, skip: false }];
+  const enter = (tag: string): Place => {
     const up = stack[stack.length - 1];
     const t = attr(tag, 'transform');
     const move = t && /^\s*translate\(\s*(-?[\d.]+)[\s,]*(-?[\d.]+)?\s*\)\s*$/.exec(t);
@@ -70,17 +69,28 @@ export function sketchLabels(svg: string): Label[] {
       skip: up.skip || (!!t && !move),
     };
   };
-  for (const m of svg.matchAll(/<g\b[^>]*?(\/)?>|<\/g>|(<text\b[^>]*>)([\s\S]*?)<\/text>/g)) {
-    if (m[0] === '</g>') { if (stack.length > 1) stack.pop(); continue; }
-    if (!m[2]) { if (!m[1]) stack.push(enter(m[0])); continue; }
-    const at = enter(m[2]);
-    if (at.skip) continue;
-    const cls = attr(m[2], 'class') ?? '';
-    const size = parseFloat(attr(m[2], 'font-size') ?? '') || TEXT_SIZE.find(([re]) => re.test(cls))?.[1] || 15;
-    const anchor = attr(m[2], 'text-anchor');
+  for (const [el] of svg.matchAll(new RegExp(`<g\\b[^>]*>|</g>|${match.source}`, 'g'))) {
+    if (el === '</g>') { if (stack.length > 1) stack.pop(); }
+    else if (/^<g\b/.test(el)) { if (!el.endsWith('/>')) stack.push(enter(el)); }
+    else visit(el, enter(/^<[^>]*>/.exec(el)![0]));
+  }
+}
+
+/**
+ * The lines of text in a sketch with where they land and the steps they show on. An estimate, for
+ * finding labels written over; text inside a rotated or scaled group is left out.
+ */
+export function sketchLabels(svg: string): Label[] {
+  const out: Label[] = [];
+  walkSvg(svg, /<text\b[^>]*>[\s\S]*?<\/text>/, (el, at) => {
+    if (at.skip) return;
+    const [, open, inner] = /^(<text\b[^>]*>)([\s\S]*)<\/text>$/.exec(el)!;
+    const cls = attr(open, 'class') ?? '';
+    const size = parseFloat(attr(open, 'font-size') ?? '') || TEXT_SIZE.find(([re]) => re.test(cls))?.[1] || 15;
+    const anchor = attr(open, 'text-anchor');
     // a tspan with its own x starts a new line; one without continues the line it is in
-    const lines: { x: number; y: number; text: string }[] = [{ x: Number(attr(m[2], 'x') ?? 0), y: Number(attr(m[2], 'y') ?? 0), text: '' }];
-    for (const p of m[3].matchAll(/(<tspan\b[^>]*>)|<\/tspan>|([^<]+)/g)) {
+    const lines: { x: number; y: number; text: string }[] = [{ x: Number(attr(open, 'x') ?? 0), y: Number(attr(open, 'y') ?? 0), text: '' }];
+    for (const p of inner.matchAll(/(<tspan\b[^>]*>)|<\/tspan>|([^<]+)/g)) {
       const last = lines[lines.length - 1];
       if (p[2]) { last.text += unescape(p[2]).replace(/\s+/g, ' '); continue; }
       if (!p[1]) continue;
@@ -96,8 +106,56 @@ export function sketchLabels(svg: string): Label[] {
       const left = l.x - (anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0);
       out.push({ text, x: left + at.dx, y: l.y - size * 0.85 + at.dy, w, h: size, from: at.from, to: at.to });
     }
-  }
+  });
   return out;
+}
+
+interface Stroke { x1: number; y1: number; x2: number; y2: number; from: number; to: number }
+
+/** The strokes of a sketch (lines and paths, with curves in short pieces; arcs are left out). */
+export function sketchStrokes(svg: string): Stroke[] {
+  const out: Stroke[] = [];
+  walkSvg(svg, /<(?:path|line)\b[^>]*>/, (tag, at) => {
+    if (at.skip || !/\bline\b/.test(attr(tag, 'class') ?? '')) return;
+    const add = (x1: number, y1: number, x2: number, y2: number) => out.push({ x1: x1 + at.dx, y1: y1 + at.dy, x2: x2 + at.dx, y2: y2 + at.dy, from: at.from, to: at.to });
+    if (tag.startsWith('<line')) { add(...(['x1', 'y1', 'x2', 'y2'].map((k) => Number(attr(tag, k) ?? 0)) as [number, number, number, number])); return; }
+    let x = 0, y = 0, sx = 0, sy = 0;
+    for (const [, cmd, rest] of (attr(tag, 'd') ?? '').matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+      const n = (rest.match(/-?(?:\d+\.?\d*|\.\d+)/g) ?? []).map(Number);
+      const rel = cmd === cmd.toLowerCase(), c = cmd.toUpperCase();
+      const size = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 }[c];
+      if (c === 'Z') { add(x, y, sx, sy); x = sx; y = sy; continue; }
+      if (!size) return;
+      for (let i = 0; i + size <= n.length; i += size) {
+        const p = n.slice(i, i + size);
+        const ex = c === 'V' ? x : p[c === 'H' ? 0 : size - 2] + (rel ? x : 0);
+        const ey = c === 'H' ? y : p[size - 1] + (rel ? y : 0);
+        if (c === 'M' && i === 0) { sx = ex; sy = ey; } else if ('MLHV'.includes(c)) add(x, y, ex, ey);
+        else if (c === 'C' || c === 'Q') {
+          // a curve is followed in short straight pieces
+          const [ax, ay, bx, by] = p.slice(0, size - 2).map((v, k) => v + (rel ? (k % 2 ? y : x) : 0));
+          const on = (t: number, a: number, b: number, d: number, e: number) => c === 'Q'
+            ? (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * e
+            : (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * d + t ** 3 * e;
+          for (let k = 0; k < 12; k++) add(on(k / 12, x, ax, bx, ex), on(k / 12, y, ay, by, ey), on((k + 1) / 12, x, ax, bx, ex), on((k + 1) / 12, y, ay, by, ey));
+        }
+        x = ex; y = ey;
+      }
+    }
+  });
+  return out;
+}
+
+/** How much of a stroke runs inside a label's letters (a little inside its box, which has slack). */
+function crossing(s: Stroke, l: Label): number {
+  const box = { l: l.x + 3, r: l.x + l.w - 3, t: l.y + 3, b: l.y + l.h - 2 };
+  const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+  let a = 0, b = 1;
+  for (const [p, q] of [[-dx, s.x1 - box.l], [dx, box.r - s.x1], [-dy, s.y1 - box.t], [dy, box.b - s.y1]]) {
+    if (p === 0) { if (q < 0) return 0; continue; }
+    if (p < 0) a = Math.max(a, q / p); else b = Math.min(b, q / p);
+  }
+  return b > a ? (b - a) * Math.hypot(dx, dy) : 0;
 }
 
 /** Problems with a drawn picture: what the kit would drop, unknown icons, and labels over labels. */
@@ -123,6 +181,8 @@ export function sketchProblems(s: SketchSpec | undefined, steps?: number): strin
     const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     if (w > 8 && h > a.h * 0.35 && h > b.h * 0.35) hits.push(`「${a.text.slice(0, 18)}」 and 「${b.text.slice(0, 18)}」`);
   }));
+  const struck = labels.filter((l) => sketchStrokes(svg).some((s) => s.from <= l.to && l.from <= s.to && crossing(s, l) > 5));
+  if (struck.length) out.push(`a line in the sketch runs through text: ${struck.slice(0, 4).map((l) => `「${l.text.slice(0, 18)}」`).join('; ')}. Route the line around it or move the text beside it`);
   if (hits.length) out.push(`text in the sketch is written over other text: ${hits.slice(0, 4).join('; ')}. Move or shorten it (a Han character is as wide as its font size)`);
   return out;
 }

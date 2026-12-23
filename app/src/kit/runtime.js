@@ -2192,14 +2192,23 @@
         if (head && n.id) put(reg, n.id, head);
       }
     });
-    // nothing is ever cut off: the view grows to hold what was drawn past its edge
-    const vb = svg.viewBox.baseVal, box = svg.getBBox(), m = 6;
-    if (vb && vb.width && box.width) {
-      const x = Math.min(vb.x, box.x - m), y = Math.min(vb.y, box.y - m);
-      const r = Math.max(vb.x + vb.width, box.x + box.width + m), b = Math.max(vb.y + vb.height, box.y + box.height + m);
-      svg.setAttribute('viewBox', `${x} ${y} ${r - x} ${b - y}`);
-      svg.style.maxWidth = `${(r - x) * 1.6}px`; svg.style.margin = '0 auto';
+    // the view is what was drawn: nothing past the canvas is cut off, and empty margins do not shrink it
+    const fit = () => {
+      const box = svg.getBBox(), m = 12;
+      if (!box.width || !box.height) return;
+      const w = box.width + m * 2, tall = box.height + m * 2;
+      svg.setAttribute('viewBox', `${box.x - m} ${box.y - m} ${w} ${tall}`);
+      svg.style.maxWidth = `${w * 1.5}px`; svg.style.margin = '0 auto';
+      // whoever frames a finished sketch sizes the frame to it
+      try { parent.postMessage({ type: 'widget-ratio', ratio: w / tall }, '*'); } catch (_) {}
+    };
+    fit();
+    // a new frame has no size yet, and nothing in it can be measured until it does; fonts come later still
+    if (typeof ResizeObserver !== 'undefined') {
+      const wait = new ResizeObserver(() => { if (svg.clientWidth) { wait.disconnect(); fit(); } });
+      wait.observe(host);
     }
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
     svg.querySelectorAll('[id]').forEach((n) => { put(reg, n.id, n); });
     missing(reg, steps);
     const focusStep = stepper(reg, steps);

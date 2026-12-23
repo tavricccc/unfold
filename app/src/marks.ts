@@ -4,13 +4,14 @@ import type { Note } from './lesson';
 
 export const canHighlight = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined';
 
-/** The start and end of a range within an element's text. */
+/** The start and end of a range within an element's text, without the spaces at either end. */
 export function offsetsIn(el: Element, range: Range): { start: number; end: number } {
   const before = document.createRange();
   before.selectNodeContents(el);
   before.setEnd(range.startContainer, range.startOffset);
-  const start = before.toString().length;
-  return { start, end: start + range.toString().length };
+  const text = range.toString();
+  const start = before.toString().length + (text.length - text.trimStart().length);
+  return { start, end: start + text.trim().length };
 }
 
 /** The range of a saved note, or undefined when the text no longer holds its words. */
