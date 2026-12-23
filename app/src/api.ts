@@ -1,7 +1,7 @@
 // Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
 // remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
 // screenshots) an in-memory store seeded with recorded lessons, which the demo build (demo.ts) only reads.
-import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, ReviewEntry, SearchHit } from './lesson';
+import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, MentalModel, Note, Part, QuizEntry, ReviewEntry, SearchHit } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
 import bubble from '../fixtures/bubble.json';
@@ -9,7 +9,7 @@ import deriv from '../fixtures/deriv.json';
 import pyth from '../fixtures/pyth.json';
 import { playableSteps } from '../sidecar/check';
 import { httpApi } from './remoteApi';
-import { PREVIEW_ARCH, PREVIEW_CODE, PREVIEW_FLOW, PREVIEW_QUIZ, PREVIEW_SCENES, withScenes } from './preview';
+import { PREVIEW_ARCH, PREVIEW_CODE, PREVIEW_FLOW, PREVIEW_QUIZ, PREVIEW_RETELL, PREVIEW_SCENES, PREVIEW_SKETCH, withScenes } from './preview';
 import { DEMO_NOTE, demoLessons, demoMode } from './demo';
 
 /** A reference folder, file or pasted image as the UI shows it. */
@@ -43,6 +43,17 @@ export interface Api {
   /** every lesson with answered questions, without the visuals a review does not show */
   reviewLessons(): Promise<LessonRecord[]>;
   saveReview(id: string, sceneKey: string, questionId: string, entry: ReviewEntry): Promise<void>;
+  /** marks words, or makes the side note a question is then asked in */
+  saveNote(id: string, note: Note): Promise<void>;
+  deleteNote(id: string, note: string): Promise<void>;
+  /** asks about a side note's words; the answer joins the note */
+  askNote(id: string, note: string, question: string, gen: Gen | undefined): Promise<void>;
+  /** sends chapter `chapter` (opened by `part`) told back in the learner's words */
+  askRetell(id: string, chapter: number, part: number, said: string, gen: Gen | undefined): Promise<void>;
+  keepRetell(id: string, retell: string, kept: boolean): Promise<void>;
+  deleteRetell(id: string, retell: string): Promise<void>;
+  /** the kept retellings of every lesson, newest first */
+  listModels(): Promise<MentalModel[]>;
   updateLessonMeta(id: string, patch: { pinned?: boolean; folderId?: string; title?: string }): Promise<void>;
   listFolders(): Promise<Folder[]>;
   createFolder(name: string): Promise<Folder>;
@@ -104,6 +115,13 @@ function tauriApi(): Api {
     saveQuiz: (id, sceneKey, state) => call('save_quiz', { id, sceneKey, state }),
     reviewLessons: () => call('review_lessons'),
     saveReview: (id, sceneKey, questionId, entry) => call('save_review', { id, sceneKey, questionId, entry }),
+    saveNote: (id, note) => call('save_note', { id, note }),
+    deleteNote: (id, note) => call('delete_note', { id, note }),
+    askNote: (id, note, question, gen) => call('ask_note', { id, note, question, model: gen?.model, effort: gen?.effort }),
+    askRetell: (id, chapter, part, said, gen) => call('ask_retell', { id, chapter, part, said, model: gen?.model, effort: gen?.effort }),
+    keepRetell: (id, retell, kept) => call('keep_retell', { id, retell, kept }),
+    deleteRetell: (id, retell) => call('delete_retell', { id, retell }),
+    listModels: () => call('list_models'),
     updateLessonMeta: (id, patch) => call('update_lesson_meta', { id, pinned: patch.pinned, folderId: patch.folderId, title: patch.title }),
     listFolders: () => call('list_folders'),
     createFolder: (name) => call('create_folder', { name }),
@@ -231,6 +249,7 @@ function mockApi(): Api {
     if (/架構|結構|專案|系統/.test(q)) return { lesson: PREVIEW_ARCH, model: 'preview' };
     if (/流程|判斷|迴圈/.test(q)) return { lesson: PREVIEW_FLOW, model: 'preview' };
     if (/畢氏|三角|幾何|證明/i.test(q)) return fixtures[1];
+    if (/圖解|光合|植物/.test(q)) return { lesson: PREVIEW_SKETCH, model: 'preview' };
     if (/導數|斜率|微積分|函數/.test(q)) return { lesson: PREVIEW_SCENES, model: 'preview' };
     return fixtures[0];
   };
@@ -268,6 +287,20 @@ function mockApi(): Api {
     }
     t.push(window.setTimeout(() => timers.delete(id), at));
   };
+  /** Streams an answer that lands beside the lesson: a side note's, or a retelling's. */
+  const playAside = (id: string, pending: NonNullable<LessonRecord['pending']>, text: string, land: (r: LessonRecord, text: string) => void) => {
+    const r = store.get(id);
+    if (!r || r.status !== 'ready') throw new Error('這一課還沒準備好');
+    if (r.pending?.status === 'generating') throw new Error('上一個追問還在生成');
+    r.pending = pending;
+    const t = [1, 2, 3].map((k) => window.setTimeout(() => {
+      if (r.pending !== pending) return;
+      pending.draft = { mode: 'text', text: text.slice(0, Math.ceil((text.length * k) / 3)) };
+      emit({ id, type: 'partial', lesson: pending.draft, more: true });
+    }, k * 350));
+    t.push(window.setTimeout(() => { land(r, text); r.pending = undefined; timers.delete(id); emit({ id, type: 'ready' }); }, 1700));
+    timers.set(id, t);
+  };
   const preview: Api = {
     async listLessons() { return [...store.values()].sort((a, b) => b.createdAt - a.createdAt).map(meta); },
     async searchLessons(query) {
@@ -302,6 +335,37 @@ function mockApi(): Api {
     async saveReview(id, sceneKey, questionId, entry) {
       const r = store.get(id);
       if (r) r.review = { ...r.review, [sceneKey]: { ...r.review?.[sceneKey], [questionId]: entry } };
+    },
+    async saveNote(id, note) {
+      const r = store.get(id);
+      if (!r) return;
+      const old = r.notes?.find((n) => n.id === note.id);
+      r.notes = [...(r.notes ?? []).filter((n) => n.id !== note.id), { ...note, talk: old?.talk }];
+    },
+    async deleteNote(id, note) {
+      const r = store.get(id);
+      if (!r) return;
+      r.notes = r.notes?.filter((n) => n.id !== note);
+      if (r.pending?.note === note) delete r.pending;
+    },
+    async askNote(id, note, question) {
+      playAside(id, { question, status: 'generating', note }, '這裡的意思是：**一次只看相鄰的兩個**，比完就往右移一格。', (r, a) => {
+        const n = r.notes?.find((x) => x.id === note);
+        if (n) n.talk = [...(n.talk ?? []), { q: question, a, model: 'preview', cost: PREVIEW_COST, at: Date.now() }];
+      });
+    },
+    async askRetell(id, chapter, part, said) {
+      playAside(id, { question: said, status: 'generating', at: chapter, retell: part }, PREVIEW_RETELL.text, (r, text) => {
+        r.retells = [...(r.retells ?? []), { ...PREVIEW_RETELL, id: `r${Date.now().toString(36)}`, part, said, text, model: 'preview', cost: PREVIEW_COST, at: Date.now() }];
+      });
+    },
+    async keepRetell(id, retell, kept) { const x = store.get(id)?.retells?.find((t) => t.id === retell); if (x) x.kept = kept; },
+    async deleteRetell(id, retell) { const r = store.get(id); if (r) r.retells = r.retells?.filter((t) => t.id !== retell); },
+    async listModels() {
+      return structuredClone([...store.values()].flatMap((r) => (r.retells ?? []).filter((t) => t.kept).map((t) => {
+        const sketch = t.sketches[t.sketches.length - 1];
+        return { lesson: r.id, retell: t.id, title: sketch.title ?? r.lesson?.title ?? '', at: t.at, sketch };
+      }))).sort((a, b) => b.at - a.at);
     },
     async updateLessonMeta(id, patch) {
       const r = store.get(id);
@@ -514,7 +578,7 @@ function mockApi(): Api {
   const no = async () => { throw new Error(DEMO_NOTE); };
   return {
     ...preview,
-    startLesson: no, retryLesson: no, answerLesson: no, continueCourse: no, continueLesson: no, regenerateChapter: no,
+    startLesson: no, retryLesson: no, answerLesson: no, continueCourse: no, continueLesson: no, regenerateChapter: no, askNote: no, askRetell: no,
     async claudeStatus() { return 'demo'; },
     async appVersion() { return 'demo'; },
   };

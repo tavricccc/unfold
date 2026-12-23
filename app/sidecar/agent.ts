@@ -22,17 +22,19 @@
 //        { "type": "part", "part": Part, "model", "cost", "next"? }         a follow-up's answer, or a course chapter
 //          "next": { "question": string, "at": number }, the course chapter written next, so the
 //          lesson never shows the course as stopped between two chapters
+//        { "type": "note", "note": id, "turn": NoteTurn, "model", "cost" }   a question in a side note, answered
+//        { "type": "retell", "retell": { part, said, text, sketches, suggestions }, "model", "cost" }
 //        { "type": "error", "message": string }
 // Env: UNFOLD_CLAUDE_PATH, the Claude Code executable to drive (set by the app);
 //      UNFOLD_LESSONS_DIR, the lesson library get_progress reads the learner's other lessons from.
 import { createSdkMcpServer, query, tool, type HookCallback } from '@anthropic-ai/claude-agent-sdk';
 import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
-import { chaptersOf, courseWritten, sceneAt, type Chapter } from '../src/chapters.ts';
-import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Part, QuizState, ReviewState, Step, Widget } from '../src/lesson.ts';
+import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } from '../src/chapters.ts';
+import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { CALC_HELP, calculate } from './calc.ts';
-import { playableSteps, sceneProblems } from './check.ts';
+import { playableSteps, sceneProblems, sketchProblems } from './check.ts';
 import { PROGRESS_HELP, pastLessons, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial } from './partial.ts';
@@ -57,15 +59,20 @@ interface Req {
   record?: LessonRecord; at?: number; step?: number; quote?: string; newRefs?: string[];
   answers?: Reply[]; course?: boolean; profile?: LearnerProfile;
   regenerate?: { chapter: number; replacePart: number; instruction?: string };
+  /** `question` is asked in this side note of the record */
+  note?: string;
+  /** `question` is chapter `at` told back by the learner */
+  retell?: boolean;
 }
 
 /** What Claude returns, before it is checked against its mode. */
 interface Answer {
-  mode: 'ask' | 'course' | 'chapter' | 'extend' | 'text';
+  mode: 'ask' | 'course' | 'chapter' | 'extend' | 'text' | 'retell';
   title?: string; subject?: Lesson['subject']; crumbs?: string[]; text?: string;
   questions?: Ask['questions']; outline?: Course['outline'];
   steps?: Step[]; suggestions?: string[];
   edits?: { find: string; replace: string }[];
+  sketches?: SketchSpec[];
 }
 
 /** How a new lesson starts: questions first, a course plan, or the one chapter. */
@@ -186,6 +193,7 @@ const chapterAsk = (course: Course, k: number) =>
 
 /** Turns a follow-up answer into a part, with any html edits applied to the chapter's current visual. */
 function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
+  if (a.mode === 'retell') throw new Fixable(['"retell" is only for when the learner tells a chapter back; answer this follow-up with "chapter", "extend" or "text"']);
   if (a.mode === 'ask' || a.mode === 'course') throw new Fixable([`"${a.mode}" is only for the first answer of a new lesson; answer this follow-up with "chapter", "extend" or "text" (to ask the learner something, use "text" with the likely answers as "suggestions")`]);
   const base = { question: q, mode: a.mode, suggestions: a.suggestions ?? [] };
   if (a.mode === 'chapter') return { ...base, lesson: toLesson(a) };
@@ -200,14 +208,15 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
   let edited: Widget | undefined;
   if (a.edits?.length && !a.steps[0].scene && a.steps[0].reuseScene == null) {
     const cur = ch.versions[lastV];
-    if (cur.kind !== 'html' || !cur.html) throw new Fixable(['edits only apply to an html scene; open a new scene on the first new step instead']);
-    let html = cur.html;
+    const src = cur.kind === 'html' ? cur.html : cur.kind === 'sketch' ? cur.sketch?.svg : undefined;
+    if (!src) throw new Fixable(['edits only apply to an html or sketch scene; open a new scene on the first new step instead']);
+    let html = src;
     for (const e of a.edits) {
       const k = html.indexOf(e.find);
-      if (k < 0) throw new Fixable([`an edit's "find" text does not occur in the current html (call read_chapter to see it): ${e.find.slice(0, 80)}`]);
+      if (k < 0) throw new Fixable([`an edit's "find" text does not occur in the current ${cur.kind === 'sketch' ? 'svg' : 'html'} (call read_chapter to see it): ${e.find.slice(0, 80)}`]);
       html = html.slice(0, k) + e.replace + html.slice(k + e.find.length);
     }
-    edited = { kind: 'html', html };
+    edited = cur.kind === 'sketch' ? { kind: 'sketch', sketch: { ...cur.sketch!, svg: html } } : { kind: 'html', html };
   }
   const starts = [...new Set(ch.from)].sort((a, b) => a - b);
   const priorScenes = starts.map((f) => ch.versions[ch.from.lastIndexOf(f)]);
@@ -215,6 +224,41 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
   // new steps before the first scene they open continue the chapter's last scene, so they must fit it
   checkScenes(a.steps, { widget: edited ?? ch.versions[lastV], steps: ch.steps.slice(from), scenes: priorScenes });
   return { ...base, at, steps: a.steps, ...(edited ? { edited } : {}) };
+}
+
+const checkSketches = (list: SketchSpec[]) => {
+  const bad = list.flatMap((s, i) => sketchProblems(s).map((p) => `sketch ${i + 1}: ${p}`));
+  if (bad.length) throw new Fixable(bad);
+};
+
+/** A side note's answer: a few words, and at most one small sketch. */
+function toTurn(a: Answer): { a: string; sketch?: SketchSpec } {
+  if (a.mode !== 'text' || !a.text?.trim()) throw new Fixable(['a side note is answered with "text": 1-4 sentences about the selected words']);
+  const sketch = a.sketches?.[0];
+  if (sketch) checkSketches([sketch]);
+  return { a: a.text.trim(), ...(sketch ? { sketch } : {}) };
+}
+
+/** What the learner told back, drawn: their model, then the corrected one when something changed. */
+function toRetell(a: Answer): { text: string; sketches: SketchSpec[]; suggestions: string[] } {
+  if (a.mode !== 'retell') throw new Fixable([`the learner told the chapter back: answer with "retell", got "${a.mode}"`]);
+  const lacks = lacking(a, ['text', 'sketches']);
+  if (lacks.length) throw new Fixable([`a retell needs ${lacks.join(', ')}`]);
+  const sketches = a.sketches!.slice(0, 2);
+  checkSketches(sketches);
+  if (/class\s*=\s*["'][^"']*\b(wrong|missing)\b/.test(sketches[0].svg) && sketches.length < 2)
+    throw new Fixable(['the learner\'s model has parts marked wrong or missing, so the corrected model is needed as the second sketch']);
+  return { text: a.text!.trim(), sketches, suggestions: a.suggestions ?? [] };
+}
+
+/** Side notes and retellings in words, for a new session that has not seen them. */
+function aside(rec: LessonRecord): string {
+  const notes = (rec.notes ?? []).flatMap((n: Note) => (n.talk ?? []).map((t) => `- 對「${n.quote}」問：${t.q}\n  你答：${t.a}`));
+  const told = (rec.retells ?? []).map((r) => `- 學生說：${r.said}\n  你回：${r.text}`);
+  return [
+    notes.length ? `\n\n學生在旁註裡問過：\n${notes.join('\n')}` : '',
+    told.length ? `\n\n學生用自己的話講過：\n${told.join('\n')}` : '',
+  ].join('');
 }
 
 async function main() {
@@ -297,7 +341,7 @@ async function main() {
    */
   const spent = new Map<string, number>();
   if (rec?.session) {
-    const costs = [rec.cost, ...(rec.more ?? []).map((p) => p.cost)].filter((c) => !!c);
+    const costs = costsOf(rec);
     const known = costs.filter((c) => c.session === rec.session);
     // answers saved before sessions were noted hold the running total itself
     spent.set(rec.session, Math.max(0, ...(known.length ? known.map((c) => c.total ?? 0) : costs.map((c) => c.usd))));
@@ -400,6 +444,7 @@ async function main() {
           if (!d) continue;
           const steps = d.steps ?? [];
           // the steps are done once a field written after them has begun
+          const sketching = 'sketches' in d || /"sketches"\s*:/.test(json);
           const closed = 'suggestions' in d || 'edits' in d;
           if (d.mode === 'chapter') {
             const at = `${steps.length}|${closed}`;
@@ -411,7 +456,7 @@ async function main() {
             steps: d.steps && steps.map((st, k) => (k < ready ? st : { text: st.text })),
             ...(ready ? { ready } : {}),
           };
-          if (d.mode === 'text') draft.text = streamingText(json) ?? d.text;
+          if (d.mode === 'text' || d.mode === 'retell') draft.text = streamingText(json) ?? d.text;
           // questions and a course plan arrive whole; only their title or opening line streams
           if (d.mode === 'ask') { draft.text = d.text; setPhase('正在想要先問你什麼…'); }
           if (d.mode === 'course') setPhase('正在規劃整課…');
@@ -421,7 +466,8 @@ async function main() {
             emit({ type: 'partial', lesson: draft });
           }
           const drawing = steps[steps.length - 1]?.scene;
-          if (drawing || d.edits) setPhase(drawing?.kind === 'bubble-sort' ? '正在排好要比的數字…' : '正在畫給你看…');
+          if (sketching) setPhase(d.mode === 'retell' ? '正在畫出你講的模型…' : '正在畫給你看…');
+          else if (drawing || d.edits) setPhase(drawing?.kind === 'bubble-sort' ? '正在排好要比的數字…' : '正在畫給你看…');
           else if (draft.text) setPhase('正在回答…');
           else if (draft.steps?.length) setPhase('正在寫步驟…');
         }
@@ -535,7 +581,7 @@ async function main() {
     if (!course || from >= course.outline.length) throw new Error('這一課沒有還沒寫的章節');
     // a resumed session only needs the next chapter asked; a new one first reads the lesson so far
     const plan = course.outline.map((c, k) => `${k + 1}. ${c.title}：${c.goal}`).join('\n');
-    const intro = `這是一堂整課「${course.title}」，你在新的對話裡接手，接下來會一章一章寫下去。課綱：\n${plan}\n\n已經寫好的內容（步驟前的「畫面-步驟」是第幾個畫面、畫面裡的第幾步，畫面用的步驟編號從 0 開始）：\n\n${outline(chs)}`;
+    const intro = `這是一堂整課「${course.title}」，你在新的對話裡接手，接下來會一章一章寫下去。課綱：\n${plan}\n\n已經寫好的內容（步驟前的「畫面-步驟」是第幾個畫面、畫面裡的第幾步，畫面用的步驟編號從 0 開始）：\n\n${outline(chs)}${aside(rec)}`;
     await writeCourse(course, from, chs.length, (p) => resumeOr(p, () => `${intro}\n\n${p}`));
     return;
   }
@@ -547,10 +593,35 @@ async function main() {
     setPhase('正在重新寫這一章…');
     const note = instruction?.trim() ? `\n學生的調整要求：${instruction.trim()}` : '';
     const askRegen = `學生希望重新生成第 ${chapter + 1} 章「${target.title}」（原本的問題／目標：${target.question}）。${note}\n請用 "chapter" 重新寫一次這一章，換個更清楚的講法或更好的互動視覺；不要重複其他章節已經講過的內容。`;
-    const freshRegen = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容：\n\n${outline(chs)}\n\n${askRegen}`;
+    const freshRegen = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容：\n\n${outline(chs)}${aside(rec)}\n\n${askRegen}`;
     const result = await resumeOr(askRegen, () => freshRegen);
     const { value, cost } = await settle(result, toLesson);
     emit({ type: 'replace', replacePart, lesson: sourced(value), model, cost });
+    return;
+  }
+
+  const freshWith = (ask: string) => `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容（步驟前的「畫面-步驟」是第幾個畫面、畫面裡的第幾步，畫面用的步驟編號從 0 開始）：\n\n${outline(chs)}${aside(rec)}\n\n要看某一章現在的完整視覺與步驟，用 read_chapter。\n\n${ask}`;
+
+  if (req.note) {
+    const note = rec.notes?.find((n) => n.id === req.note);
+    if (!note) throw new Error('找不到這則旁註');
+    const it = noteItem(chs, note);
+    const from = it ? `第 ${it.chapter + 1} 章「${chs[it.chapter].title}」的這一段：「${it.text}」` : '課文裡';
+    const place = note.start == null ? `${it ? `第 ${it.chapter + 1} 章這一步的畫面上（旁白：「${it.text}」）` : '畫面上'}` : from;
+    // only this note's own earlier questions: the rest are already in the session
+    const talked = (note.talk ?? []).map((t) => `學生：${t.q}\n你：${t.a}`).join('\n');
+    const ask = `（旁註）學生在${place}選了「${note.quote}」。${talked ? `\n這則旁註先前的對話：\n${talked}` : ''}\n學生問：${req.question}\n用 "text" 簡短回答這幾個字就好，不要打斷課文。`;
+    const { value, cost } = await settle(await resumeOr(ask, () => freshWith(ask)), toTurn);
+    emit({ type: 'note', note: note.id, turn: sourced({ q: req.question, ...value }), model, cost });
+    return;
+  }
+
+  if (req.retell) {
+    const ch = chs[at];
+    const before = (rec.retells ?? []).filter((r) => r.part === ch.part).length;
+    const ask = `學生蓋住內容，用自己的話講第 ${at + 1} 章「${ch.title}」${before ? `（第 ${before + 1} 次講）` : ''}：\n「${req.question}」\n用 "retell" 回答：先照他說的畫出他腦中的模型，再視需要畫修正後的。`;
+    const { value, cost } = await settle(await resumeOr(ask, () => freshWith(ask)), toRetell);
+    emit({ type: 'retell', retell: { part: ch.part, said: req.question, ...value }, model, cost });
     return;
   }
 
@@ -559,8 +630,7 @@ async function main() {
     ? `\n學生這次附上了以下檔案／圖片，請先用 Read 檢視：\n${req.newRefs.map((p) => `- ${p}`).join('\n')}`
     : '';
   const ask = `${where(chs, at, req.step, rec.quiz, rec.review)}${quoteNote}${newFilesNote}\n學生追問：${req.question}`;
-  const fresh = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容（步驟前的「畫面-步驟」是第幾個畫面、畫面裡的第幾步，畫面用的步驟編號從 0 開始）：\n\n${outline(chs)}\n\n要看某一章現在的完整視覺與步驟，用 read_chapter。\n\n${ask}`;
-  const result = await resumeOr(ask, () => fresh);
+  const result = await resumeOr(ask, () => freshWith(ask));
   const { value, cost } = await settle(result, (a) => toPart(a, req.question, chs, at));
   emit({ type: 'part', part: value.lesson ? { ...value, lesson: sourced(value.lesson) } : sourced(value), model, cost });
 }

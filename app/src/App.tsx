@@ -14,7 +14,7 @@ import { LessonView } from './views/LessonView';
 import { ReviewView } from './views/ReviewView';
 import { SettingsView } from './views/SettingsView';
 
-export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number } | { name: 'review' } | { name: 'settings' };
+export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number; retell?: string } | { name: 'review' } | { name: 'settings' };
 
 /** A phone-sized screen: the sidebar becomes a drawer over the page. */
 const COMPACT = '(max-width: 760px)';
@@ -213,11 +213,11 @@ export default function App() {
           onExport={inTauri ? exportLesson : undefined}
         />
         {view.name === 'home' && (
-          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id) => setView({ name: 'lesson', id })} onReview={() => setView({ name: 'review' })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
+          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id, retell) => setView({ name: 'lesson', id, retell })} onReview={() => setView({ name: 'review' })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
         )}
         {view.name === 'lesson' && (
           <LessonView
-            key={view.id} id={view.id} initialStep={view.step} gen={genOf(settings)} settings={settings} update={update}
+            key={`${view.id}${view.retell ?? ''}`} id={view.id} initialStep={view.step} initialRetell={view.retell} gen={genOf(settings)} settings={settings} update={update}
             onAsk={ask} onProgress={refresh} onDelete={deleteLesson} onHome={() => setView({ name: 'home' })}
             onNotify={notify}
           />

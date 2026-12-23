@@ -4,7 +4,7 @@ import { loadWidgetFonts, type FontPayload } from '../kit/fonts';
 import type { QuizEntry } from '../lesson';
 import type { WidgetHandle, WidgetProps } from './types';
 
-const VARS = ['--fg', '--fg-2', '--fg-3', '--fg-4', '--line', '--line-2', '--sub', '--bg', '--raise', '--hover', '--acc', '--acc-soft', '--acc-ink', '--acc-fg', '--done', '--sans', '--mono', '--para-fs', '--para-lh'];
+const VARS = ['--fg', '--fg-2', '--fg-3', '--fg-4', '--line', '--line-2', '--sub', '--bg', '--raise', '--hover', '--acc', '--acc-soft', '--acc-ink', '--acc-fg', '--done', '--danger', '--sans', '--mono', '--para-fs', '--para-lh'];
 /** How long after a step change an html widget counts as still animating. */
 const ANIM_MS = 1600;
 
@@ -29,8 +29,10 @@ export const HtmlWidget = forwardRef<
     /** `state`: the quiz's answers as the frame has them, which may be newer than the saved record */
     onQuizAsk?: (questionIds: string[], state?: Record<string, QuizEntry>) => void;
     onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
+    /** words selected inside the visual, and where they are on the page; empty text when let go */
+    onSelect?: (sel: { text: string; clientX: number; clientY: number }) => void;
   }
->(function HtmlWidget({ html, kit, step, animate, onError, quizState, onQuizChange, onQuizAsk, onContextMenu }, ref) {
+>(function HtmlWidget({ html, kit, step, animate, onError, quizState, onQuizChange, onQuizAsk, onContextMenu, onSelect }, ref) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const changedAt = useRef(0);
@@ -79,6 +81,8 @@ ${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
   quizAskRef.current = onQuizAsk;
   const ctxRef = useRef(onContextMenu);
   ctxRef.current = onContextMenu;
+  const selRef = useRef(onSelect);
+  selRef.current = onSelect;
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -92,6 +96,9 @@ ${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
       } else if (d.type === 'quiz-ask' && Array.isArray(d.questionIds)) {
         const state = d.state && typeof d.state === 'object' ? (d.state as Record<string, QuizEntry>) : undefined;
         quizAskRef.current?.(d.questionIds.map(String), state);
+      } else if (d.type === 'widget-select') {
+        const rect = frame.current?.getBoundingClientRect();
+        if (rect) selRef.current?.({ text: String(d.text ?? ''), clientX: rect.left + (Number(d.x) || 0), clientY: rect.top + (Number(d.y) || 0) });
       } else if (d.type === 'widget-contextmenu') {
         const rect = frame.current?.getBoundingClientRect();
         if (!rect) return;

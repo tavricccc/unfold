@@ -1,6 +1,6 @@
 // How a stored lesson reads as chapters. Shared by the app (what it shows) and the sidecar (what it
 // tells Claude about earlier chapters), so both see the same numbering and the same current visuals.
-import type { Board, Draft, Lesson, LessonMeta, LessonRecord, Part, Step, Widget } from './lesson';
+import type { Board, Cost, Draft, Lesson, LessonMeta, LessonRecord, Note, Part, Step, Widget } from './lesson';
 
 /** One thing the learner reads in order: a step that drives the visual, or a text-only reply. */
 export interface Item {
@@ -178,6 +178,21 @@ export function chaptersOf(r: LessonRecord, live = false): Chapter[] {
 
 /** Every item of every chapter, in reading order. */
 export const itemsOf = (chs: Chapter[]) => chs.flatMap((c) => c.items);
+
+/** The item a note was made on; undefined when that part is no longer there. */
+export const noteItem = (chs: Chapter[], n: Pick<Note, 'part' | 'k'>): Item | undefined =>
+  itemsOf(chs).filter((it) => it.part === n.part)[n.k];
+
+/** Where an item sits within the part that wrote it, as notes file it. */
+export const placeOf = (chs: Chapter[], it: Item): { part: number; k: number } =>
+  ({ part: it.part, k: itemsOf(chs).filter((x) => x.part === it.part).findIndex((x) => x.i === it.i) });
+
+/** Every answer's cost: the lesson and its chapters, follow-ups, side notes and retellings. */
+export const costsOf = (r: LessonRecord): Cost[] => [
+  r.cost, ...(r.more ?? []).map((p) => p.cost),
+  ...(r.notes ?? []).flatMap((n) => (n.talk ?? []).map((t) => t.cost)),
+  ...(r.retells ?? []).map((x) => x.cost),
+].filter((c) => !!c);
 
 /** The suggestions that came with the chapter's latest answer, for the composer. */
 export function suggestionsFor(r: LessonRecord, ch: Chapter): string[] {

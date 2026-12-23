@@ -3,7 +3,7 @@
 //   - steps:     U.onStep((index, animate) => ...), called for step 0 on load and on every change
 //   - motion:    U.tween(ms, t => ...), U.lerp, U.ease; a new step finishes running tweens first
 //   - drawing:   U.svg, U.el, U.text, U.icon, U.iconHTML, U.arrow
-//   - visuals:   U.mount(kind, spec, steps) for chart, diagram, architecture, timeline, compare, points, passage,
+//   - visuals:   U.mount(kind, spec, steps) for sketch, chart, diagram, architecture, timeline, compare, points, passage,
 //                code, quiz; each element revealed and focused by the steps' "reveal" and "focus" ids
 // Errors are reported to the host as { type: 'widget-error', message }.
 /* eslint-disable */
@@ -48,6 +48,19 @@
     const sel = String((window.getSelection && window.getSelection()) || '').trim();
     try { parent.postMessage({ type: 'widget-contextmenu', x: e.clientX, y: e.clientY, selection: sel }, '*'); } catch (_) {}
   });
+  // words selected in the visual can be asked about, like the narration's
+  const told = { text: '' };
+  const tellSelection = () => {
+    const sel = window.getSelection && window.getSelection();
+    const text = sel && !sel.isCollapsed && sel.rangeCount && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) ? String(sel).trim() : '';
+    if (text === told.text) return;
+    told.text = text;
+    const r = text ? sel.getRangeAt(0).getBoundingClientRect() : { left: 0, top: 0, width: 0 };
+    try { parent.postMessage({ type: 'widget-select', text, x: r.left + r.width / 2, y: r.top }, '*'); } catch (_) {}
+  };
+  addEventListener('mouseup', () => requestAnimationFrame(tellSelection));
+  addEventListener('keyup', tellSelection);
+  addEventListener('mousedown', () => { if (told.text) { told.text = ''; try { parent.postMessage({ type: 'widget-select', text: '' }, '*'); } catch (_) {} } });
   const go = (index, animate) => {
     U.finish();
     U.step = index;
@@ -159,7 +172,7 @@
 
   // ---------- styles ----------
   const css = `
-  .u-root,body{--u-bad:var(--bad,#d23f4a);--u-r:12px;--u-r-s:10px}
+  .u-root,body{--u-bad:var(--danger,#d23f4a);--u-r:12px;--u-r-s:10px}
   .u-svg{display:block;width:100%;height:100%;overflow:visible}
   .u-root{position:absolute;inset:0;display:flex;flex-direction:column;padding:20px 24px;box-sizing:border-box;gap:14px}
   .u-title{font-size:13px;color:var(--fg-2);font-weight:500;text-align:center;letter-spacing:-.01em}
@@ -177,6 +190,47 @@
   .u-tip.on{opacity:1;transform:translate(-50%,calc(-100% - 10px)) scale(1)}
   .u-tip b{font-weight:600;margin-right:6px}
   .u-tip em{font-style:normal;opacity:.75;margin-left:5px}
+  /* what a step has just added lights up once, so the eye lands on it */
+  @keyframes u-ring{0%,45%{box-shadow:0 0 0 2px var(--acc),0 0 0 7px var(--acc-soft)}}
+  @keyframes u-ring-svg{0%,45%{stroke:var(--acc);stroke-width:2.4}}
+  .u-card.u-new,.u-new>.u-card{animation:u-ring 1.5s ease-out}
+  .u-node.sh.u-new{animation:none}
+  .u-node.sh.u-new>.u-shape>*{animation:u-ring-svg 1.5s ease-out}
+  @media (prefers-reduced-motion:reduce){.u-new,.u-new *{animation:none!important}}
+  /* sketch: the classes a written SVG is styled by */
+  .u-sk{flex:1;min-height:0;display:flex;position:relative}
+  .u-sk svg{display:block;width:100%;height:100%;overflow:visible;font-family:var(--sans);font-size:15px;fill:none;stroke:none}
+  .u-sk [data-step],.u-sk [data-u]{transition:opacity .4s cubic-bezier(.2,.7,.2,1)}
+  .u-instant .u-sk [data-step]{transition:none}
+  .u-sk .u-off{opacity:0;visibility:hidden;transition:none}
+  .u-sk text:not([fill]){fill:var(--fg)}
+  .u-sk .bare{fill:none;stroke:var(--fg-3);stroke-width:1.6}
+  .u-sk .card{fill:var(--raise,var(--bg));stroke:var(--line-2,var(--line));stroke-width:1.3}
+  .u-sk .soft{fill:var(--sub);stroke:none}
+  .u-sk .line{fill:none;stroke:var(--fg-3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .u-sk .solid{fill:var(--fg-3);stroke:none}
+  .u-sk .dash{stroke-dasharray:5 5}
+  .u-sk .flow{stroke-dasharray:6 7;animation:u-sk-flow 1.1s linear infinite}
+  @keyframes u-sk-flow{from{stroke-dashoffset:13}to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){.u-sk .flow{animation:none}}
+  .u-sk .card.hot{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1.8}
+  .u-sk .soft.hot{fill:var(--acc-soft)}
+  .u-sk .line.hot{stroke:var(--acc);stroke-width:2.2}
+  .u-sk .solid.hot{fill:var(--acc)}
+  .u-sk .card.wrong,.u-sk .line.wrong{stroke:var(--u-bad);stroke-width:1.8}
+  .u-sk .card.wrong{fill:color-mix(in srgb,var(--u-bad) 9%,var(--raise,var(--bg)))}
+  .u-sk .solid.wrong{fill:var(--u-bad)}
+  .u-sk .card.missing{fill:none;stroke:var(--fg-4);stroke-width:1.5;stroke-dasharray:6 5}
+  .u-sk .line.missing{stroke:var(--fg-4);stroke-dasharray:6 5}
+  .u-sk text.term{font-weight:600}
+  .u-sk text.gloss{fill:var(--fg-2);font-size:13px}
+  .u-sk text.note{fill:var(--fg);font-size:14px;transition:opacity .4s}
+  .u-sk text.big{font-size:20px;font-weight:600}
+  .u-sk text.hot,.u-sk tspan.hot{fill:var(--acc-ink,var(--acc))}
+  .u-sk text.wrong,.u-sk tspan.wrong{fill:var(--u-bad)}
+  .u-sk text.missing{fill:var(--fg-3)}
+  .u-sk .u-said{opacity:.5}
+  .u-sk .u-new.card{animation:u-ring-svg 1.5s ease-out}
   /* diagram */
   .u-dg{position:relative;flex:1;min-height:0}
   .u-dg>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -491,6 +545,7 @@
         n.classList.toggle('u-hid', !shown);
         n.classList.toggle('u-focus', focused);
         if (n.dataset.dim !== 'no') n.classList.toggle('u-dim', any && shown && !focused && !n.dataset.keep);
+        n.classList.toggle('u-new', wasHid && shown && !document.documentElement.classList.contains('u-instant'));
         if (wasHid && shown && n.dataset.drawLen) {
           const len = n.dataset.drawLen;
           const sh = n.querySelector('.u-shaft') || n;
@@ -2085,7 +2140,86 @@
     return apply;
   }
 
-  const KINDS = { chart, diagram, architecture, timeline, compare, points, passage, code, quiz };
+  // ---------- sketch ----------
+  /** The scene steps an element is on show for: "2" from 2 on, "2-3" from 2 to 3. */
+  const span = (v) => {
+    const m = /^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$/.exec(v || '');
+    return m ? [Number(m[1]), m[2] == null ? Infinity : Number(m[2])] : [0, Infinity];
+  };
+  /** Arrowheads are drawn from the line's own end, so they take its colour in every browser. */
+  function arrowhead(line, atStart) {
+    const len = line.getTotalLength();
+    if (!(len > 1)) return;
+    const tip = line.getPointAtLength(atStart ? 0 : len), back = line.getPointAtLength(atStart ? Math.min(6, len) : Math.max(0, len - 6));
+    const d = Math.hypot(tip.x - back.x, tip.y - back.y) || 1, ux = (tip.x - back.x) / d, uy = (tip.y - back.y) / d, s = 9;
+    const p = (a, b) => `${tip.x + ux * a - uy * b} ${tip.y + uy * a + ux * b}`;
+    const head = document.createElementNS(NS, 'path');
+    head.setAttribute('d', `M${p(2, 0)}L${p(-s, s * 0.52)}L${p(-s, -s * 0.52)}z`);
+    head.setAttribute('class', `solid${['hot', 'wrong'].filter((c) => line.classList.contains(c)).map((c) => ` ${c}`).join('')}`);
+    for (const k of ['data-step', 'transform']) if (line.hasAttribute(k)) head.setAttribute(k, line.getAttribute(k));
+    line.after(head);
+  }
+  function sketch(root, spec, steps) {
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
+    const host = h('div', 'u-sk', String(spec.svg || ''));
+    root.appendChild(host);
+    const svg = host.querySelector('svg');
+    if (!svg) { report('the sketch has no <svg>'); return; }
+    host.querySelectorAll('script,style,foreignObject,image,a').forEach((n) => n.remove());
+    svg.removeAttribute('width'); svg.removeAttribute('height');
+    svg.setAttribute('role', 'img');
+    if (spec.alt) svg.setAttribute('aria-label', spec.alt);
+    svg.querySelectorAll('rect,circle,ellipse,polygon,path,line,polyline').forEach((n) => {
+      if (!['class', 'fill', 'stroke', 'style'].some((k) => n.closest(`[${k}]:not(svg)`))) n.setAttribute('class', 'bare');
+    });
+    svg.querySelectorAll('[data-icon]').forEach((g) => {
+      const num = (k, d) => Number(g.getAttribute(k) || d);
+      U.icon(g, g.getAttribute('data-icon'), num('data-x', 0), num('data-y', 0), num('data-size', 28), { color: g.classList.contains('hot') ? 'var(--acc)' : 'var(--fg-2)' });
+    });
+    svg.querySelectorAll('.arrow,.arrows').forEach((n) => {
+      if (!n.getTotalLength) return;
+      arrowhead(n, false);
+      if (n.classList.contains('arrows')) arrowhead(n, true);
+    });
+    // nothing is ever cut off: the view grows to hold what was drawn past its edge
+    const vb = svg.viewBox.baseVal, box = svg.getBBox(), m = 6;
+    if (vb && vb.width && box.width) {
+      const x = Math.min(vb.x, box.x - m), y = Math.min(vb.y, box.y - m);
+      const r = Math.max(vb.x + vb.width, box.x + box.width + m), b = Math.max(vb.y + vb.height, box.y + box.height + m);
+      svg.setAttribute('viewBox', `${x} ${y} ${r - x} ${b - y}`);
+      svg.style.maxWidth = `${(r - x) * 1.6}px`; svg.style.margin = '0 auto';
+    }
+    const reg = {};
+    svg.querySelectorAll('[id]').forEach((n) => { put(reg, n.id, n); });
+    missing(reg, steps);
+    const focusStep = stepper(reg, steps);
+    const timed = [...svg.querySelectorAll('[data-step]')].map((n) => ({ n, on: span(n.getAttribute('data-step')) }));
+    const notes = [...svg.querySelectorAll('.note')].map((n) => ({ n, from: Math.max(...[n, n.closest('[data-step]')].map((x) => (x ? span(x.getAttribute('data-step'))[0] : 0))) }));
+    const still = !(steps || []).length;
+    /** a line that has just appeared is drawn from its start */
+    const draw = (n) => {
+      if (n.matches('.dash,.flow,.missing') || !n.getTotalLength || !n.animate) return;
+      const len = n.getTotalLength();
+      n.animate([{ strokeDasharray: `${len} ${len}`, strokeDashoffset: len }, { strokeDasharray: `${len} ${len}`, strokeDashoffset: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    };
+    return (i) => {
+      const calm = document.documentElement.classList.contains('u-instant') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+      focusStep(i);
+      svg.querySelectorAll('.u-new').forEach((n) => n.classList.remove('u-new'));
+      for (const { n, on } of timed) {
+        const show = still || (i >= on[0] && i <= on[1]);
+        const fresh = show && n.classList.contains('u-off');
+        n.classList.toggle('u-off', !show);
+        if (!fresh || calm) continue;
+        n.animate([{ opacity: 0 }, { opacity: n.classList.contains('u-dim') ? 0.42 : 1 }], { duration: 420, easing: 'ease-out' });
+        const inside = [n, ...n.querySelectorAll('*')];
+        inside.forEach((x) => { if (x.matches('.card')) x.classList.add('u-new'); if (x.matches('.line')) draw(x); });
+      }
+      notes.forEach(({ n, from }) => n.classList.toggle('u-said', !still && i > from));
+    };
+  }
+
+  const KINDS = { sketch, chart, diagram, architecture, timeline, compare, points, passage, code, quiz };
   /** Mounts a declarative visual into `parent` (default: the whole frame) and drives it by the steps. */
   U.mount = (kind, spec, steps, parent) => {
     const make = KINDS[kind];

@@ -37,6 +37,7 @@ export function lessonProgress(rec: LessonRecord) {
     ...(rec.course ? { courseChapters: rec.course.outline.length } : {}),
     questions: { checked, right, wrong: checked - right, ...(toGrade ? { waitingForYourGrade: toGrade } : {}) },
     answers,
+    ...(rec.retells?.length ? { toldBack: rec.retells.slice(-4).map((r) => `${day(r.at)} 學生說：${r.said.slice(0, 200)}｜你回：${r.text.slice(0, 200)}`) } : {}),
   };
 }
 
@@ -91,4 +92,5 @@ export function progressReport(current: LessonRecord | undefined, others: Lesson
 export const PROGRESS_HELP =
   'Read the learner\'s study record: the lessons and chapters they have studied, and how they answered every quiz question ' +
   '(right or wrong, what they picked, typed or matched, the right answer, when, and after how many tries). ' +
+  'and chapters they told back in their own words with what you corrected. ' +
   'scope "lesson" covers this lesson; "all" adds their other lessons, newest first.';

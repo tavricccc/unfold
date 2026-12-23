@@ -2,13 +2,14 @@
 // can act on, so a failed check can be sent back for one repair.
 import { compile } from '../src/widgets/expr.ts';
 import { ICONS } from '../src/kit/icons.ts';
-import { KIT_KINDS, type Lesson, type Step, type Widget } from '../src/lesson.ts';
+import { KIT_KINDS, type Lesson, type SketchSpec, type Step, type Widget } from '../src/lesson.ts';
 
 /** The ids a kit visual defines, or undefined when the widget is not a kit visual. */
 function kitIds(w: Widget): Set<string> | undefined {
   const ids = new Set<string>();
   const add = (...v: (string | undefined)[]) => v.forEach((x) => x != null && ids.add(x));
   switch (w.kind) {
+    case 'sketch': for (const m of w.sketch!.svg.matchAll(/\sid\s*=\s*["']([^"']+)["']/g)) add(m[1]); return ids;
     case 'chart': {
       const c = w.chart!;
       add(...c.labels); c.series.forEach((s) => add(s.id)); c.marks?.forEach((m) => add(m.id));
@@ -41,6 +42,89 @@ function kitIds(w: Widget): Set<string> | undefined {
     case 'quiz': w.quiz!.questions.forEach((q) => add(q.id)); return ids;
     default: return undefined;
   }
+}
+
+/** How wide a line of text is drawn, in ems: a Han character is one, a Latin one about half. */
+const ems = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : /[A-Z0-9mw]/.test(c) ? 0.62 : 0.5), 0);
+const unescape = (s: string) => s.replace(/&(lt|gt|amp|quot|apos|#\d+);/g, 'x');
+const attr = (tag: string, name: string) => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`).exec(tag)?.[1];
+const TEXT_SIZE: [RegExp, number][] = [[/\bbig\b/, 20], [/\bgloss\b/, 13], [/\bnote\b/, 14]];
+
+interface Label { text: string; x: number; y: number; w: number; h: number; from: number; to: number }
+
+/**
+ * The lines of text in a sketch with where they land and the steps they show on. An estimate, for
+ * finding labels written over each other; text inside a rotated or scaled group is left out.
+ */
+export function sketchLabels(svg: string): Label[] {
+  const out: Label[] = [];
+  const stack: { dx: number; dy: number; from: number; to: number; skip: boolean }[] = [{ dx: 0, dy: 0, from: 0, to: Infinity, skip: false }];
+  const enter = (tag: string) => {
+    const up = stack[stack.length - 1];
+    const t = attr(tag, 'transform');
+    const move = t && /^\s*translate\(\s*(-?[\d.]+)[\s,]*(-?[\d.]+)?\s*\)\s*$/.exec(t);
+    const st = /^\s*(\d+)\s*(?:-\s*(\d+))?/.exec(attr(tag, 'data-step') ?? '');
+    return {
+      dx: up.dx + (move ? Number(move[1]) : 0), dy: up.dy + (move ? Number(move[2] ?? 0) : 0),
+      from: Math.max(up.from, st ? Number(st[1]) : 0), to: Math.min(up.to, st?.[2] ? Number(st[2]) : Infinity),
+      skip: up.skip || (!!t && !move),
+    };
+  };
+  for (const m of svg.matchAll(/<g\b[^>]*?(\/)?>|<\/g>|(<text\b[^>]*>)([\s\S]*?)<\/text>/g)) {
+    if (m[0] === '</g>') { if (stack.length > 1) stack.pop(); continue; }
+    if (!m[2]) { if (!m[1]) stack.push(enter(m[0])); continue; }
+    const at = enter(m[2]);
+    if (at.skip) continue;
+    const cls = attr(m[2], 'class') ?? '';
+    const size = parseFloat(attr(m[2], 'font-size') ?? '') || TEXT_SIZE.find(([re]) => re.test(cls))?.[1] || 15;
+    const anchor = attr(m[2], 'text-anchor');
+    // a tspan with its own x starts a new line; one without continues the line it is in
+    const lines: { x: number; y: number; text: string }[] = [{ x: Number(attr(m[2], 'x') ?? 0), y: Number(attr(m[2], 'y') ?? 0), text: '' }];
+    for (const p of m[3].matchAll(/(<tspan\b[^>]*>)|<\/tspan>|([^<]+)/g)) {
+      const last = lines[lines.length - 1];
+      if (p[2]) { last.text += unescape(p[2]).replace(/\s+/g, ' '); continue; }
+      if (!p[1]) continue;
+      const x = attr(p[1], 'x'), y = attr(p[1], 'y'), dy = attr(p[1], 'dy');
+      if (x == null && y == null) continue;
+      const by = dy ? parseFloat(dy) * (/em\s*$/.test(dy) ? size : 1) : 0;
+      lines.push({ x: x == null ? last.x : Number(x), y: (y == null ? last.y : Number(y)) + by, text: '' });
+    }
+    for (const l of lines) {
+      const text = l.text.trim();
+      if (!text) continue;
+      const w = ems(text) * size;
+      const left = l.x - (anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0);
+      out.push({ text, x: left + at.dx, y: l.y - size * 0.85 + at.dy, w, h: size, from: at.from, to: at.to });
+    }
+  }
+  return out;
+}
+
+/** Problems with a drawn picture: what the kit would drop, unknown icons, and labels over labels. */
+export function sketchProblems(s: SketchSpec | undefined, steps?: number): string[] {
+  const svg = s?.svg ?? '';
+  if (!/<svg\b[\s\S]*<\/svg>\s*$/.test(svg.trim())) return ['the sketch needs one complete <svg>…</svg>'];
+  const out: string[] = [];
+  if (!/viewBox\s*=/.test(svg)) out.push('the sketch\'s <svg> has no viewBox');
+  const bad = /<(script|style|foreignObject|image|a)\b/i.exec(svg);
+  if (bad) out.push(`the sketch uses <${bad[1]}>, which is removed; draw with shapes, paths and text and style with the listed classes`);
+  for (const m of svg.matchAll(/data-icon\s*=\s*["']([^"']+)["']/g)) if (!ICONS[m[1]]) out.push(`unknown icon "${m[1]}"`);
+  const starts = [...svg.matchAll(/data-step\s*=\s*["']([^"']*)["']/g)].map((m) => m[1]);
+  for (const v of new Set(starts)) {
+    const m = /^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$/.exec(v);
+    if (!m) out.push(`data-step "${v}" is not a step ("2") or a range ("2-3")`);
+    else if (steps != null && Number(m[1]) >= steps) out.push(`data-step "${v}" never shows: this scene's steps are 0 to ${steps - 1}`);
+  }
+  if (/\$[^$\s][^$]*\$/.test([...svg.matchAll(/>([^<]+)</g)].map((m) => m[1]).join('\n'))) out.push('the sketch has LaTeX in its text, which is not typeset there; write plain Unicode maths');
+  const labels = sketchLabels(svg);
+  const hits: string[] = [];
+  labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => {
+    if (a.from > b.to || b.from > a.to) return;
+    const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (w > 8 && h > a.h * 0.35 && h > b.h * 0.35) hits.push(`「${a.text.slice(0, 18)}」 and 「${b.text.slice(0, 18)}」`);
+  }));
+  if (hits.length) out.push(`text in the sketch is written over other text: ${hits.slice(0, 4).join('; ')}. Move or shorten it (a Han character is as wide as its font size)`);
+  return out;
 }
 
 /** Problems with a visual and the steps that drive it; empty when it is fine. */
@@ -79,6 +163,7 @@ export function problems(w: Widget, steps: Step[]): string[] {
   steps.forEach((s, i) => [...(s.reveal ?? []), ...(s.focus ?? [])].forEach((id) => {
     if (!ids.has(id)) out.push(`step ${i} names "${id}", which is not an id in the ${w.kind}`);
   }));
+  if (w.kind === 'sketch') out.push(...sketchProblems(w.sketch, steps.length));
   if (w.kind === 'chart') {
     const c = w.chart!;
     c.series.forEach((s) => { if (c.type !== 'pie' && s.values.length !== c.labels.length) out.push(`series "${s.id}" has ${s.values.length} values for ${c.labels.length} labels`); });
@@ -162,7 +247,8 @@ const opensScene = (st: Step) => !!st.scene || st.reuseScene != null;
 /**
  * How many of a streamed chapter's first steps can be played: whole steps (one is whole once the
  * next has begun, or the steps are done), on scenes that pass the checks. A kit scene waits for all
- * of its steps, because what they reveal is shown from the start until a step says otherwise.
+ * of its steps, because what they reveal is shown from the start until a step says otherwise; a
+ * sketch does too, so its steps can be checked against the picture.
  */
 export function playableSteps(steps: Step[], closed: boolean): number {
   const done = closed ? steps.length : Math.max(0, steps.length - 1);

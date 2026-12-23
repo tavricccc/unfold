@@ -1,6 +1,6 @@
 /* Unfold — tokens, shell and every screen.
    Palette "frost and slate": a cool off-white ground, slate ink, one deep accent.
-   Type: Instrument Sans for Latin, GenYo Gothic TW (源樣黑體) for Han, DM Mono for code. */
+   Type: SweiInter (Inter with Swei Sans for Han) and DM Mono for code. */
 @property --glow-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 :root {
@@ -19,6 +19,7 @@
   --done: #1f3038;
   --danger: #c43b3b;
   --danger-soft: #f8e1e1;
+  --mark: #ffe69a;     /* the learner's own highlighter */
 
   --acc: #0d7480; --acc-fg: #ffffff; --acc-soft: #dcedef; --acc-ink: #0a5d67;
   --glow-1: var(--acc); --glow-2: #5fc2cc; --glow-3: #f0b44c; --glow-4: #4fa7b5;
@@ -55,7 +56,7 @@
   --line: #1e292f; --line-2: #2b3940;
   --fg: #e6edf0; --fg-2: #adbbc1; --fg-3: #7d8f96; --fg-4: #56676e;
   --idle: #24323a; --done: #e6edf0;
-  --danger: #ef7070; --danger-soft: #2d1414;
+  --danger: #ef7070; --danger-soft: #2d1414; --mark: #5e4d16;
   --acc: #4cb6c1; --acc-fg: #03181b; --acc-soft: #0f2a2e; --acc-ink: #7fd0d8;
   color-scheme: dark;
 }
@@ -1001,6 +1002,64 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
 }
 .sel-cp:hover { opacity: 1; background: rgb(255 255 255 / .14); }
 
+/* ---------- marks and side notes ---------- */
+::highlight(unfold-mark), ::highlight(unfold-note) { background-color: var(--mark); color: var(--fg); }
+::highlight(unfold-note) { text-decoration: underline 1.5px; text-underline-offset: 4px; }
+.sel-ask + .sel-ask { margin-left: -2px; }
+.note {
+  margin: 4px 0 12px; padding: 10px 12px 12px; border-radius: var(--r-lg); background: var(--raise); flex: none;
+  box-shadow: 0 0 0 1px var(--line), 0 10px 24px -18px rgb(16 32 40 / .4); font-size: 13.5px; line-height: 1.7;
+  animation: para-in .22s var(--ease) both; scroll-margin: 28vh 0 12px;
+}
+.note header { display: flex; align-items: flex-start; gap: 2px; }
+.note-q {
+  flex: 1; min-width: 0; margin: 2px 6px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--fg-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.note-turn { padding: 8px 0 2px; }
+.note-turn p { white-space: pre-line; }
+.note-turn .note-ask { font-weight: 600; }
+.note-turn + .note-turn { margin-top: 8px; border-top: 1px solid var(--line); }
+.note-turn .still { margin-top: 8px; }
+.note-wait { display: flex; align-items: center; gap: 8px; color: var(--fg-3); font-size: 12.5px; }
+.note-wait .go { margin-left: auto; font-size: 12.5px; }
+.note form {
+  display: flex; align-items: center; margin-top: 8px; padding-left: 12px; border-radius: var(--r-md); background: var(--sub);
+  transition: box-shadow .15s;
+}
+.note form:focus-within { box-shadow: 0 0 0 1.5px var(--acc); }
+.note form input { flex: 1; min-width: 0; height: 34px; font: inherit; color: var(--fg); background: none; border: 0; outline: 0; }
+.note form .ib:disabled { opacity: .35; }
+.note-chip {
+  align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 3px 10px;
+  border-radius: 999px; background: color-mix(in srgb, var(--mark) 55%, transparent); color: var(--fg-2); font-size: 12px;
+}
+.note-chip svg { flex: none; }
+.note-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-note { grid-template-columns: 1fr auto; }
+.mi-note b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.still { position: relative; display: flex; width: 100%; }
+
+/* ---------- telling a chapter back ---------- */
+.go.tell { align-self: flex-start; margin: 10px 0 6px -8px; }
+.rt-col { max-width: 1080px; margin: 0 auto; padding: 4vh 0 32px; }
+.rt-intro { max-width: 520px; margin: 14vh auto 0; text-align: center; animation: para-in .4s var(--ease) both; }
+.rt-intro h2 { font-size: 24px; font-weight: 500; letter-spacing: -.02em; line-height: 1.4; }
+.rt-intro p { margin-top: 10px; font-size: 15px; line-height: 1.8; color: var(--fg-2); }
+.rt { animation: para-in .35s var(--ease) both; }
+.rt + .rt { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); }
+.rt .asked { margin: 0 0 14px; max-width: 760px; font-size: 13.5px; line-height: 1.7; white-space: pre-line; }
+.rt-pair { display: grid; gap: 12px; max-width: 640px; }
+.rt-pair.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+.rt figure { padding: 14px 16px; border-radius: var(--r-lg); background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.rt figcaption { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.rt-text { max-width: 760px; margin-top: 18px; font-size: var(--para-fs); line-height: var(--para-lh); white-space: pre-line; }
+.rt-act { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.btn.on { color: var(--acc-ink); }
+.rt .sugg { margin: 16px 0 0; }
+.rowl.model .still { pointer-events: none; height: 116px; aspect-ratio: auto !important; }
+.rowl.model b { min-height: 0; }
+
 /* ---------- KaTeX math rendering ---------- */
 .math-inline { display: inline-block; vertical-align: baseline; }
 .math-inline .katex { font-size: 1.04em; color: inherit; }
@@ -1204,6 +1263,7 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
   .rv-end { padding: 32px 18px; }
   .home h1 { font-size: 30px; margin-top: 12px; }
   .ask { margin-top: 20px; }
+  .rt-pair.two { grid-template-columns: minmax(0, 1fr); }
   .cont { margin-top: 28px; }
   .cont-list { grid-template-columns: minmax(0, 1fr); }
 

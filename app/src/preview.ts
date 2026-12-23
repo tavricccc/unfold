@@ -1,5 +1,5 @@
 // Lessons written by hand for the browser preview and the demo: one of each kind of visual.
-import type { Lesson } from './lesson';
+import type { Lesson, Retell } from './lesson';
 import deriv from '../fixtures/deriv.json';
 
 /** A lesson saved before scenes existed, rewritten the way Claude now writes one: its visual opens on the first step. */
@@ -242,4 +242,43 @@ export const PREVIEW_FLOW: Lesson = {
       ],
     },
   },
+};
+
+/** Preview-only: a sketch that builds up over its steps, with a note beside each change. */
+export const PREVIEW_SKETCH: Lesson = {
+  title: '光合作用：先存能量，再做糖',
+  subject: 'biology',
+  crumbs: ['生物', '植物'],
+  suggestions: ['晚上植物還會做糖嗎？', '為什麼一定要有水？'],
+  steps: [
+    { text: '葉子裡有一個個小廠房，叫做**葉綠體**：植物就在這裡把空氣做成糖。問題是，做糖要花能量，能量從哪來？', task: '先看清楚廠房裡有哪兩個地方。',
+      scene: { kind: 'sketch', sketch: {
+        alt: '葉綠體像一座廠房，左邊的類囊體用光充電，右邊的基質用充好的電把二氧化碳做成糖',
+        svg: `<svg viewBox="0 0 800 440">
+  <rect class="soft" x="150" y="90" width="500" height="260" rx="130"/>
+  <text class="term" x="400" y="76" text-anchor="middle">葉綠體</text>
+  <g><rect class="card" x="215" y="170" width="120" height="22" rx="11"/><rect class="card" x="215" y="198" width="120" height="22" rx="11"/><rect class="card" x="215" y="226" width="120" height="22" rx="11"/></g>
+  <text class="term" x="275" y="284" text-anchor="middle">類囊體</text><text class="gloss" x="275" y="304" text-anchor="middle">一疊會吸光的膜</text>
+  <circle class="card" id="calvin" cx="540" cy="205" r="48"/><text class="term" x="540" y="284" text-anchor="middle">基質</text><text class="gloss" x="540" y="304" text-anchor="middle">膜外面的液體</text>
+  <g data-step="1"><g data-icon="sun" data-x="80" data-y="60" data-size="48"></g><path class="line arrow hot" d="M108 84L212 160"/><text class="note" x="178" y="98">光打在膜上</text></g>
+  <g data-step="2"><path class="line arrow" d="M70 250H208"/><text class="term" x="64" y="255" text-anchor="end">水</text><path class="line arrow" d="M240 248V400"/><text class="term" x="240" y="424" text-anchor="middle">氧氣</text><text class="note" x="256" y="384">水被拆開，氧氣排掉</text></g>
+  <g data-step="3"><path class="line arrow flow hot" d="M342 205H484"/><text class="term hot" x="412" y="190" text-anchor="middle">ATP</text><text class="gloss" x="412" y="232" text-anchor="middle">充好的電池</text></g>
+  <g data-step="4"><path class="line arrow" d="M720 130L590 184"/><text class="term" x="728" y="124">CO₂</text><path class="line arrow hot" d="M586 226L700 290"/><text class="big hot" x="708" y="302">糖</text></g>
+</svg>` } } },
+    { text: '光照到**類囊體**，也就是那疊薄膜，膜上的葉綠素把光的能量接住。', focus: [] },
+    { text: '接住的能量先用來拆水。植物要的是水裡的電子，剩下的氧用不到，就排出去，正好是我們呼吸的氧氣。' },
+    { text: '拆水之後，能量被裝進 **ATP**，可以想成充好的電池：它能離開薄膜，把能量帶到別的地方用。' },
+    { text: '電池送到**基質**，在那裡把 CO₂ 一個個接起來，做成糖。', focus: ['calvin'] },
+    { text: '所以，如果突然把燈關掉，右邊不會馬上停：手上還有電池就能繼續做糖，等電池用完，才會跟著停下來。' },
+  ],
+};
+
+/** Preview-only: how a chapter told back in the learner's words comes back. */
+export const PREVIEW_RETELL: Pick<Retell, 'text' | 'sketches' | 'suggestions'> = {
+  text: '「一直比旁邊兩個」說對了，這就是它唯一會做的事。\n\n要修的是**停下來的時機**：你說全部走一遍就排好了，可是走一遍只保證最大的到最右邊。如果最小的在最後面，它一輪只能往左一格，還要再走好幾遍。',
+  suggestions: ['最小的在最後面時，要走幾遍？'],
+  sketches: [
+    { title: '泡泡排序：走幾遍才排好', alt: '學生的模型：相鄰比較，走一遍就排好', svg: '<svg viewBox="0 0 560 300"><rect class="card" x="30" y="100" width="190" height="80" rx="12"/><text class="term" x="125" y="146" text-anchor="middle">比旁邊兩個，大的往右</text><path class="line arrow wrong" d="M220 140H350"/><text class="note wrong" x="285" y="124" text-anchor="middle">走一遍</text><rect class="card wrong" x="358" y="100" width="170" height="80" rx="12"/><text class="term" x="443" y="146" text-anchor="middle">全部排好了</text><path class="line missing" d="M443 184C443 260 125 260 125 188"/><text class="missing" x="284" y="270" text-anchor="middle">還沒好要怎麼辦？</text></svg>' },
+    { title: '泡泡排序：走幾遍才排好', alt: '修正後：走一遍只有最大的到位，重複到整輪沒有交換', svg: '<svg viewBox="0 0 560 300"><rect class="card" x="30" y="100" width="190" height="80" rx="12"/><text class="term" x="125" y="146" text-anchor="middle">比旁邊兩個，大的往右</text><path class="line arrow" d="M220 140H350"/><text class="note" x="285" y="124" text-anchor="middle">走一遍</text><rect class="card hot" x="358" y="100" width="170" height="80" rx="12"/><text class="term" x="443" y="146" text-anchor="middle">最大的到最右邊</text><path class="line arrow hot" d="M443 184C443 260 125 260 125 188"/><text class="hot" x="284" y="270" text-anchor="middle">剩下的再走一遍，直到沒有交換</text></svg>' },
+  ],
 };

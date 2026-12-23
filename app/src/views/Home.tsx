@@ -6,9 +6,10 @@ import { GenPicker } from '../components/GenPicker';
 import { RefChip } from '../components/RefChips';
 import { Icon, subjectIcon } from '../icons';
 import { readingOf } from '../chapters';
-import type { LessonMeta } from '../lesson';
+import type { LessonMeta, MentalModel } from '../lesson';
 import { dueItems } from '../review';
 import type { Settings } from '../settings';
+import { StillSketch } from '../widgets/StillSketch';
 
 const TRY_SETS = [
   ['泡泡排序是怎麼運作的？', '用動畫證明畢氏定理', '導數到底在算什麼', '為什麼斜著丟會畫出拋物線'],
@@ -37,6 +38,36 @@ function useDueCount(): number {
   return n;
 }
 
+/** How many mental models show before the rest are asked for: each is a live drawing. */
+const MODELS_SHOWN = 3;
+
+/** The retellings the learner kept, across every lesson. */
+function Models({ open }: { open: (id: string, retell: string) => void }) {
+  const [list, setList] = useState<MentalModel[]>([]);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let dead = false;
+    api.listModels().then((m) => { if (!dead) setList(m); }, (e) => console.error('list mental models failed', e));
+    return () => { dead = true; };
+  }, []);
+  if (!list.length) return null;
+  const rest = list.length - MODELS_SHOWN;
+  return (
+    <div className="cont">
+      <h2>思維模型</h2>
+      <div className="cont-list">
+        {(all ? list : list.slice(0, MODELS_SHOWN)).map((m) => (
+          <button key={m.retell} type="button" className="rowl model" onClick={() => open(m.lesson, m.retell)}>
+            <StillSketch sketch={m.sketch} />
+            <b>{m.title}</b>
+          </button>
+        ))}
+      </div>
+      {!all && rest > 0 && <button type="button" className="go muted" onClick={() => setAll(true)}>還有 {rest} 個<Icon.down /></button>}
+    </div>
+  );
+}
+
 const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
 const RELEASES = 'https://github.com/tavricccc/unfold/releases/latest';
 
@@ -47,7 +78,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
   onSamples?: () => void;
   onReview: () => void;
   /** refs: folders, files or pasted images attached to the new lesson */
-  onAsk: (q: string, refs?: string[]) => void; open: (id: string) => void; onError: (msg: string) => void;
+  onAsk: (q: string, refs?: string[]) => void; open: (id: string, retell?: string) => void; onError: (msg: string) => void;
 }) {
   const due = useDueCount();
   const [setIdx, setSetIdx] = useState(0);
@@ -232,6 +263,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               </div>
             </div>
           )}
+          <Models open={open} />
         </div>
       </section>
     </main>

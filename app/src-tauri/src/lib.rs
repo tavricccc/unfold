@@ -56,6 +56,12 @@ const MUTATING: &[&str] = &[
   "continue_course",
   "continue_lesson",
   "regenerate_chapter",
+  "save_note",
+  "delete_note",
+  "ask_note",
+  "ask_retell",
+  "keep_retell",
+  "delete_retell",
 ];
 
 /// After a command that changed something, tells every window and device to reload it: the lesson
@@ -146,6 +152,19 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
       let (model, effort) = model_effort()?;
       regenerate_chapter(app2, jobs(), id()?, req(a, "chapter")?, opt(a, "instruction")?, model, effort).map(unit)?
     }
+    "save_note" => save_note(app2, id()?, req(a, "note")?).map(unit)?,
+    "delete_note" => delete_note(app2, id()?, req(a, "note")?).map(unit)?,
+    "ask_note" => {
+      let (model, effort) = model_effort()?;
+      ask_note(app2, jobs(), id()?, req(a, "note")?, req(a, "question")?, model, effort).map(unit)?
+    }
+    "ask_retell" => {
+      let (model, effort) = model_effort()?;
+      ask_retell(app2, jobs(), id()?, req(a, "chapter")?, req(a, "part")?, req(a, "said")?, model, effort).map(unit)?
+    }
+    "keep_retell" => keep_retell(app2, id()?, req(a, "retell")?, req(a, "kept")?).map(unit)?,
+    "delete_retell" => delete_retell(app2, id()?, req(a, "retell")?).map(unit)?,
+    "list_models" => json!(list_models(app2)?),
     _ => return Err(format!("unknown command: {cmd}")),
   };
   after_call(app, cmd, a);
@@ -820,6 +839,65 @@ fn save_quiz(app: AppHandle, id: String, scene_key: String, state: Value) -> Res
   write_record(&app, &id, &rec)
 }
 
+/// Reads a lesson, lets `f` change it, and saves it.
+fn change_record(app: &AppHandle, id: &str, f: impl FnOnce(&mut Value) -> Result<(), String>) -> Result<(), String> {
+  let _g = records();
+  let mut rec = read_record(app, id)?;
+  f(&mut rec)?;
+  write_record(app, id, &rec)
+}
+
+/// Marks words in a lesson: a mark, or the side note a question is then asked in.
+#[tauri::command]
+fn save_note(app: AppHandle, id: String, note: Value) -> Result<(), String> {
+  change_record(&app, &id, |r| answers::save_note(r, note))
+}
+
+#[tauri::command]
+fn delete_note(app: AppHandle, id: String, note: String) -> Result<(), String> {
+  change_record(&app, &id, |r| {
+    if r["pending"]["note"] == note.as_str() {
+      if r["pending"]["status"] == "generating" {
+        return Err("這則旁註還在回答".into());
+      }
+      r.as_object_mut().map(|o| o.remove("pending"));
+    }
+    answers::remove_aside(r, "notes", &note);
+    Ok(())
+  })
+}
+
+#[tauri::command]
+fn keep_retell(app: AppHandle, id: String, retell: String, kept: bool) -> Result<(), String> {
+  change_record(&app, &id, |r| answers::keep_retell(r, &retell, kept))
+}
+
+#[tauri::command]
+fn delete_retell(app: AppHandle, id: String, retell: String) -> Result<(), String> {
+  change_record(&app, &id, |r| {
+    answers::remove_aside(r, "retells", &retell);
+    Ok(())
+  })
+}
+
+/// Every retelling the learner kept, newest first.
+#[tauri::command]
+fn list_models(app: AppHandle) -> Result<Vec<Value>, String> {
+  let mut out = vec![];
+  for entry in fs::read_dir(lessons_dir(&app)?).map_err(|e| e.to_string())? {
+    let path = entry.map_err(|e| e.to_string())?.path();
+    if path.extension().and_then(|e| e.to_str()) != Some("json") {
+      continue;
+    }
+    // list_lessons already logs the files it cannot read
+    let Ok(raw) = fs::read_to_string(&path) else { continue };
+    let Ok(rec) = serde_json::from_str::<Value>(&raw) else { continue };
+    out.extend(answers::models(&rec));
+  }
+  out.sort_by_key(|m| std::cmp::Reverse(m["at"].as_u64().unwrap_or(0)));
+  Ok(out)
+}
+
 /// Every lesson with answered questions, slimmed to what a review needs; src/review.ts picks the due ones.
 #[tauri::command]
 fn review_lessons(app: AppHandle) -> Result<Vec<Value>, String> {
@@ -1361,6 +1439,81 @@ fn continue_lesson(
   Ok(())
 }
 
+/// Starts an answer that lands beside the lesson (a side note, a retelling) in its pending slot.
+/// `extra` is what the sidecar needs to know about it, `pending` what the app shows meanwhile.
+fn ask_aside(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  question: String,
+  model_effort: (Option<String>, Option<String>),
+  extra: Value,
+  pending: Value,
+) -> Result<(), String> {
+  let question = question.trim().to_string();
+  if question.is_empty() {
+    return Err("內容是空的".into());
+  }
+  if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
+    return Err("這一課還在生成".into());
+  }
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  if rec["status"] != "ready" {
+    return Err("這一課還沒準備好".into());
+  }
+  if rec["pending"]["status"] == "generating" {
+    return Err("上一個追問還在生成".into());
+  }
+  if let Some(note) = extra["note"].as_str() {
+    if !answers::has_note(&rec, note) {
+      return Err("找不到這則旁註".into());
+    }
+  }
+  let mut req = json!({ "question": question, "model": model_effort.0, "effort": model_effort.1, "record": rec.clone(), "profile": rec["profile"] });
+  let mut slot = json!({ "question": question, "status": "generating" });
+  for (to, from) in [(&mut req, extra), (&mut slot, pending)] {
+    for (k, v) in from.as_object().into_iter().flatten() {
+      to[k] = v.clone();
+    }
+  }
+  rec["pending"] = slot;
+  write_record(&app, &id, &rec)?;
+  spawn_job(app.clone(), id, req);
+  Ok(())
+}
+
+/// Asks about the words of a side note; the answer is added to the note.
+#[tauri::command]
+fn ask_note(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  note: String,
+  question: String,
+  model: Option<String>,
+  effort: Option<String>,
+) -> Result<(), String> {
+  ask_aside(app, jobs, id, question, (model, effort), json!({ "note": note }), json!({ "note": note }))
+}
+
+/// Sends a chapter told back in the learner's words; `part` is the part that opened the chapter.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn ask_retell(
+  app: AppHandle,
+  jobs: tauri::State<Jobs>,
+  id: String,
+  chapter: usize,
+  part: usize,
+  said: String,
+  model: Option<String>,
+  effort: Option<String>,
+) -> Result<(), String> {
+  let extra = json!({ "retell": true, "at": chapter });
+  ask_aside(app, jobs, id, said, (model, effort), extra, json!({ "retell": part, "at": chapter }))
+}
+
 /// Regenerates an existing chapter (0-based) in place with a fresh visual/explanation.
 #[tauri::command]
 fn regenerate_chapter(
@@ -1587,6 +1740,28 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
             Err(m) => return fail(m),
           }
         }
+        Some("note") | Some("retell") => {
+          got_result = true;
+          let saved = change_record(&app2, &id2, |r| {
+            let kind = if ev["type"] == "note" { "turn" } else { "retell" };
+            let mut item = ev[kind].clone();
+            item["model"] = ev["model"].clone();
+            item["cost"] = ev["cost"].clone();
+            item["at"] = json!(now_ms() as u64);
+            if kind == "turn" {
+              answers::add_turn(r, ev["note"].as_str().unwrap_or_default(), item);
+            } else {
+              item["id"] = json!(format!("r{:x}", now_ms()));
+              answers::add_retell(r, item);
+            }
+            r.as_object_mut().map(|o| o.remove("pending"));
+            Ok(())
+          });
+          match saved {
+            Ok(()) => emit_lesson(&app2, json!({ "id": id2, "type": "ready" })),
+            Err(m) => return fail(format!("無法儲存課程：{m}")),
+          }
+        }
         Some("lesson") | Some("part") => {
           got_result = true;
           let saved = {
@@ -1740,6 +1915,13 @@ pub fn run() {
       save_quiz,
       review_lessons,
       save_review,
+      save_note,
+      delete_note,
+      ask_note,
+      ask_retell,
+      keep_retell,
+      delete_retell,
+      list_models,
       update_lesson_meta,
       rename_chapter,
       delete_lesson,

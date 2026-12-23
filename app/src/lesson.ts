@@ -152,7 +152,18 @@ export interface QuizSpec {
   /** set by the review, never written by Claude: each question is answered once, with nothing after it */
   once?: boolean;
 }
-export const KIT_KINDS = ['chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz'] as const;
+/**
+ * A picture Claude draws as one SVG, built up over the scene's steps: `data-step="2"` appears at the
+ * scene's step 2 and stays, `data-step="2-3"` shows only from 2 to 3. Its look comes from the kit's
+ * classes (card, soft, line, term, note, …), so every sketch matches the app and its theme.
+ */
+export interface SketchSpec {
+  title?: string;
+  /** what the picture shows and the image or metaphor it uses, for later answers and screen readers */
+  alt: string;
+  svg: string;
+}
+export const KIT_KINDS = ['sketch', 'chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz'] as const;
 export type KitKind = typeof KIT_KINDS[number];
 
 export type Expr = string | number;
@@ -192,6 +203,7 @@ export interface Widget {
   values?: number[];
   plot?: PlotSpec;
   html?: string;
+  sketch?: SketchSpec;
   chart?: ChartSpec;
   diagram?: DiagramSpec;
   architecture?: ArchitectureSpec;
@@ -239,6 +251,54 @@ export interface Cost {
  * - text:    a reply in words only; the visual stays as it is
  */
 export type Mode = 'chapter' | 'extend' | 'text';
+
+/** One question asked in a side note, and Claude's short answer. */
+export interface NoteTurn {
+  q: string;
+  a: string;
+  sketch?: SketchSpec;
+  sources?: string[];
+  model?: string;
+  cost?: Cost;
+  at: number;
+}
+/**
+ * Words the learner marked in a lesson. With no `talk` it is only a mark; otherwise the questions
+ * asked about those words, answered beside them so the chapter itself is not interrupted.
+ */
+export interface Note {
+  id: string;
+  /** the part whose text was marked (0 = the lesson, then each follow-up) */
+  part: number;
+  /** which of that part's items (steps or reply), counted from 0 */
+  k: number;
+  quote: string;
+  /** where the quote sits in the item's shown text; left out for words marked in the visual */
+  start?: number;
+  end?: number;
+  at: number;
+  talk?: NoteTurn[];
+}
+
+/** A chapter told back in the learner's own words, and how Claude drew what they said. */
+export interface Retell {
+  id: string;
+  /** the part that opened the chapter (0 = the lesson) */
+  part: number;
+  said: string;
+  /** what was right, what to fix and why */
+  text: string;
+  /** the learner's model as they told it, then the corrected one when something had to change */
+  sketches: SketchSpec[];
+  suggestions?: string[];
+  /** kept among the learner's mental models on the home screen */
+  kept?: boolean;
+  model?: string;
+  cost?: Cost;
+  at: number;
+}
+/** A kept retelling as the home screen lists it. */
+export interface MentalModel { lesson: string; retell: string; title: string; at: number; sketch: SketchSpec }
 
 /** A follow-up answered inside a lesson. */
 export interface Part {
@@ -356,7 +416,7 @@ export interface Course {
  * first `ready` steps are whole and checked, scenes included, and can be played while the rest is
  * still written; the steps after them carry only their text so far.
  */
-export type Draft = Partial<Lesson> & { mode?: Mode | 'ask' | 'course'; text?: string; ready?: number };
+export type Draft = Partial<Lesson> & { mode?: Mode | 'ask' | 'course' | 'retell'; text?: string; ready?: number };
 
 /** A follow-up still being written, or one that failed. */
 export interface Pending {
@@ -376,6 +436,10 @@ export interface Pending {
   course?: boolean;
   /** when regenerating an existing part: 0 for lesson, >= 1 for more[replacePart - 1] */
   replacePart?: number;
+  /** a question asked in this side note: it is answered there, not in the chapter */
+  note?: string;
+  /** the part of the chapter being told back; `question` holds what the learner said */
+  retell?: number;
 }
 
 /** A lesson as stored on disk by the backend. */
@@ -413,6 +477,8 @@ export interface LessonRecord {
   quiz?: QuizState;
   /** when each answered question was last reviewed, filed like `quiz` */
   review?: ReviewState;
+  notes?: Note[];
+  retells?: Retell[];
   /** user folder id for sidebar organization */
   folderId?: string;
   /** pinned to top of sidebar */

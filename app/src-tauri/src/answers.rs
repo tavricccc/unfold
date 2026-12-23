@@ -1,4 +1,5 @@
-//! The learner's quiz answers and review schedule inside a lesson record.
+//! What the learner adds to a lesson record: quiz answers, the review schedule, side notes and
+//! retellings. Notes and retellings name the part they belong to (`part`), so they move with it.
 //!
 //! Both are filed by where their quiz sits: `quiz["<chapter>-<version>"][<question id>]`, and the
 //! same for `review`. Deleting or rewriting a chapter moves those places, so whatever changes the
@@ -115,6 +116,89 @@ fn refile(rec: &mut Value, before: &[Chapter], moved: impl Fn(usize) -> Option<u
   }
 }
 
+/// Moves notes and retellings with their parts; those whose part is gone (`moved` gives None) go too.
+fn move_asides(rec: &mut Value, field: &str, moved: impl Fn(usize) -> Option<usize>) {
+  let Some(list) = rec[field].as_array_mut() else { return };
+  list.retain_mut(|n| match n["part"].as_u64().and_then(|p| moved(p as usize)) {
+    Some(p) => {
+      n["part"] = json!(p);
+      true
+    }
+    None => false,
+  });
+}
+
+fn find_aside<'a>(rec: &'a mut Value, field: &str, id: &str) -> Option<&'a mut Value> {
+  rec[field].as_array_mut()?.iter_mut().find(|n| n["id"] == id)
+}
+
+fn push_to(rec: &mut Value, field: &str, item: Value) {
+  match rec[field].as_array_mut() {
+    Some(list) => list.push(item),
+    None => rec[field] = json!([item]),
+  }
+}
+
+/// Adds a mark or side note, or replaces the one with the same id without touching what was asked in it.
+pub fn save_note(rec: &mut Value, mut note: Value) -> Result<(), String> {
+  let id = note["id"].as_str().filter(|s| !s.is_empty()).ok_or("旁註沒有編號")?.to_string();
+  if note["quote"].as_str().is_none_or(|q| q.trim().is_empty()) || !note["part"].is_u64() || !note["k"].is_u64() {
+    return Err("旁註沒有對到課文".into());
+  }
+  if let Some(o) = note.as_object_mut() {
+    o.remove("talk");
+  }
+  match find_aside(rec, "notes", &id) {
+    Some(old) => {
+      if old["talk"].is_array() {
+        note["talk"] = old["talk"].clone();
+      }
+      *old = note;
+    }
+    None => push_to(rec, "notes", note),
+  }
+  Ok(())
+}
+
+pub fn has_note(rec: &Value, id: &str) -> bool {
+  rec["notes"].as_array().is_some_and(|l| l.iter().any(|n| n["id"] == id))
+}
+
+/// Files an answer in its side note; false when the learner deleted the note meanwhile.
+pub fn add_turn(rec: &mut Value, id: &str, turn: Value) -> bool {
+  let Some(note) = find_aside(rec, "notes", id) else { return false };
+  push_to(note, "talk", turn);
+  true
+}
+
+pub fn add_retell(rec: &mut Value, retell: Value) {
+  push_to(rec, "retells", retell);
+}
+
+pub fn remove_aside(rec: &mut Value, field: &str, id: &str) {
+  if let Some(list) = rec[field].as_array_mut() {
+    list.retain(|n| n["id"] != id);
+  }
+}
+
+pub fn keep_retell(rec: &mut Value, id: &str, kept: bool) -> Result<(), String> {
+  let r = find_aside(rec, "retells", id).ok_or("找不到這次的複述")?;
+  r["kept"] = json!(kept);
+  Ok(())
+}
+
+/// The kept retellings of a lesson as the home screen shows them: the latest sketch of each.
+pub fn models(rec: &Value) -> Vec<Value> {
+  let kept = rec["retells"].as_array().into_iter().flatten().filter(|r| r["kept"] == true);
+  kept
+    .filter_map(|r| {
+      let sketch = r["sketches"].as_array()?.last()?;
+      let title = sketch["title"].as_str().filter(|t| !t.trim().is_empty()).or(rec["lesson"]["title"].as_str()).unwrap_or("");
+      Some(json!({ "lesson": rec["id"], "retell": r["id"], "title": title, "at": r["at"], "sketch": sketch }))
+    })
+    .collect()
+}
+
 /// Removes a follow-up (1-based). Removing a chapter also removes the replies given inside it, and
 /// moves the later chapters' names, replies and answers down with them.
 pub fn delete_part(rec: &mut Value, part: usize) -> Result<(), String> {
@@ -160,6 +244,13 @@ pub fn delete_part(rec: &mut Value, part: usize) -> Result<(), String> {
     }
   }
   refile(rec, &before, |p| new_part.get(&p).copied());
+  // an answer that failed beside the lesson may belong to what was just removed
+  if !rec["pending"]["note"].is_null() || !rec["pending"]["retell"].is_null() {
+    rec.as_object_mut().map(|o| o.remove("pending"));
+  }
+  for field in ["notes", "retells"] {
+    move_asides(rec, field, |p| new_part.get(&p).copied());
+  }
   Ok(())
 }
 
@@ -174,6 +265,8 @@ pub fn replace_chapter(rec: &mut Value, part: usize, lesson: &Value) {
     slot["suggestions"] = lesson["suggestions"].clone();
   }
   refile(rec, &before, |p| (p != part).then_some(p));
+  // the marked words are gone, but what the learner told back is still theirs
+  move_asides(rec, "notes", |p| (p != part).then_some(p));
 }
 
 /// Files how a review of one question went.
@@ -321,6 +414,45 @@ mod tests {
     let mut unanswered = record();
     unanswered["quiz"] = json!({});
     assert!(review_record(&unanswered).is_none());
+  }
+
+  #[test]
+  fn notes_and_retellings_follow_their_part() {
+    let mut r = record();
+    r["notes"] = json!([{ "id": "a", "part": 0 }, { "id": "b", "part": 2 }, { "id": "c", "part": 3 }, { "id": "d", "part": 4 }]);
+    r["retells"] = json!([{ "id": "x", "part": 2 }, { "id": "y", "part": 4 }]);
+    // chapter 2 (part 2) goes, and the reply inside it (part 3) with it
+    delete_part(&mut r, 2).unwrap();
+    assert_eq!(r["notes"], json!([{ "id": "a", "part": 0 }, { "id": "d", "part": 2 }]));
+    assert_eq!(r["retells"], json!([{ "id": "y", "part": 2 }]));
+    replace_chapter(&mut r, 2, &lesson());
+    assert_eq!(r["notes"], json!([{ "id": "a", "part": 0 }]));
+    assert_eq!(r["retells"], json!([{ "id": "y", "part": 2 }]));
+  }
+
+  #[test]
+  fn saving_a_note_again_keeps_what_was_asked() {
+    let mut r = json!({});
+    let note = json!({ "id": "n", "part": 0, "k": 1, "quote": "光" });
+    save_note(&mut r, note.clone()).unwrap();
+    assert!(add_turn(&mut r, "n", json!({ "q": "?", "a": "!" })));
+    assert!(!add_turn(&mut r, "gone", json!({})));
+    save_note(&mut r, note).unwrap();
+    assert_eq!(r["notes"][0]["talk"][0]["a"], "!");
+    assert!(save_note(&mut r, json!({ "id": "m", "part": 0, "k": 0, "quote": " " })).is_err());
+    remove_aside(&mut r, "notes", "n");
+    assert_eq!(r["notes"], json!([]));
+  }
+
+  #[test]
+  fn only_kept_retellings_are_mental_models() {
+    let mut r = json!({ "id": "L", "lesson": { "title": "t" } });
+    add_retell(&mut r, json!({ "id": "a", "at": 1, "sketches": [{ "svg": "mine" }, { "svg": "fixed", "title": "T" }] }));
+    add_retell(&mut r, json!({ "id": "b", "at": 2, "sketches": [{ "svg": "other" }] }));
+    assert!(models(&r).is_empty());
+    keep_retell(&mut r, "a", true).unwrap();
+    assert!(keep_retell(&mut r, "z", true).is_err());
+    assert_eq!(models(&r), vec![json!({ "lesson": "L", "retell": "a", "title": "T", "at": 1, "sketch": { "svg": "fixed", "title": "T" } })]);
   }
 
   #[test]
