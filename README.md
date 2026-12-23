@@ -33,7 +33,19 @@
 2. 到 [Releases](https://github.com/tavricccc/unfold/releases/latest) 下載 `Unfold_<版本>_x64-setup.exe` 並安裝（目前只支援 Windows，免系統管理員）。
 3. 打開 Unfold，問第一個問題。之後有新版本時，app 會提示你更新。
 
-還沒裝好 Claude Code，或只是想先看看？首頁的「看範例課程」會加入五堂做好的課（導數、畢氏定理、泡泡排序、二分搜尋、隨堂測驗），放在側欄的「範例課程」資料夾，不用登入也能一步一步播放、拖曳視覺、作答。
+還沒裝好 Claude Code，或只是想先看看？首頁的「看範例課程」會加入九堂在 app 裡做好的課，放在側欄的「範例課程」資料夾，不用登入也能一步一步播放、拖曳視覺、作答：
+
+| 課程 | 可以看到什麼 |
+| --- | --- |
+| 月相 | 拖動月球看亮面怎麼變、追問接著延伸、標記和旁註、「換我講」講錯和改對的兩次 |
+| 斜拋 | 逐步長出的圖、會動的函數圖、算式寫在圖旁 |
+| 疫苗與免疫記憶 | 逐步圖解、配對題 |
+| 從頭學懂二次函數 | 一整套八章的課程 |
+| 二分搜尋 | 程式一行一行執行、追問開新章節 |
+| 按下 Enter 之後 | 訊息往返的圖、圖表、引用一句話來追問 |
+| 工業革命為什麼從英國開始 | 關係圖、比較、時間軸 |
+| 《學而》首章 | 原文註解、用文字回答的追問 |
+| 冰塊為什麼會浮 | 圖解、自訂動畫、函數圖 |
 
 安裝檔目前沒有程式碼簽章，Windows SmartScreen 可能會跳出警告，按「其他資訊 → 仍要執行」即可。
 
@@ -41,7 +53,7 @@
 
 沒有 Claude 帳號也能看做好的課：`bun run build:demo` 會在 `app/dist-demo` 產生一個靜態網站，放到任何靜態主機即可。示範版只播放課程，不能發問。
 
-要放進自己做的課，先在 app 裡做好課程，再執行 `bun tools/demo.ts <課程資料夾或匯出的 .json> [課程 id …]`。它會寫出 `app/demo/lessons.json`，並拿掉本機路徑、session、學習設定和作答紀錄。沒有這個檔案時，示範版會用內建的範例課程。
+要放進自己做的課，先在 app 裡做好課程，再執行 `bun tools/demo.ts <課程資料夾或匯出的 .json> [課程 id …]`。它會寫出 `app/demo/lessons.json`，並拿掉本機路徑、session、學習設定和作答紀錄。沒有這個檔案時，示範版會用內建的九堂範例課程。
 
 ## 遠端存取
 
@@ -76,7 +88,7 @@ bun run tauri build   # 建置安裝檔
 ## 專案結構
 
 - [`app/`](app/)：桌面程式（Tauri + React + Vite）與 Claude Agent SDK sidecar。架構細節與快捷鍵見 [`app/README.md`](app/README.md)。
-- [`showcase/`](showcase/)：截圖、視覺元件範例，以及用程式渲染的產品影片（[`showcase/video/README.md`](showcase/video/README.md)）。
+- [`showcase/`](showcase/)：截圖、視覺元件範例、製作範例課程的指令（`lessons/author.ts`），以及用程式渲染的產品影片（[`showcase/video/README.md`](showcase/video/README.md)）。
 
 ## 未來展望
 

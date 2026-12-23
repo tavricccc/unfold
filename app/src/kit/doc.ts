@@ -1,4 +1,5 @@
 import type { KitKind, QuizEntry, SketchSpec, Step, Widget } from '../lesson';
+import { demoMode } from '../demo';
 import { extractMathMap } from '../rich';
 import { ICONS } from './icons';
 import answer from './answer.js?raw';
@@ -34,6 +35,7 @@ export function kitBody(w: Widget, steps: Step[], initialQuiz?: Record<string, Q
   const pre: string[] = [];
   if (Object.keys(math).length) pre.push(`window.__UNFOLD_MATH=${js(math)};`);
   if (initialQuiz && Object.keys(initialQuiz).length) pre.push(`window.__UNFOLD_QUIZ_STATE=${js(initialQuiz)};`);
+  if (demoMode) pre.push('window.__UNFOLD_ALONE=true;');
   if (quizRef?.text) pre.push(`window.__UNFOLD_QUIZ_REF=${js(quizRef)};`);
   return `<script>${pre.join('')}U.mount(${js(kind)}, ${js(spec)}, ${js(lean)})</script>`;
 }

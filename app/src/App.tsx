@@ -51,7 +51,8 @@ export default function App() {
 
   const notify = useCallback((text: string, tone: ToastItem['tone'] = 'info', action?: ToastItem['action'], sticky?: boolean) => {
     const id = toastSeq.current++;
-    setToasts((list) => [...list.slice(-2), { id, text, tone, action, sticky }]);
+    // an error put into a sentence brings its own "Error: " along
+    setToasts((list) => [...list.slice(-2), { id, text: text.replace(/：Error: /, '：'), tone, action, sticky }]);
   }, []);
   const dismissToast = useCallback((id: number) => {
     setToasts((list) => list.filter((t) => t.id !== id));

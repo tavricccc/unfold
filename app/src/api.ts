@@ -229,8 +229,7 @@ function mockApi(): Api {
   const now = Date.now();
   const store = new Map<string, LessonRecord>();
   const folders = new Map<string, Folder>();
-  if (demoMode) for (const r of demoLessons(now)) store.set(r.id, r);
-  else fixtures.forEach((f, i) => {
+  if (!demoMode) fixtures.forEach((f, i) => {
     const id = `demo${i}`;
     store.set(id, { id, question: questions[i], status: 'ready', createdAt: now - (i + 1) * 3600e3, step: 0, lesson: f.lesson, model: f.model, cost: PREVIEW_COST });
   });
@@ -576,8 +575,16 @@ function mockApi(): Api {
   if (!demoMode) return preview;
   // the demo only plays finished lessons: anything that would ask Claude says so instead
   const no = async () => { throw new Error(DEMO_NOTE); };
+  const seeded = demoLessons(now).then((list) => { for (const r of list) store.set(r.id, r); });
+  /** a read waits for the lessons to be there */
+  const after = <A extends unknown[], R>(read: (...args: A) => Promise<R>) => async (...args: A) => { await seeded; return read(...args); };
   return {
     ...preview,
+    listLessons: after(preview.listLessons),
+    searchLessons: after(preview.searchLessons),
+    getLesson: after(preview.getLesson),
+    reviewLessons: after(preview.reviewLessons),
+    listModels: after(preview.listModels),
     startLesson: no, retryLesson: no, answerLesson: no, continueCourse: no, continueLesson: no, regenerateChapter: no, askNote: no, askRetell: no,
     async claudeStatus() { return 'demo'; },
     async appVersion() { return 'demo'; },

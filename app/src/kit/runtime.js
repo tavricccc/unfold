@@ -453,7 +453,7 @@
     .u-quiz-col{overflow:visible;flex:none}
   }
   .u-qbox{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;animation:u-pop .3s cubic-bezier(.2,.7,.2,1) both}
-  .u-qnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .u-qnav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px}
   .u-qtabs{display:flex;gap:6px;flex-wrap:wrap}
   .u-qtab{font-size:12px;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:999px;border:0;background:var(--sub);color:var(--fg-2);cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background-color .15s,color .15s,box-shadow .15s}
   .u-qtab:hover{background:var(--hover);color:var(--fg)}
@@ -488,7 +488,7 @@
   .u-qbtn.ghost:hover{background:var(--hover);color:var(--fg)}
   .u-qbtn.ask{background:var(--acc-soft);color:var(--acc-ink,var(--acc));font-weight:600}
   .u-qbtn.ask:hover{filter:brightness(.97);transform:translateY(-1px)}
-  .u-qnav-r{display:flex;align-items:center;gap:8px}
+  .u-qnav-r{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
   .u-qwrong{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:0;cursor:pointer;background:var(--acc-soft);color:var(--acc-ink,var(--acc));transition:filter .15s,transform .15s}
   .u-qwrong:hover{filter:brightness(.96);transform:translateY(-1px)}
   .u-math{display:inline-block;vertical-align:middle}
@@ -501,6 +501,7 @@
   .u-qin:disabled{cursor:default}
   .u-qin.ok{background:var(--acc-soft);box-shadow:0 0 0 1.5px var(--acc)}
   .u-qin.no{background:color-mix(in srgb,var(--u-bad) 12%,var(--bg));box-shadow:0 0 0 1.5px var(--u-bad)}
+  .u-qprompt:has(.u-qblank){line-height:2.65}
   .u-qblank{display:inline-block;width:8em;max-width:100%;margin:0 3px;padding:3px 9px;text-align:center;font-weight:500}
   .u-qfix{display:inline-block;margin:0 3px;font-size:12.5px;font-weight:600;color:var(--acc-ink,var(--acc))}
   .u-qshort{width:100%;min-height:76px;resize:vertical;line-height:1.6;display:block}
@@ -1834,6 +1835,8 @@
       return idx;
     };
     /** short without accepted answers: Claude grades it */
+    // the web demo has no Claude behind it: an open answer is compared with the explanation instead
+    const alone = !!window.__UNFOLD_ALONE;
     const byClaude = (q) => typeOf(q) === 'short' && !(q.accept || []).length;
     const fresh = (q) => ({ picked: new Set(), typed: [], matched: (q.pairs || []).map(() => -1), active: -1, checked: false, ok: false, graded: false, hint: false, at: 0, tries: 0 });
     const state = qs.map(fresh);
@@ -1976,7 +1979,7 @@
         const rightCount = state.filter((s) => s.checked && s.ok).length;
         const rightBox = h('div', 'u-qnav-r');
         rightBox.appendChild(h('span', 'u-qscore', done ? `已答對 ${rightCount} / ${qs.length}` : `共 ${qs.length} 題`));
-        if (wrongIds.length > 0) {
+        if (wrongIds.length > 0 && !alone) {
           const askWrong = h('button', 'u-qwrong', `針對答錯的 ${wrongIds.length} 題再講一次`);
           askWrong.type = 'button';
           askWrong.addEventListener('click', () => emitAsk(wrongIds));
@@ -2023,7 +2026,7 @@
         ta.placeholder = '寫下你的答案';
         card.appendChild(ta);
         if (st.checked && !ok && (q.accept || []).length) card.appendChild(h('div', 'u-qsent', `參考答案：${md(q.accept[0])}`));
-        if (st.graded) card.appendChild(h('div', 'u-qsent', '已交給 Claude 批改，回覆會出現在左邊。'));
+        if (st.graded && !alone) card.appendChild(h('div', 'u-qsent', '已交給 Claude 批改，回覆會出現在左邊。'));
       }
       if (t === 'match') {
         // pick a slot (the first empty one is picked for you), then tap the answer that goes there
@@ -2075,7 +2078,7 @@
 
       const act = h('div', 'u-qact');
       if (!st.checked && !st.graded) {
-        checkBtn = h('button', 'u-qbtn pri', byClaude(q) ? '請 Claude 批改' : '檢查答案');
+        checkBtn = h('button', 'u-qbtn pri', !byClaude(q) ? '檢查答案' : alone ? '對照參考說明' : '請 Claude 批改');
         checkBtn.type = 'button';
         checkBtn.addEventListener('click', () => {
           st.at = Date.now();
@@ -2084,7 +2087,7 @@
             st.graded = true;
             emitUpdate();
             render();
-            emitAsk([q.id]);
+            if (!alone) emitAsk([q.id]);
             return;
           }
           st.checked = true;
@@ -2110,7 +2113,7 @@
           render();
         });
         if (!spec.once) act.appendChild(retryBtn);
-        if (st.checked && !st.ok && !spec.once) {
+        if (st.checked && !st.ok && !spec.once && !alone) {
           const askBtn = h('button', 'u-qbtn ask', '請 Claude 解說這題');
           askBtn.type = 'button';
           askBtn.addEventListener('click', () => emitAsk([q.id]));
@@ -2128,6 +2131,7 @@
       if (st.checked && q.explanation) {
         card.appendChild(h('div', `u-qexp${st.ok ? '' : ' bad'}`, `<b>${st.ok ? '答對了' : '再看一眼'}</b>${md(q.explanation)}`));
       }
+      if (st.graded && alone && q.explanation) card.appendChild(h('div', 'u-qexp', `<b>參考說明</b>${md(q.explanation)}`));
       box.appendChild(card);
     };
 
