@@ -48,6 +48,8 @@ bun run tauri build
   - `Plot`：Mafs 座標平面，由 Claude 以參數加項目描述（function、area、riemann、tangent、point、vector、segment、polygon、text）。步驟會讓參數動畫變化；運算式經過 `expr.ts` 裡的小型解析器，從不使用 `eval`。
   - 視覺元件組（`src/kit/runtime.js`）：chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。quiz 有選擇、填空、簡答、配對四種題型；填空和簡答用 `src/kit/answer.js` 比對（全半形、大小寫、標點、數字的分數與誤差）。沒有標準答案的簡答會交給 Claude 批改。每題的作答、次數和時間存在課程檔的 `quiz` 裡。
   - `HtmlWidget`：Claude 寫的 HTML，在 sandbox iframe 裡執行，透過 `postMessage({ type: 'step', index, animate })` 驅動。
+- 間隔複習（`src/review.ts`、`src/views/ReviewView.tsx`）：從課程裡的作答紀錄算出今天到期的題目，不另外建題庫。每題最近一次複習存在課程檔的 `review`，位置和 `quiz` 一樣（`章-版本` 底下的題目 id）。一次最多 20 題；答錯的會在這次最後再出現，但只有第一次作答決定下次的日期。沒有標準答案的簡答要靠 Claude 批改，所以不列入。`review_lessons` 只回傳有作答紀錄的課程，並去掉複習用不到的視覺。
+- 刪除或重寫章節時，`src-tauri/src/answers.rs` 會把後面章節的作答、複習紀錄、章名和追問位置一起移動；被刪掉或重寫的題目，紀錄也跟著移除。它判斷章節和畫面的方式必須和 `src/chapters.ts` 一致。
 - 課程資料（`src-tauri/src/library.rs`）：`lessons/` 和 `folders.json` 可以放在自己選的資料夾（設定 →「課程資料」，位置記在 app 資料夾的 `storage.json`）。換位置時會把新位置沒有的課程複製過去，不覆寫，舊的檔案留在原處。session、暫存圖片和遠端存取設定仍留在 app 資料夾，屬於這台電腦。偏好設定（學習者設定、模型、思考深度、先問我、主題、強調色、字級、減少動態）存在課程資料夾的 `settings.json`，跟著 git 同步，遠端裝置也用同一份；側欄、欄寬這類版面設定留在各裝置的 localStorage。設定一改就寫入（400ms 防抖），其他視窗、裝置或 git 拉取後會收到 `settings` 事件重新讀取。資料夾可以設成 git 儲存庫，用系統的 `git` 提交、拉取（`rebase --autostash`，有衝突就整個還原）、推送或一鍵同步。課程可以整批或單堂匯出成 JSON（`format: "unfold-lessons"`），匯入時一樣的課程略過，內容不同的另存一份新 id。
 - 範例課程（`src/samples.ts`）：把錄好的課程（`fixtures/` 和瀏覽器預覽用的二分搜尋、隨堂測驗）包成匯出格式，用 `import_samples` 存進課程資料夾的「範例課程」資料夾。已經存在的範例不會被覆寫（學生可能已經讀到一半）。首頁在找不到 Claude Code 或還沒有任何課程時提供這個入口，讓沒登入的人也能先試。
 - 安全：主視窗有 CSP，只能連 Tauri IPC；sandbox iframe 另有自己的 CSP，不能連網。

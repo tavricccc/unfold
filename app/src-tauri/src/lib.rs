@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
+mod answers;
 mod library;
 mod remote;
 
@@ -97,6 +98,8 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
     "get_lesson" => get_lesson(app2, id()?)?,
     "set_progress" => set_progress(app2, id()?, req(a, "step")?).map(unit)?,
     "save_quiz" => save_quiz(app2, id()?, req(a, "sceneKey")?, req(a, "state")?).map(unit)?,
+    "review_lessons" => json!(review_lessons(app2)?),
+    "save_review" => save_review(app2, id()?, req(a, "sceneKey")?, req(a, "questionId")?, req(a, "entry")?).map(unit)?,
     "update_lesson_meta" => update_lesson_meta(app2, id()?, opt(a, "pinned")?, opt(a, "folderId")?, opt(a, "title")?).map(unit)?,
     "rename_chapter" => rename_chapter(app2, id()?, req(a, "chapter")?, req(a, "name")?).map(unit)?,
     "delete_lesson" => delete_lesson(app2, id()?).map(unit)?,
@@ -816,6 +819,31 @@ fn save_quiz(app: AppHandle, id: String, scene_key: String, state: Value) -> Res
   write_record(&app, &id, &rec)
 }
 
+/// Every lesson with answered questions, slimmed to what a review needs; src/review.ts picks the due ones.
+#[tauri::command]
+fn review_lessons(app: AppHandle) -> Result<Vec<Value>, String> {
+  let mut out = vec![];
+  for entry in fs::read_dir(lessons_dir(&app)?).map_err(|e| e.to_string())? {
+    let path = entry.map_err(|e| e.to_string())?.path();
+    if path.extension().and_then(|e| e.to_str()) != Some("json") {
+      continue;
+    }
+    // list_lessons already logs the files it cannot read
+    let Ok(raw) = fs::read_to_string(&path) else { continue };
+    let Ok(rec) = serde_json::from_str::<Value>(&raw) else { continue };
+    out.extend(answers::review_record(&rec));
+  }
+  Ok(out)
+}
+
+#[tauri::command]
+fn save_review(app: AppHandle, id: String, scene_key: String, question_id: String, entry: Value) -> Result<(), String> {
+  let _g = records();
+  let mut rec = read_record(&app, &id)?;
+  answers::set_review(&mut rec, &scene_key, &question_id, entry);
+  write_record(&app, &id, &rec)
+}
+
 /// Updates organizational metadata on a lesson: pinned flag, folderId ("" to unfile), customTitle ("" to reset).
 #[tauri::command]
 fn update_lesson_meta(
@@ -1013,18 +1041,7 @@ fn delete_part(app: AppHandle, jobs: tauri::State<Jobs>, id: String, part: usize
   }
   let _g = records();
   let mut rec = read_record(&app, &id)?;
-  let idx = part - 1;
-  let removed = {
-    let Some(arr) = rec["more"].as_array_mut() else {
-      return Err("沒有可以撤銷的追問".into());
-    };
-    if idx >= arr.len() {
-      return Err("找不到這個追問".into());
-    }
-    arr.remove(idx)
-  };
-  // If we removed a chapter, also drop any names keyed past the new chapter count cleanly.
-  let _ = removed;
+  answers::delete_part(&mut rec, part)?;
   let total = rec["lesson"]["steps"].as_array().map_or(0, |a| a.len()) + more_steps(&rec);
   let cur_step = rec["step"].as_u64().unwrap_or(0) as usize;
   if total > 0 && cur_step >= total {
@@ -1528,14 +1545,12 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
             match read_record(&app2, &id2) {
               Ok(mut r) => {
                 let rp = ev["replacePart"].as_u64().unwrap_or(0) as usize;
+                answers::replace_chapter(&mut r, rp, &ev["lesson"]);
                 if rp == 0 {
-                  r["lesson"] = ev["lesson"].clone();
                   r["model"] = ev["model"].clone();
                   r["cost"] = add_cost(&r["cost"], &ev["cost"]);
                 } else if let Some(more) = r["more"].as_array_mut() {
                   if let Some(slot) = more.get_mut(rp - 1) {
-                    slot["lesson"] = ev["lesson"].clone();
-                    slot["suggestions"] = ev["lesson"]["suggestions"].clone();
                     slot["model"] = ev["model"].clone();
                     slot["cost"] = add_cost(&slot["cost"], &ev["cost"]);
                   }
@@ -1712,6 +1727,8 @@ pub fn run() {
       get_lesson,
       set_progress,
       save_quiz,
+      review_lessons,
+      save_review,
       update_lesson_meta,
       rename_chapter,
       delete_lesson,

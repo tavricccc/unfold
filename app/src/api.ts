@@ -1,7 +1,7 @@
 // Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
 // remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
 // screenshots) an in-memory store seeded with recorded lessons, which the demo build (demo.ts) only reads.
-import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, SearchHit } from './lesson';
+import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, Part, QuizEntry, ReviewEntry, SearchHit } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
 import bubble from '../fixtures/bubble.json';
@@ -40,6 +40,9 @@ export interface Api {
   getLesson(id: string): Promise<LessonRecord>;
   setProgress(id: string, step: number): Promise<void>;
   saveQuiz(id: string, sceneKey: string, state: Record<string, QuizEntry>): Promise<void>;
+  /** every lesson with answered questions, without the visuals a review does not show */
+  reviewLessons(): Promise<LessonRecord[]>;
+  saveReview(id: string, sceneKey: string, questionId: string, entry: ReviewEntry): Promise<void>;
   updateLessonMeta(id: string, patch: { pinned?: boolean; folderId?: string; title?: string }): Promise<void>;
   listFolders(): Promise<Folder[]>;
   createFolder(name: string): Promise<Folder>;
@@ -99,6 +102,8 @@ function tauriApi(): Api {
     getLesson: (id) => call('get_lesson', { id }),
     setProgress: (id, step) => call('set_progress', { id, step }),
     saveQuiz: (id, sceneKey, state) => call('save_quiz', { id, sceneKey, state }),
+    reviewLessons: () => call('review_lessons'),
+    saveReview: (id, sceneKey, questionId, entry) => call('save_review', { id, sceneKey, questionId, entry }),
     updateLessonMeta: (id, patch) => call('update_lesson_meta', { id, pinned: patch.pinned, folderId: patch.folderId, title: patch.title }),
     listFolders: () => call('list_folders'),
     createFolder: (name) => call('create_folder', { name }),
@@ -291,6 +296,11 @@ function mockApi(): Api {
     async saveQuiz(id, sceneKey, state) {
       const r = store.get(id);
       if (r) r.quiz = { ...r.quiz, [sceneKey]: state };
+    },
+    async reviewLessons() { return structuredClone([...store.values()].filter((r) => r.lesson && r.quiz)); },
+    async saveReview(id, sceneKey, questionId, entry) {
+      const r = store.get(id);
+      if (r) r.review = { ...r.review, [sceneKey]: { ...r.review?.[sceneKey], [questionId]: entry } };
     },
     async updateLessonMeta(id, patch) {
       const r = store.get(id);

@@ -286,7 +286,7 @@ code.ic { font-family: var(--mono); font-size: .88em; background: var(--sub); pa
 [data-theme="dark"] .primary kbd { background: rgb(0 0 0 / .18); }
 
 /* ---------- home ---------- */
-.home { display: flex; flex-direction: column; justify-content: center; padding: 0 48px 56px; overflow: auto; }
+.home { display: flex; flex-direction: column; justify-content: safe center; padding: 0 48px 56px; overflow: auto; }
 .home .col { width: 100%; max-width: 720px; margin: 0 auto; }
 /* the composer's menus open over the rows below it; each row animates in its own stacking context */
 .home .col > .ask { position: relative; z-index: 2; }
@@ -774,6 +774,28 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
 .sample-card b { font-weight: 500; color: var(--fg); }
 .sample-card span span { color: var(--fg-3); font-size: 12.5px; }
 .sample-card .go { margin-left: auto; }
+
+/* spaced review: one question at a time, then how it went */
+.rv { min-height: 0; display: flex; flex-direction: column; padding: 0 24px 16px; }
+.rv-foot { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 560px; min-height: 40px; margin: 10px auto 0; }
+.rv-from { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; text-align: left; font-size: 13px; color: var(--fg-3); transition: color .15s; }
+.rv-from:hover { color: var(--fg); }
+.rv-from svg { flex: none; }
+.rv-from span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-when { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+.rv-foot .primary, .rv-foot .btn { flex: none; }
+.rv-end { overflow-y: auto; scrollbar-width: thin; width: 100%; max-width: 608px; margin: 0 auto; padding: 12vh 24px 32px; }
+.rv-end h2 { font-size: 24px; font-weight: 500; letter-spacing: -.02em; line-height: 1.35; }
+.rv-note { margin-top: 8px; color: var(--fg-2); }
+.rv-missed { margin-top: 26px; }
+.rv-missed h3 { font-size: 13px; font-weight: 500; color: var(--fg-3); padding-bottom: 6px; }
+.rv-missed button { display: flex; align-items: center; gap: 12px; width: calc(100% + 20px); margin: 0 -10px; padding: 9px 10px; border-radius: var(--r-md); text-align: left; color: var(--fg-3); transition: background-color .15s; }
+.rv-missed button:hover { background: var(--sub); }
+.rv-missed button > svg { flex: none; }
+.rv-missed button > span { flex: 1; min-width: 0; }
+.rv-missed b { display: block; font-weight: 500; line-height: 1.5; color: var(--fg); }
+.rv-missed span span { font-size: 12.5px; }
+.rv-act { display: flex; gap: 10px; margin-top: 28px; }
 .conn { display: flex; align-items: center; gap: 12px; }
 .conn-t { flex: 1; min-width: 0; }
 .conn .ok { width: 32px; height: 32px; border-radius: 50%; background: var(--acc-soft); color: var(--acc-ink); display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -1182,6 +1204,8 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
   .chip { white-space: nowrap; }
 
   .home { padding: 0 16px 28px; justify-content: flex-start; }
+  .rv { padding: 0 12px 12px; }
+  .rv-end { padding: 32px 18px; }
   .home h1 { font-size: 30px; margin-top: 12px; }
   .ask { margin-top: 20px; }
   .cont { margin-top: 28px; }

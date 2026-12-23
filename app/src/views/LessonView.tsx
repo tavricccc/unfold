@@ -9,7 +9,7 @@ import { demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
 import { Icon, rich, stripRich } from '../icons';
-import { chaptersOf, courseWritten, itemsOf, lastSuggestions, sceneOf, type Chapter, type Item } from '../chapters';
+import { chaptersOf, courseWritten, itemsOf, lastSuggestions, passageBefore, sceneOf, type Chapter, type Item } from '../chapters';
 import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
   type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
@@ -389,17 +389,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const after = flat[step + 1];
   const scene = sceneOf(ch, cur.version);
   // If a quiz follows a passage in this chapter, carry the clean unannotated text as a side-by-side reference.
-  const quizRef: QuizRef | undefined = (() => {
-    if (scene.widget.kind !== 'quiz') return undefined;
-    for (let v = cur.version - 1; v >= 0; v--) {
-      const w = ch.versions[v];
-      if (w.kind === 'passage' && w.passage?.text) {
-        const plain = w.passage.text.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
-        return { text: plain, ...(w.passage.source ? { source: w.passage.source } : {}) };
-      }
-    }
-    return undefined;
-  })();
+  const quizRef = scene.widget.kind === 'quiz' ? passageBefore(ch, cur.version) : undefined;
   const rename = (name: string) => api.renameChapter(id, cur.chapter, name).then(load, (e) => reportErr(`沒辦法改名：${e}`));
   const showChapterMenu = chs.length > 1 || !!rec.course;
   const lastPartIdx = rec.more?.length ?? 0;

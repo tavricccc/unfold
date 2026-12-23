@@ -1,5 +1,5 @@
 // Quiz questions and the learner's attempts in words, for prompts Claude reads.
-import type { QuestionType, QuizEntry, QuizQuestion } from './lesson';
+import type { QuestionType, QuizEntry, QuizQuestion, ReviewEntry } from './lesson';
 
 export const typeOf = (q: QuizQuestion): QuestionType => q.type ?? 'choice';
 
@@ -36,13 +36,14 @@ const TYPE_LABEL: Record<QuestionType, string> = { choice: '選擇', blank: '填
 export const typeLabel = (q: QuizQuestion) => TYPE_LABEL[typeOf(q)];
 
 /** How one question went, in a line; undefined when the learner has not answered it. */
-export function attemptLine(q: QuizQuestion, e?: QuizEntry): string | undefined {
+export function attemptLine(q: QuizQuestion, e?: QuizEntry, review?: ReviewEntry): string | undefined {
   if (!e) return undefined;
   const head = `${typeLabel(q)}題${quote(q.prompt)}`;
   if (e.graded && !e.checked) return `${head}：學生寫了${responseText(q, e)}，交給你批改`;
   if (!e.checked) return undefined;
   const tries = e.tries && e.tries > 1 ? `（第 ${e.tries} 次作答）` : '';
+  const later = review ? `；之後複習 ${review.count} 次，最近一次${review.ok ? '答對' : '答錯'}` : '';
   return e.ok
-    ? `${head}：答對${tries}`
-    : `${head}：答錯${tries}，學生答${responseText(q, e)}，正解是${answerText(q)}`;
+    ? `${head}：答對${tries}${later}`
+    : `${head}：答錯${tries}，學生答${responseText(q, e)}，正解是${answerText(q)}${later}`;
 }

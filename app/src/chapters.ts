@@ -70,6 +70,18 @@ export function sceneAt(ch: Chapter, k: number): { scene: number; index: number;
   return { scene, index: k - starts[scene], from: starts[scene] };
 }
 
+/** The passage a quiz is about: the last one shown before it in the chapter, without its annotations. */
+export function passageBefore(ch: Chapter, version: number): { text: string; source?: string } | undefined {
+  for (let v = version - 1; v >= 0; v--) {
+    const w = ch.versions[v];
+    if (w.kind === 'passage' && w.passage?.text) {
+      const text = w.passage.text.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
+      return { text, ...(w.passage.source ? { source: w.passage.source } : {}) };
+    }
+  }
+  return undefined;
+}
+
 /** Follow-ups saved before reply modes existed are whole chapters. */
 export const modeOf = (p: Part) => p.mode ?? 'chapter';
 

@@ -1810,7 +1810,7 @@
       qs.forEach((q, k) => {
         const st = state[k];
         const t = typeOf(q);
-        const touched = st.checked || st.graded || st.picked.size || st.typed.some((x) => x) || st.matched.some((m) => m >= 0);
+        const touched = st.checked || st.graded || st.tries || st.picked.size || st.typed.some((x) => x) || st.matched.some((m) => m >= 0);
         if (!touched) return;
         const e = { checked: st.checked, ok: st.ok };
         if (t === 'choice') e.picked = [...st.picked].sort((a, b) => a - b);
@@ -1941,6 +1941,12 @@
           const ok = st.checked && accepts(st.typed[i], acc, q);
           const inp = field('input', `u-qin u-qblank${st.checked ? (ok ? ' ok' : ' no') : ''}`, st.typed[i], st, i, sync);
           inp.setAttribute('aria-label', `第 ${i + 1} 格`);
+          inp.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.isComposing) return;
+            e.preventDefault();
+            const empty = [...p.querySelectorAll('input')].find((x) => !x.value.trim());
+            if (empty) empty.focus(); else checkBtn.click();
+          });
           p.appendChild(inp);
           if (st.checked && !ok && acc.length) p.appendChild(h('span', 'u-qfix', esc(acc[0])));
         });
@@ -2043,8 +2049,8 @@
           emitUpdate();
           render();
         });
-        act.appendChild(retryBtn);
-        if (st.checked && !st.ok) {
+        if (!spec.once) act.appendChild(retryBtn);
+        if (st.checked && !st.ok && !spec.once) {
           const askBtn = h('button', 'u-qbtn ask', '請 Claude 解說這題');
           askBtn.type = 'button';
           askBtn.addEventListener('click', () => emitAsk([q.id]));
@@ -2057,7 +2063,7 @@
           act.appendChild(nextBtn);
         }
       }
-      card.appendChild(act);
+      if (act.childElementCount) card.appendChild(act);
 
       if (st.checked && q.explanation) {
         card.appendChild(h('div', `u-qexp${st.ok ? '' : ' bad'}`, `<b>${st.ok ? '答對了' : '再看一眼'}</b>${md(q.explanation)}`));

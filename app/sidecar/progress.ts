@@ -20,7 +20,7 @@ export function lessonProgress(rec: LessonRecord) {
       if (!saved) return;
       w.quiz.questions.forEach((q) => {
         const e = saved[q.id];
-        const line = attemptLine(q, e);
+        const line = attemptLine(q, e, rec.review?.[`${c}-${v}`]?.[q.id]);
         if (!e || !line) return;
         if (e.checked) { checked++; if (e.ok) right++; }
         else if (e.graded) toGrade++;
@@ -64,7 +64,7 @@ export function progressReport(current: LessonRecord | undefined, others: Lesson
       out.otherLessons = others.slice(0, limit).map((r) => {
         const p = lessonProgress(r);
         // the questions they got wrong matter most when looking back; keep a few of each lesson
-        const missed = p.answers.filter((a) => a.includes('：答錯')).slice(0, 6);
+        const missed = p.answers.filter((a) => a.includes('：答錯') || a.endsWith('最近一次答錯')).slice(0, 6);
         return { title: p.title, asked: p.asked, started: p.started, ...(p.subject ? { subject: p.subject } : {}), chapters: p.chapters, questions: p.questions, ...(missed.length ? { missed } : {}) };
       });
       if (others.length > limit) out.olderLessons = others.length - limit;

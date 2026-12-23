@@ -149,6 +149,8 @@ export interface QuizQuestion {
 export interface QuizSpec {
   title?: string;
   questions: QuizQuestion[];
+  /** set by the review, never written by Claude: each question is answered once, with nothing after it */
+  once?: boolean;
 }
 export const KIT_KINDS = ['chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz'] as const;
 export type KitKind = typeof KIT_KINDS[number];
@@ -299,6 +301,20 @@ export interface QuizEntry {
 /** Saved quiz attempts per scene key (`chapter-version`), keyed by question id. */
 export type QuizState = Record<string, Record<string, QuizEntry>>;
 
+/** How the last review of one question went (see review.ts). */
+export interface ReviewEntry {
+  /** when it was last reviewed (ms) */
+  at: number;
+  /** how many times in a row it was remembered: the interval it is waiting out */
+  box: number;
+  /** remembered on the last review */
+  ok: boolean;
+  /** how many times it was reviewed */
+  count: number;
+}
+/** Reviews filed like QuizState: per scene key, by question id. */
+export type ReviewState = Record<string, Record<string, ReviewEntry>>;
+
 /** A user-created folder for organizing lessons in the sidebar. */
 export interface Folder {
   id: string;
@@ -392,6 +408,8 @@ export interface LessonRecord {
   profile?: LearnerProfile;
   /** persisted quiz answers per scene key (`chapter-version`) */
   quiz?: QuizState;
+  /** when each answered question was last reviewed, filed like `quiz` */
+  review?: ReviewState;
   /** user folder id for sidebar organization */
   folderId?: string;
   /** pinned to top of sidebar */

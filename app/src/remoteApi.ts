@@ -143,6 +143,8 @@ export function httpApi(): Api {
     getLesson: (id) => call('get_lesson', { id }),
     setProgress: (id, step) => call('set_progress', { id, step }),
     saveQuiz: (id, sceneKey, state) => call('save_quiz', { id, sceneKey, state }),
+    reviewLessons: () => call('review_lessons'),
+    saveReview: (id, sceneKey, questionId, entry) => call('save_review', { id, sceneKey, questionId, entry }),
     updateLessonMeta: (id, patch) => call('update_lesson_meta', { id, pinned: patch.pinned, folderId: patch.folderId, title: patch.title }),
     listFolders: () => call('list_folders'),
     createFolder: (name) => call('create_folder', { name }),

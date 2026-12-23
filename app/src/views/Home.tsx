@@ -6,6 +6,7 @@ import { GenPicker } from '../components/GenPicker';
 import { RefChip } from '../components/RefChips';
 import { Icon, subjectIcon } from '../icons';
 import type { LessonMeta } from '../lesson';
+import { dueItems } from '../review';
 import type { Settings } from '../settings';
 
 const TRY_SETS = [
@@ -18,17 +19,36 @@ const REF_TRY = ['這個專案的架構長怎樣？', '從啟動到畫面出來�
 /** With an image/screenshot attached. */
 const IMG_TRY = ['一步步教我解這張圖裡的題目', '解釋這張圖在講什麼觀念', '整理這張圖的重點並出題考我'];
 
+/** How many questions are due for review; counted again when the window comes back, as days pass. */
+function useDueCount(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let dead = false;
+    const count = () => {
+      if (document.visibilityState === 'hidden') return;
+      api.reviewLessons().then((rs) => { if (!dead) setN(dueItems(rs, Date.now()).length); }, (e) => console.error('count due reviews failed', e));
+    };
+    count();
+    document.addEventListener('visibilitychange', count);
+    addEventListener('focus', count);
+    return () => { dead = true; document.removeEventListener('visibilitychange', count); removeEventListener('focus', count); };
+  }, []);
+  return n;
+}
+
 const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
 const RELEASES = 'https://github.com/tavricccc/unfold/releases/latest';
 
-export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, onSamples }: {
+export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, onSamples, onReview }: {
   lessons: LessonMeta[]; settings: Settings; update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string }; onRecheck: () => void;
   /** adds the lessons that ship with the app and opens the first (desktop only) */
   onSamples?: () => void;
+  onReview: () => void;
   /** refs: folders, files or pasted images attached to the new lesson */
   onAsk: (q: string, refs?: string[]) => void; open: (id: string) => void; onError: (msg: string) => void;
 }) {
+  const due = useDueCount();
   const [setIdx, setSetIdx] = useState(0);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -167,6 +187,13 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               <span className="ic"><Icon.book /></span>
               <span><b>第一次用？先看五堂做好的範例課</b><br /><span>導數、畢氏定理、泡泡排序、二分搜尋和一份隨堂測驗，不用等生成</span></span>
               <span className="go">打開<Icon.right /></span>
+            </button>
+          )}
+          {due > 0 && (
+            <button type="button" className="sample-card" onClick={onReview}>
+              <span className="ic"><Icon.restart /></span>
+              <b>有 {due} 題該複習了</b>
+              <span className="go">開始<Icon.right /></span>
             </button>
           )}
           {recent.length > 0 && (
