@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "dev:demo": "vite --mode demo",
     "build:demo": "tsc --noEmit && vite build --mode demo --base ./ --outDir dist-demo",
+    "build:contest": "tauri build --config src-tauri/tauri.contest.json",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "check": "bun tests/expr.check.ts && bun tests/partial.check.ts && bun tests/kit.check.ts && bun tests/sketch.check.ts && bun tests/refs.check.ts && bun tests/scenes.check.ts && bun tests/rich.check.ts && bun tests/tools.check.ts && bun tests/samples.check.ts && bun tests/review.check.ts",

@@ -42,14 +42,14 @@ function useDueCount(): number {
 const MODELS_SHOWN = 3;
 
 /** The retellings the learner kept, across every lesson. */
-function Models({ open }: { open: (id: string, retell: string) => void }) {
+function Models({ open, lessons }: { open: (id: string, retell: string) => void; /** how many there are: a change means models may have come or gone */ lessons: number }) {
   const [list, setList] = useState<MentalModel[]>([]);
   const [all, setAll] = useState(false);
   useEffect(() => {
     let dead = false;
     api.listModels().then((m) => { if (!dead) setList(m); }, (e) => console.error('list mental models failed', e));
     return () => { dead = true; };
-  }, []);
+  }, [lessons]);
   if (!list.length) return null;
   const rest = list.length - MODELS_SHOWN;
   return (
@@ -152,7 +152,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           <h1>今天想<em>弄懂</em>什麼？</h1>
           <p className="lead">問一個問題、貼一張截圖或丟進檔案，它會一步一步展開成一堂可以動手玩的課。</p>
           {demoMode && (
-            <div className="setup demo">
+            <div className="setup">
               <div className="setup-t"><span>{DEMO_NOTE}</span></div>
               <div className="setup-act">
                 <button type="button" className="btn" onClick={() => api.openLink(RELEASES)}>下載 Unfold<Icon.out /></button>
@@ -160,9 +160,9 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
             </div>
           )}
           {!claude.ok && (
-            <div className="setup" role="alert">
+            <div className="setup" role="status">
               <div className="setup-t">
-                <b>先裝好 Claude Code</b>
+                <b>要問自己的問題，先裝好 Claude Code</b>
                 <span>在 PowerShell 執行下面這行，裝好後跑一次 <code>claude</code> 登入（需要 Claude 付費方案或 API 帳號）</span>
                 <code className="setup-cmd">{INSTALL}</code>
                 {onSamples && <span>還沒裝好也沒關係，可以先看做好的範例課程。</span>}
@@ -263,7 +263,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               </div>
             </div>
           )}
-          <Models open={open} />
+          <Models lessons={lessons.length} open={open} />
         </div>
       </section>
     </main>

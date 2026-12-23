@@ -16,6 +16,9 @@ import { SettingsView } from './views/SettingsView';
 
 export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number; retell?: string } | { name: 'review' } | { name: 'settings' };
 
+/** Set in localStorage once the contest build has put its samples in. */
+const SEEDED = 'unfold.seeded';
+
 /** A phone-sized screen: the sidebar becomes a drawer over the page. */
 const COMPACT = '(max-width: 760px)';
 function useCompact() {
@@ -81,6 +84,20 @@ export default function App() {
     }
   }, [refresh, notify, setView]);
 
+  // the contest build opens with the samples already in an empty library; once, so deleted ones stay deleted
+  const seedSamples = useCallback(async () => {
+    if (!inTauri || import.meta.env.VITE_UNFOLD_SEED !== '1' || localStorage.getItem(SEEDED)) return;
+    try {
+      if ((await api.listLessons()).length === 0) {
+        await (await import('./samples')).addSamples();
+        refresh();
+      }
+      localStorage.setItem(SEEDED, '1');
+    } catch (e) {
+      notify(`沒辦法加入範例課程：${e}`, 'err');
+    }
+  }, [refresh, notify]);
+
   const checkClaude = useCallback(async () => {
     try {
       const v = await api.claudeStatus();
@@ -92,9 +109,10 @@ export default function App() {
 
   useEffect(() => {
     refresh();
+    seedSamples();
     checkClaude();
     return api.onLessonEvent((e) => { if (e.type !== 'status' && e.type !== 'settings') refresh(); });
-  }, [refresh, checkClaude]);
+  }, [refresh, seedSamples, checkClaude]);
 
   useEffect(() => {
     api.checkUpdate().then((u) => {
