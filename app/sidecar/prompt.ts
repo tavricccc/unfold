@@ -201,7 +201,7 @@ const STEP = {
     text: { type: 'string', description: 'the tutor\'s narration for this beat (clear, natural; use **double asterisks** sparingly for key terms or takeaways)' },
     scene: { ...WIDGET, description: 'opens a new scene at this step: the visual this step and the following ones play on. Required on a chapter\'s first step; do not combine with reuseScene' },
     reuseScene: { type: 'integer', minimum: 0, description: 're-opens an earlier scene of this chapter by 0-based scene index (e.g. 0 to return to the opening passage after a quiz) without rewriting its visual; do not combine with scene' },
-    task: { type: 'string', description: 'one sentence on what to look at or try now; give when opening or reusing a scene, or when what to do changes' },
+    task: { type: 'string', description: 'one sentence on what to look at or try now; give when opening or reusing a scene, and again on every step that moves the eye somewhere else' },
     board: BOARD,
     pass: { type: 'integer', minimum: 0, description: 'bubble-sort only: full passes completed when this step is shown' },
     set: {
@@ -333,7 +333,7 @@ The learner explains a chapter in their own words, and you show them the model i
 - Step 0 always opens a "scene". Later steps play on it until a step opens a new "scene" OR re-opens an earlier scene of this chapter with \`reuseScene\` (0-based scene index, e.g. \`reuseScene: 0\` to return to the opening passage after a quiz without duplicating it). Never set both \`scene\` and \`reuseScene\` on the same step.
 - Each scene (including a reused one) numbers its own steps from 0 for \`U.onStep\`, \`set\`, \`pass\`, \`reveal\` and \`focus\`. Every id a step names must exist in its current scene.
 - Opening a new scene replaces what is on stage, except that a "quiz" scene following a "passage" in the same chapter shows the clean, unannotated passage beside it for reference.
-- Write fields in schema order (step text, then scene, then the rest) so steps stream cleanly. Give "task" whenever opening or reusing a scene (and later if what to do changes).
+- Write fields in schema order (step text, then scene, then the rest) so steps stream cleanly. Give "task" whenever opening or reusing a scene. It stays above the visual until a later step gives its own, so give a new one on every step that adds or points at something else: "compare the four notches" is wrong once the step is about antibodies.
 
 # Board & Math
 - "board" sits above the visual for multi-line algebra or derivations (\`lines\`, building to the final result) or up to 4 large key quantities (\`values\`, label + value with unit). Never repeat numbers already shown on the visual, plot readouts or code variables. A board persists across steps of the same scene until replaced or cleared with \`{}\`.

@@ -1,7 +1,7 @@
 // Scenes, boards and live playback: how chapters read stored lessons, old and new, and how many
 // streamed steps may play.
 import { chaptersOf, readingOf, sceneAt, sceneOf, suggestionsFor } from '../src/chapters.ts';
-import { playableSteps, sceneProblems } from '../sidecar/check.ts';
+import { playableSteps, realBreaks, sceneProblems } from '../sidecar/check.ts';
 import { parsePartial } from '../sidecar/partial.ts';
 import type { LessonMeta, LessonRecord, Step, Widget } from '../src/lesson.ts';
 
@@ -9,6 +9,8 @@ let bad = 0;
 const eq = (what: string, got: unknown, want: unknown) => {
   if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); }
 };
+
+eq('escaped breaks in prose', realBreaks({ steps: [{ text: '甲\\n\\nB $a \\neq b$\\n乙 `"\\n"`' }], svg: '\\n\\n' }), { steps: [{ text: '甲\n\nB $a \\neq b$\n乙 `"\\n"`' }], svg: '\\n\\n' });
 
 const html = (n: string): Widget => ({ kind: 'html', html: `<script>U.onStep(() => {}) /* ${n} */</script>` });
 const points: Widget = { kind: 'points', points: { items: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }] } };

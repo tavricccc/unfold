@@ -371,3 +371,15 @@ export function sceneProblems(steps: Step[], base?: { widget: Widget; steps: Ste
 /** Problems with a whole chapter, saved before scenes existed (one widget) or after. */
 export const lessonProblems = (L: Lesson): string[] =>
   L.widget && !L.steps[0]?.scene ? problems(L.widget, L.steps) : sceneProblems(L.steps);
+
+const PROSE = new Set(['text', 'explanation', 'hint', 'prompt', 'task']);
+/**
+ * Line breaks Claude escaped twice, which would show as a backslash and an n in the prose, made real
+ * ones: only two in a row, or one before a Chinese character, so TeX (\neq) and code ("\n") stay as they are.
+ */
+export function realBreaks<T>(v: T, key = ''): T {
+  if (typeof v === 'string') return (PROSE.has(key) ? v.replace(/(?:\\n){2,}|\\n(?=\p{Script=Han})/gu, (m) => '\n'.repeat(m.length / 2)) : v) as T;
+  if (Array.isArray(v)) return v.map((x) => realBreaks(x, key)) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, realBreaks(x, k)])) as T;
+  return v;
+}

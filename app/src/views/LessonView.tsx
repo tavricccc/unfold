@@ -511,7 +511,7 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
         <RetellView
           ch={chs[told]} tries={(rec.retells ?? []).filter((r) => r.part === telling)} pending={beside?.retell === telling ? beside : undefined}
           status={status} busy={writing} foot={foot}
-          onSend={(said) => tellBack(told, telling!, said)} onStop={stop} onDismiss={dismissPending}
+          onSend={demoMode ? undefined : (said) => tellBack(told, telling!, said)} onStop={stop} onDismiss={dismissPending}
           onKeep={(r, kept) => api.keepRetell(id, r, kept).then(load, (e) => reportErr(`沒辦法收藏：${e}`))}
           onDelete={(r) => api.deleteRetell(id, r).then(load, (e) => reportErr(`沒辦法刪除：${e}`))}
           onFollow={(q) => { setTelling(null); follow(q, told); }}
@@ -520,7 +520,8 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
       </main>
     );
   }
-  const canTell = !demoMode && !ch.live;
+  // the demo cannot ask, but shows the retellings its lessons came with
+  const canTell = demoMode ? !!rec.retells?.some((r) => r.part === ch.part) : !ch.live;
   const tell = () => { closeNote(); setStageExpanded(false); setTelling(ch.part); };
 
   const openNarrMenu = (e: ReactMouseEvent, item?: Item) => {
@@ -528,13 +529,13 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
     const items: MenuItem[] = [];
     if (sel) {
       items.push(
-        { label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(sel) },
+        ...(demoMode ? [] : [{ label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(sel) }]),
         { label: '複製選取文字', icon: <Icon.copy />, kbd: 'Ctrl C', onClick: () => { navigator.clipboard.writeText(sel).catch(() => {}); } },
         { type: 'sep' },
       );
     } else if (item) {
       items.push(
-        { label: '引用這段來追問', icon: <Icon.quote />, onClick: () => askWithQuote(stripRich(item.text)) },
+        ...(demoMode ? [] : [{ label: '引用這段來追問', icon: <Icon.quote />, onClick: () => askWithQuote(stripRich(item.text)) }]),
         { label: '複製這段文字', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(stripRich(item.text)).catch(() => {}); } },
         { type: 'sep' },
       );
@@ -543,8 +544,9 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
       { label: '上一步', icon: <Icon.left />, kbd: '←', disabled: step === 0, onClick: prev },
       { label: '下一步', icon: <Icon.right />, kbd: '→', disabled: !after, onClick: next },
       { type: 'sep' },
-      { label: '重新生成這一章', icon: <Icon.retry />, disabled: writing || !!ch.live, onClick: () => regenerate(cur.chapter) },
+      ...(demoMode ? [] : [{ label: '重新生成這一章', icon: <Icon.retry />, disabled: writing || !!ch.live, onClick: () => regenerate(cur.chapter) }]),
     );
+    if (demoMode) { ctx.open(e, items); return; }
     if (item && item.part > 0 && !writing) {
       items.push({ label: '刪除此追問回覆', icon: <Icon.undo />, danger: true, onClick: () => removePart(item.part) });
     } else if (lastPartIdx > 0 && !writing) {
@@ -557,7 +559,7 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
     const items: MenuItem[] = [];
     if (selection) {
       items.push(
-        { label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(selection) },
+        ...(demoMode ? [] : [{ label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(selection) }]),
         { label: '複製選取文字', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(selection).catch(() => {}); } },
         { type: 'sep' },
       );
@@ -611,8 +613,8 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
               <Title
                 key={cur.chapter} ch={ch} onRename={rename}
                 onTell={canTell ? tell : undefined}
-                onRegenerate={!writing && !ch.live ? () => regenerate(cur.chapter) : undefined}
-                onDelete={!writing && !ch.live && ch.part > 0 && !ch.planned ? () => removePart(ch.part) : undefined}
+                onRegenerate={!demoMode && !writing && !ch.live ? () => regenerate(cur.chapter) : undefined}
+                onDelete={!demoMode && !writing && !ch.live && ch.part > 0 && !ch.planned ? () => removePart(ch.part) : undefined}
               />
               {replacingThis && pend && (
                 pend.status === 'generating' ? (

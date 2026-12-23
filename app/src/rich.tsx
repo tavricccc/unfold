@@ -128,10 +128,16 @@ export function parseRich(text: string): RichToken[] {
   return out;
 }
 
+/** List lines get a real bullet, as long as the dash it stands for so notes keep their place. */
+const bullets = (text: string) => text.replace(/(^|\n)- /g, '$1• ');
+/** A blank line between paragraphs is drawn as a small gap; the text keeps its own characters, which notes count. */
+const paragraphs = (text: string, key: string): ReactNode =>
+  /\n\s*\n/.test(text) ? bullets(text).split(/(\n\s*\n)/).map((s, i) => (i % 2 ? <span key={`${key}-${i}`} className="gap">{s}</span> : s)) : bullets(text);
+
 function renderTokens(tokens: RichToken[], prefix: string): ReactNode[] {
   return tokens.map((tok, idx) => {
     const key = `${prefix}${idx}`;
-    if (tok.type === 'text') return tok.text;
+    if (tok.type === 'text') return paragraphs(tok.text, key);
     if (tok.type === 'code') return <code key={key} className="ic">{tok.text}</code>;
     if (tok.type === 'bold') return <b key={key}>{renderTokens(tok.children, `${key}-`)}</b>;
     if (tok.type === 'italic') return <em key={key}>{renderTokens(tok.children, `${key}-`)}</em>;

@@ -326,7 +326,7 @@
   .u-tl .axis{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--line);border-radius:2px}
   .u-axis-fill{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--acc);border-radius:2px;transition:left .48s cubic-bezier(.2,.7,.2,1),width .48s cubic-bezier(.2,.7,.2,1),opacity .35s ease;pointer-events:none}
   .u-span{position:absolute;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--acc-soft)}
-  .u-span em{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--fg-2);white-space:nowrap}
+  .u-span em{position:absolute;left:50%;top:12px;z-index:3;padding:0 6px;border-radius:4px;background:var(--bg);transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--fg-2);white-space:nowrap}
   .u-span.u-focus{background:var(--acc)}
   .u-ev{position:absolute;width:0;top:50%;z-index:2}
   .u-ev.u-focus{z-index:5}
@@ -435,12 +435,12 @@
   .u-quiz{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto;scrollbar-width:thin}
   .u-quiz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:stretch;overflow:hidden}
   .u-quiz.split.collapsed{display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto}
-  .u-qref{display:flex;flex-direction:column;min-height:0;border-radius:var(--u-r);background:var(--raise,var(--bg));box-shadow:0 0 0 1px var(--line);overflow:hidden}
+  .u-qref{align-self:center;max-height:100%;display:flex;flex-direction:column;min-height:0;border-radius:var(--u-r);background:var(--raise,var(--bg));box-shadow:0 0 0 1px var(--line);overflow:hidden}
   .u-qref-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--fg-3);flex:none}
   .u-qref-hd b{font-weight:600;color:var(--fg-2)}
   .u-qref-tog{font:inherit;font-size:12px;color:var(--fg-2);background:var(--sub);border:0;border-radius:999px;padding:3px 10px;cursor:pointer;transition:background-color .15s,color .15s}
   .u-qref-tog:hover{background:var(--hover);color:var(--fg)}
-  .u-qref-body{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:14px 16px;font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 0.96);line-height:1.82;color:var(--fg);text-align:left;text-wrap:pretty}
+  .u-qref-body{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:14px 16px;font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 0.96);line-height:1.82;color:var(--fg);text-align:left;text-wrap:pretty}
   .u-qref-body p{margin:0 0 .85em}
   .u-qref-body p:last-child{margin-bottom:0}
   .u-qref-body p.u-ps-hd{font-size:1.1em;font-weight:600;line-height:1.45;margin-bottom:.7em}
@@ -1420,10 +1420,11 @@
       box.innerHTML = '<div class="axis"></div><div class="u-axis-fill"></div>';
       const fill = box.querySelector('.u-axis-fill');
       const reg = {};
-      const n = evs.length, pad = Math.min(90, W / (n * 2));
+      const n = evs.length;
+      // the widest cards that leave a gap between neighbours on the same side, with the end cards inside the frame
+      const cardW = Math.min(176, Math.max(96, (2 * W - 12 * (n - 1)) / (n + 1))), pad = cardW / 2;
       const nums = evs.map((e) => (typeof e.at === 'number' ? e.at : null));
       const even = (k) => (n === 1 ? 0.5 : k / (n - 1));
-      const cardW = Math.min(176, Math.max(96, ((W - 2 * pad) / Math.max(1, n - 1)) * 2 - 16));
       let scaled = nums.every((v) => v != null) && n > 1 && nums[n - 1] > nums[0];
       if (scaled) for (let k = 2; k < n; k++) if (((nums[k] - nums[k - 2]) / (nums[n - 1] - nums[0])) * (W - 2 * pad) < cardW + 8) scaled = false;
       const xOf = (k) => pad + (scaled ? (nums[k] - nums[0]) / (nums[n - 1] - nums[0]) : even(k)) * (W - 2 * pad);

@@ -34,7 +34,7 @@ import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } f
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { CALC_HELP, calculate } from './calc.ts';
-import { playableSteps, sceneProblems, sketchProblems } from './check.ts';
+import { playableSteps, realBreaks, sceneProblems, sketchProblems } from './check.ts';
 import { PROGRESS_HELP, pastLessons, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial } from './partial.ts';
@@ -485,7 +485,7 @@ async function main() {
             input: u.input_tokens ?? 0, output: u.output_tokens ?? 0,
             cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
           };
-          return { answer: m.structured_output as Answer, cost };
+          return { answer: realBreaks(m.structured_output) as Answer, cost };
         }
         throw new Error(`generation failed: ${m.subtype}${m.errors ? ' ' + JSON.stringify(m.errors) : ''}`);
       }

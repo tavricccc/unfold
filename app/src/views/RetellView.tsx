@@ -19,7 +19,8 @@ export function RetellView({ ch, tries, pending, status, busy, foot, onSend, onS
   status: string;
   busy: boolean;
   foot: ReactNode;
-  onSend: (said: string) => void;
+  /** missing where nothing can be asked (the demo): the retellings are only shown */
+  onSend?: (said: string) => void;
   onStop: () => void;
   onDismiss: () => void;
   onKeep: (id: string, kept: boolean) => void;
@@ -61,7 +62,7 @@ export function RetellView({ ch, tries, pending, status, busy, foot, onSend, onS
                 : (
                   <div className="perr">
                     <span>{pending.error}</span>
-                    <button type="button" className="btn" onClick={() => onSend(pending.question)}><Icon.retry />再試一次</button>
+                    <button type="button" className="btn" onClick={() => onSend?.(pending.question)}><Icon.retry />再試一次</button>
                     <button type="button" className="go muted" onClick={onDismiss}>關閉</button>
                   </div>
                 )}
@@ -83,20 +84,20 @@ export function RetellView({ ch, tries, pending, status, busy, foot, onSend, onS
                 <button type="button" className={`btn${r.kept ? ' on' : ''}`} aria-pressed={!!r.kept} onClick={() => onKeep(r.id, !r.kept)}>
                   {r.kept ? <Icon.check /> : <Icon.pin />}{r.kept ? '已收進思維模型' : '收進思維模型'}
                 </button>
-                {n === 0 && r.sketches.length > 1 && <button type="button" className="btn" disabled={busy} onClick={() => setAgain((k) => k + 1)}><Icon.speak />再講一次</button>}
-                <button type="button" className="ren danger" onClick={() => onDelete(r.id)} aria-label="刪除這次複述" title="刪除"><Icon.trash /></button>
+                {onSend && n === 0 && r.sketches.length > 1 && <button type="button" className="btn" disabled={busy} onClick={() => setAgain((k) => k + 1)}><Icon.speak />再講一次</button>}
+                {onSend && <button type="button" className="ren danger" onClick={() => onDelete(r.id)} aria-label="刪除這次複述" title="刪除"><Icon.trash /></button>}
               </div>
-              {n === 0 && !!r.suggestions?.length && !busy && (
+              {onSend && n === 0 && !!r.suggestions?.length && !busy && (
                 <div className="sugg">{r.suggestions.map(stripRich).map((s) => <button key={s} type="button" className="sg" onClick={() => onFollow(s)}>{s}</button>)}</div>
               )}
             </article>
           ))}
         </div>
       </div>
-      <Composer
+      {onSend && <Composer
         busy={busy} status={status} onSubmit={onSend} onStop={onStop} autoFocus focusSignal={again} foot={foot}
         placeholder="它在解釋什麼？怎麼運作的？"
-      />
+      />}
     </>
   );
 }
