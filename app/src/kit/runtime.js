@@ -205,6 +205,9 @@
   .u-sk .u-off{opacity:0;visibility:hidden;transition:none}
   .u-sk text:not([fill]){fill:var(--fg)}
   .u-sk .bare{fill:none;stroke:var(--fg-3);stroke-width:1.6}
+  .u-sk .bare.hot{stroke:var(--acc)}
+  .u-sk .bare.wrong{stroke:var(--u-bad)}
+  .u-sk .bare.missing{stroke:var(--fg-4);stroke-dasharray:6 5}
   .u-sk .card{fill:var(--raise,var(--bg));stroke:var(--line-2,var(--line));stroke-width:1.3}
   .u-sk .soft{fill:var(--sub);stroke:none}
   .u-sk .line{fill:none;stroke:var(--fg-3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -220,6 +223,7 @@
   .u-sk .card.wrong,.u-sk .line.wrong{stroke:var(--u-bad);stroke-width:1.8}
   .u-sk .card.wrong{fill:color-mix(in srgb,var(--u-bad) 9%,var(--raise,var(--bg)))}
   .u-sk .solid.wrong{fill:var(--u-bad)}
+  .u-sk .solid.missing{fill:var(--fg-4)}
   .u-sk .card.missing{fill:none;stroke:var(--fg-4);stroke-width:1.5;stroke-dasharray:6 5}
   .u-sk .line.missing{stroke:var(--fg-4);stroke-dasharray:6 5}
   .u-sk text.term{font-weight:600}
@@ -2155,9 +2159,10 @@
     const p = (a, b) => `${tip.x + ux * a - uy * b} ${tip.y + uy * a + ux * b}`;
     const head = document.createElementNS(NS, 'path');
     head.setAttribute('d', `M${p(2, 0)}L${p(-s, s * 0.52)}L${p(-s, -s * 0.52)}z`);
-    head.setAttribute('class', `solid${['hot', 'wrong'].filter((c) => line.classList.contains(c)).map((c) => ` ${c}`).join('')}`);
+    head.setAttribute('class', `solid${['hot', 'wrong', 'missing'].filter((c) => line.classList.contains(c)).map((c) => ` ${c}`).join('')}`);
     for (const k of ['data-step', 'transform']) if (line.hasAttribute(k)) head.setAttribute(k, line.getAttribute(k));
     line.after(head);
+    return head;
   }
   function sketch(root, spec, steps) {
     if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
@@ -2170,16 +2175,22 @@
     svg.setAttribute('role', 'img');
     if (spec.alt) svg.setAttribute('aria-label', spec.alt);
     svg.querySelectorAll('rect,circle,ellipse,polygon,path,line,polyline').forEach((n) => {
-      if (!['class', 'fill', 'stroke', 'style'].some((k) => n.closest(`[${k}]:not(svg)`))) n.setAttribute('class', 'bare');
+      // a shape nothing styles would be invisible: it gets a plain outline
+      const styled = n.closest('.card,.soft,.line,.solid,[fill]:not(svg),[stroke]:not(svg),[style]:not(svg)');
+      if (!styled || !svg.contains(styled)) n.classList.add('bare');
     });
     svg.querySelectorAll('[data-icon]').forEach((g) => {
       const num = (k, d) => Number(g.getAttribute(k) || d);
       U.icon(g, g.getAttribute('data-icon'), num('data-x', 0), num('data-y', 0), num('data-size', 28), { color: g.classList.contains('hot') ? 'var(--acc)' : 'var(--fg-2)' });
     });
+    const reg = {};
     svg.querySelectorAll('.arrow,.arrows').forEach((n) => {
       if (!n.getTotalLength) return;
-      arrowhead(n, false);
-      if (n.classList.contains('arrows')) arrowhead(n, true);
+      // a head dims and lights up with its line
+      for (const atStart of n.classList.contains('arrows') ? [false, true] : [false]) {
+        const head = arrowhead(n, atStart);
+        if (head && n.id) put(reg, n.id, head);
+      }
     });
     // nothing is ever cut off: the view grows to hold what was drawn past its edge
     const vb = svg.viewBox.baseVal, box = svg.getBBox(), m = 6;
@@ -2189,7 +2200,6 @@
       svg.setAttribute('viewBox', `${x} ${y} ${r - x} ${b - y}`);
       svg.style.maxWidth = `${(r - x) * 1.6}px`; svg.style.margin = '0 auto';
     }
-    const reg = {};
     svg.querySelectorAll('[id]').forEach((n) => { put(reg, n.id, n); });
     missing(reg, steps);
     const focusStep = stepper(reg, steps);

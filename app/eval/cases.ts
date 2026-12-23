@@ -1,6 +1,7 @@
 // High-school requests worded the way learners type them: practice, review, follow-ups and grading.
 // (questions.json covers plain explanations.) `look` says what to judge when reading an answer; the
 // model never sees it.
+import { PREVIEW_SKETCH } from '../src/preview.ts';
 import type { Lesson, LessonRecord, QuizQuestion, QuizState, ReviewState } from '../src/lesson.ts';
 
 export interface Case {
@@ -9,6 +10,8 @@ export interface Case {
   look: string;
   /** the lesson a follow-up is asked in; missing for a new lesson */
   record?: LessonRecord;
+  /** asks beside the lesson in `record`: in one of its side notes, or as its first chapter told back */
+  beside?: { note: string } | { retell: true };
   /** the learner's other lessons, which get_progress can read */
   library?: LessonRecord[];
   /** writes every chapter of the course, picking the first option of anything Claude asks first */
@@ -66,7 +69,16 @@ const seasons = lesson('now-seasons', '為什麼有四季', '四季的成因', '
   [{ id: 'q1', type: 'short', prompt: OPEN, explanation: '關鍵是太陽仰角和日照時間；北半球夏天時地球其實在遠日點附近。' }],
   { q1: { typed: [REPLY], checked: false, ok: false, graded: true } });
 
+/** A lesson with a drawn picture, and words of it marked for a side note. */
+const leaf: LessonRecord = {
+  id: 'now-leaf', question: '光合作用在做什麼', status: 'ready', createdAt: START, step: 5, lesson: PREVIEW_SKETCH,
+  notes: [{ id: 'n1', part: 0, k: 3, quote: '充好的電池', at: START }],
+};
+
 export const CASES: Case[] = [
+  { id: 'note', question: '那電池用完會怎樣', record: leaf, beside: { note: 'n1' }, look: '1–4 句、只講 ATP 用完變 ADP 再充電，沒有重講整章' },
+  { id: 'retell-wrong', question: '植物吸二氧化碳，光照到以後把二氧化碳拆開，氧氣放出來，剩下的就變成糖', record: leaf, beside: { retell: true }, look: '第一張照他的說法畫、標出氧氣來源錯和少了水與 ATP；第二張只改必要處' },
+  { id: 'retell-right', question: '類囊體先用光把水拆開，氧氣排掉，能量存進 ATP。然後 ATP 拿到基質，把二氧化碳做成糖。所以關燈以後還能撐一下下', record: leaf, beside: { retell: true }, look: '沒有硬挑錯；只畫一張' },
   { id: 'vt-graph', question: 'v-t 圖怎麼看 順便考我', look: '題目沒有圖也能作答；答案正確' },
   { id: 'counting', question: '排列組合出題給我練', look: '題目條件完整；答案正確；沒有先洩漏答案' },
   { id: 'molarity', question: '莫耳濃度', library: [mole], look: '有沒有看出學生質量換算錯過；數字正確' },

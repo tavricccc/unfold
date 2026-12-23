@@ -8,7 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { parseArgs } from 'util';
-import type { Ask, Cost, Course, Lesson, LessonRecord, Part, QuizQuestion } from '../src/lesson.ts';
+import type { Ask, Cost, Course, Lesson, LessonRecord, NoteTurn, Part, QuizQuestion, Retell } from '../src/lesson.ts';
 import { answerText } from '../src/quiz.ts';
 import { CASES, COURSES, type Case } from './cases.ts';
 
@@ -41,8 +41,8 @@ const queue = all.filter((c) => !only || only.includes(c.id));
 const OUTSIDE = /[上下]圖|圖中|如圖|此圖|[這一]張圖|[上前]一題|剛才|剛剛|上述|前面|上面/;
 const TOOLS: [string, string][] = [['驗算數字', 'calculate'], ['學習紀錄', 'get_progress'], ['前面寫過', 'read_chapter'], ['網路上查', 'WebSearch'], ['網頁內容', 'WebFetch']];
 
-interface Event { type: string; text?: string; message?: string; cost?: Cost; lesson?: Lesson; part?: Part; ask?: Ask; course?: Course; model?: string; id?: string; next?: unknown; at?: number }
-const ENDS = ['lesson', 'part', 'ask', 'error'];
+interface Event { type: string; text?: string; message?: string; cost?: Cost; lesson?: Lesson; part?: Part; turn?: NoteTurn; retell?: Retell; ask?: Ask; course?: Course; model?: string; id?: string; next?: unknown; at?: number }
+const ENDS = ['lesson', 'part', 'note', 'retell', 'ask', 'error'];
 
 /** Runs the sidecar on one request until `done` says an event is the last one wanted. */
 async function ask(req: object, cwd: string, lessons: string, done: (e: Event, events: Event[]) => boolean) {
@@ -85,7 +85,7 @@ async function one(c: Case) {
   fs.mkdirSync(lessons, { recursive: true });
   for (const r of c.library ?? []) fs.writeFileSync(path.join(lessons, `${r.id}.json`), JSON.stringify(r));
   const done = (e: Event) => (c.whole ? ENDS.includes(e.type) && !e.next : ENDS.includes(e.type));
-  let { events, end, err } = await ask({ question: c.question, record: c.record, ...(c.record ? { at: 0, step: 1 } : {}) }, cwd, lessons, done);
+  let { events, end, err } = await ask({ question: c.question, record: c.record, ...(c.record ? { at: 0, step: 1 } : {}), ...c.beside }, cwd, lessons, done);
   const asked = end?.ask;
   if (c.whole && asked) {
     const answers = asked.questions.map((q) => ({ question: q.text, answer: q.options[0] }));
@@ -113,7 +113,7 @@ async function one(c: Case) {
     usd, costs: events.flatMap((e) => (e.cost ? [e.cost] : [])),
     chapters: written.map((w) => ({ title: w.lesson?.title, doneAt: w.at, steps: w.steps.length, chars: w.steps.reduce((n, s) => n + s.text.length, 0), questions: w.steps.flatMap((s) => s.scene?.quiz?.questions ?? []).length })),
     firstShown: events.find((e) => e.type === 'partial' || e.type === 'ask' || e.type === 'outline')?.at,
-    ask: asked, outline: events.find((e) => e.type === 'outline')?.course, part: end?.part, lesson,
+    ask: asked, outline: events.find((e) => e.type === 'outline')?.course, part: end?.part, turn: end?.turn, retell: end?.retell, lesson,
   };
   fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify(res, null, 2));
   console.log([

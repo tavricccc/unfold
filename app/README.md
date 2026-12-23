@@ -32,7 +32,7 @@ bun run tauri build
 
 ## 架構
 
-- `sidecar/agent.ts`：從 stdin 讀一個問題，以 NDJSON 輸出事件（`status`、`session`、`partial`、`lesson` / `part`、`error`）。它用自訂系統提示呼叫 Agent SDK，所有回答共用一個 JSON schema（`sidecar/prompt.ts`），並提供幾個工具：`read_chapter` 讀取某一章目前的樣子（步驟和編輯後的視覺）、`calculate` 驗算數字（`sidecar/calc.ts`，用 `expr.ts` 的解析器）、`get_progress` 讀這堂課或整個課程庫的作答紀錄（`sidecar/progress.ts`，只讀；課程資料夾由 app 以 `UNFOLD_LESSONS_DIR` 傳入），另外還有 WebSearch 和 WebFetch。系統提示寫的是教學原則（說明為什麼、舉具體例子、數字要查證、拿不準就問學生），不規定章節流程、題數或難度。帳號問題（未登入、付款、帳號暫停）會轉成看得懂的說明。
+- `sidecar/agent.ts`：從 stdin 讀一個問題，以 NDJSON 輸出事件（`status`、`session`、`partial`、`lesson` / `part`、`note`、`retell`、`error`）。它用自訂系統提示呼叫 Agent SDK，所有回答共用一個 JSON schema（`sidecar/prompt.ts`），並提供幾個工具：`read_chapter` 讀取某一章目前的樣子（步驟和編輯後的視覺）、`calculate` 驗算數字（`sidecar/calc.ts`，用 `expr.ts` 的解析器）、`get_progress` 讀這堂課或整個課程庫的作答紀錄（`sidecar/progress.ts`，只讀；課程資料夾由 app 以 `UNFOLD_LESSONS_DIR` 傳入），另外還有 WebSearch 和 WebFetch。系統提示寫的是教學原則（說明為什麼、舉具體例子、數字要查證、拿不準就問學生），不規定章節流程、題數或難度。帳號問題（未登入、付款、帳號暫停）會轉成看得懂的說明。
 - 新課程可以先發問：當範圍、呈現方式或學生程度會影響課程時，Claude 會以 `ask` 回答（1 到 4 題，附選項）。課程停在 `asking`，學生選選項、自己打字或略過，答案會接續同一個 session。首頁的「先問我」會要求 Claude 一律先問；沒開時由它自己判斷。
 - 整套課程：Claude 以 `course` 回答新課程，列出 2 到 8 章的大綱，sidecar 再在同一個 session 裡逐章寫出。每章寫好就馬上出現（第一章是課程本身，其餘是 `more` 裡的課程部分）；中途停止或失敗的課程會從下一章接著寫（`continue_course`）。
 - 參考資料夾：首頁的「參考資料夾」（或把資料夾拖進視窗）會把資料夾附到新課程上，可以是要解說的專案，也可以是要拿來教的文件。資料夾在這堂課裡固定不變（課程檔裡的 `refs`）。Claude 會多拿到 Read、Glob 和 Grep，由 PreToolUse hook 和 `canUseTool` 限制在這些資料夾內（`sidecar/refs.ts`），系統提示也會多一段要求先讀再教、並註明檔案。回答時讀過的檔案會存成 `sources`，顯示在回答下方。
@@ -46,8 +46,11 @@ bun run tauri build
 - `src/`：React 介面。元件在 `src/widgets/`：
   - `BubbleSort`：內建。
   - `Plot`：Mafs 座標平面，由 Claude 以參數加項目描述（function、area、riemann、tangent、point、vector、segment、polygon、text）。步驟會讓參數動畫變化；運算式經過 `expr.ts` 裡的小型解析器，從不使用 `eval`。
-  - 視覺元件組（`src/kit/runtime.js`）：chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。quiz 有選擇、填空、簡答、配對四種題型；填空和簡答用 `src/kit/answer.js` 比對（全半形、大小寫、標點、數字的分數與誤差）。沒有標準答案的簡答會交給 Claude 批改。每題的作答、次數和時間存在課程檔的 `quiz` 裡。
+  - 視覺元件組（`src/kit/runtime.js`）：sketch（Claude 畫的一張 SVG，用 `data-step` 隨步驟長出來，樣式只用元件組的 class；`check.ts` 會先檢查步驟編號、圖示和文字有沒有疊在一起）、chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。quiz 有選擇、填空、簡答、配對四種題型；填空和簡答用 `src/kit/answer.js` 比對（全半形、大小寫、標點、數字的分數與誤差）。沒有標準答案的簡答會交給 Claude 批改。每題的作答、次數和時間存在課程檔的 `quiz` 裡。
   - `HtmlWidget`：Claude 寫的 HTML，在 sandbox iframe 裡執行，透過 `postMessage({ type: 'step', index, animate })` 驅動。
+- 旁註與標記：選取講解或畫面上的字，可以在旁邊問，或只標記起來。回答存在課程檔的 `notes`，不進課文（`src/marks.ts` 用 CSS Highlight API 上色）。
+- 換我講（`src/views/RetellView.tsx`）：學生不看內容講一遍，Claude 畫出他講的模型，有錯才再畫修正後的。存在 `retells`，收藏的會出現在首頁「思維模型」。
+- 教法和互動的取捨記在 [`docs/design-decisions.md`](docs/design-decisions.md)。
 - 間隔複習（`src/review.ts`、`src/views/ReviewView.tsx`）：從課程裡的作答紀錄算出今天到期的題目，不另外建題庫。每題最近一次複習存在課程檔的 `review`，位置和 `quiz` 一樣（`章-版本` 底下的題目 id）。一次最多 20 題；答錯的會在這次最後再出現，但只有第一次作答決定下次的日期。沒有標準答案的簡答要靠 Claude 批改，所以不列入。`review_lessons` 只回傳有作答紀錄的課程，並去掉複習用不到的視覺。
 - 刪除或重寫章節時，`src-tauri/src/answers.rs` 會把後面章節的作答、複習紀錄、章名和追問位置一起移動；被刪掉或重寫的題目，紀錄也跟著移除。它判斷章節和畫面的方式必須和 `src/chapters.ts` 一致。
 - 課程資料（`src-tauri/src/library.rs`）：`lessons/` 和 `folders.json` 可以放在自己選的資料夾（設定 →「課程資料」，位置記在 app 資料夾的 `storage.json`）。換位置時會把新位置沒有的課程複製過去，不覆寫，舊的檔案留在原處。session、暫存圖片和遠端存取設定仍留在 app 資料夾，屬於這台電腦。偏好設定（學習者設定、模型、思考深度、先問我、主題、強調色、字級、減少動態）存在課程資料夾的 `settings.json`，跟著 git 同步，遠端裝置也用同一份；側欄、欄寬這類版面設定留在各裝置的 localStorage。設定一改就寫入（400ms 防抖），其他視窗、裝置或 git 拉取後會收到 `settings` 事件重新讀取。資料夾可以設成 git 儲存庫，用系統的 `git` 提交、拉取（`rebase --autostash`，有衝突就整個還原）、推送或一鍵同步。課程可以整批或單堂匯出成 JSON（`format: "unfold-lessons"`），匯入時一樣的課程略過，內容不同的另存一份新 id。

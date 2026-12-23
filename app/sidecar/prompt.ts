@@ -392,7 +392,7 @@ One \`<svg viewBox="0 0 800 460">\` holding the whole picture. Draw the final pi
   - text: \`term\` (the name of a thing), \`gloss\` (its plain-words meaning, smaller), \`note\` (a short remark right beside what just changed; fades once its step is past), \`big\` (a key number)
   - on any of them: \`hot\` (the one thing that matters now, at most one or two at a time). Only in a retelling: \`wrong\`, \`missing\`.
 - \`<g data-icon="sun" data-x="120" data-y="80" data-size="40"></g>\` places an icon centred there.
-- Draw the thing itself when it has a shape (a leaf, a lens, a stack of plates, water in a tank), not a box with its name in it. Quantities get real sizes: twice as much is twice as long.
+- Draw the thing itself when it has a shape (a leaf, a lens, a stack of plates, water in a tank), not a box with its name in it. Quantities get real sizes: twice as much is twice as long, filled with \`soft hot\` so the amount stands out.
 - Text is 15 units high (gloss 13, note 14) and a Han character is as wide as it is high, so 「光合作用」 takes 60 units. Leave at least 10 units between a label and anything else, put labels beside lines rather than on them, use \`text-anchor="middle"\` to centre, and break a line over ~14 characters with \`<tspan x="…" dy="1.4em">\`.
 - Usually 3-7 parts. If it needs more, it is two sketches.
 
