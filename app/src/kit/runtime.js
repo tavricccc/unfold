@@ -634,13 +634,13 @@
     const series = spec.series || [];
     const labels = spec.labels || [];
     const type = spec.type || 'bar';
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-ch');
     root.appendChild(box);
     const palette = (k) => (k === 0 ? 'var(--acc)' : ['var(--fg-2)', 'var(--fg-3)', 'color-mix(in srgb,var(--acc) 45%,var(--bg))', 'var(--line-2,var(--line))'][(k - 1) % 4]);
     if (type !== 'pie' && series.length > 1) {
       const lg = h('div', 'u-legend');
-      series.forEach((s, k) => { const it = h('span', null, `<i style="background:${palette(k)}"></i>${esc(s.name || s.id)}`); lg.appendChild(it); });
+      series.forEach((s, k) => { const it = h('span', null, `<i style="background:${palette(k)}"></i>${md(s.name || s.id)}`); lg.appendChild(it); });
       root.appendChild(lg);
     }
     let apply = () => {};
@@ -950,7 +950,7 @@
   function diagram(root, spec, steps) {
     const nodes = spec.nodes || [], edges = (spec.edges || []).map((e) => ({ ...e, id: e.id || `${e.from}>${e.to}` }));
     const layout = spec.layout || 'flow';
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-dg');
     root.appendChild(box);
     const byId = {};
@@ -1030,7 +1030,7 @@
     const nodes = (spec.nodes || []).map((n) => ({ ...n, icon: n.icon || ARCH_ICON[n.kind], shape: n.shape || (n.kind === 'db' ? 'store' : undefined) }));
     const edges = (spec.edges || []).map((e) => ({ ...e, id: e.id || `${e.from}>${e.to}` }));
     const across = spec.direction === 'right';
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-dg u-arch');
     root.appendChild(box);
     const byId = {};
@@ -1412,7 +1412,7 @@
   // ---------- timeline ----------
   function timeline(root, spec, steps) {
     const evs = spec.events || [];
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-tl');
     root.appendChild(box);
     let apply = () => {};
@@ -1433,7 +1433,7 @@
       (spec.spans || []).forEach((sp) => {
         if (!(sp.from in idx) || !(sp.to in idx)) { report(`span ${sp.id} names an event that does not exist`); return; }
         const a = xOf(idx[sp.from]), b = xOf(idx[sp.to]);
-        const d = h('div', 'u-span', sp.label ? `<em>${esc(sp.label)}</em>` : '');
+        const d = h('div', 'u-span', sp.label ? `<em>${md(sp.label)}</em>` : '');
         d.style.left = `${Math.min(a, b)}px`; d.style.width = `${Math.abs(b - a)}px`;
         box.appendChild(d);
         put(reg, sp.id, d);
@@ -1469,7 +1469,7 @@
   // ---------- compare ----------
   function compare(root, spec, steps) {
     const cols = spec.columns || [], rows = spec.rows || [];
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const reg = {};
     const g = h('div', 'u-cmp');
     g.style.gridTemplateColumns = `minmax(64px,auto) repeat(${cols.length}, minmax(0,1fr))`;
@@ -1482,7 +1482,7 @@
       put(reg, c.id, bg); bg.dataset.dim = 'no';
     });
     cols.forEach((c, k) => {
-      const hd = h('div', 'h', `${c.icon ? U.iconHTML(c.icon, 20) : ''}${esc(c.title)}`);
+      const hd = h('div', 'h', `${c.icon ? U.iconHTML(c.icon, 20) : ''}${md(c.title)}`);
       hd.style.gridColumn = `${k + 2}`; hd.style.gridRow = '1';
       g.appendChild(hd);
       put(reg, c.id, hd);
@@ -1518,7 +1518,7 @@
   function points(root, spec, steps) {
     const items = spec.items || [];
     const reg = {};
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const g = h('div', 'u-pts');
     const cols = items.length <= 3 ? 1 : items.length === 4 ? 2 : items.length <= 6 ? 2 : 3;
     g.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
@@ -1565,7 +1565,7 @@
     txt.innerHTML = formatPassageHTML(spec.text || '', true);
     txt.querySelectorAll('.u-hl').forEach((s) => { const id = s.dataset.id; spans[id] = s; put(reg, id, s); s.dataset.dim = 'no'; });
     body.appendChild(txt);
-    if (spec.source) body.appendChild(h('div', 'src', esc(spec.source)));
+    if (spec.source) body.appendChild(h('div', 'src', md(spec.source)));
     wrap.appendChild(body);
     const nb = hasActiveNotes ? h('div', 'u-notes') : null;
     if (nb) wrap.appendChild(nb);
@@ -1661,7 +1661,7 @@
 
     const wrap = h('div', 'u-code-wrap');
     const left = h('div', 'u-code-pane');
-    const hd = h('div', 'u-pane-hd', `<b>${esc(spec.title || '程式追蹤')}</b>${spec.language ? `<span class="u-lang">${esc(spec.language)}</span>` : ''}`);
+    const hd = h('div', 'u-pane-hd', `<b>${md(spec.title || '程式追蹤')}</b>${spec.language ? `<span class="u-lang">${esc(spec.language)}</span>` : ''}`);
     const src = h('div', 'u-code-src');
     const lineEls = lines.map((ln, idx) => {
       const row = h('div', 'u-cline', `<span class="no">${idx + 1}</span><span>${highlightCode(ln)}</span>`);
@@ -1772,7 +1772,7 @@
     (steps || []).forEach((s) => [...(s.reveal || []), ...(s.focus || [])].forEach((id) => { if (!(id in byId)) bad.add(id); }));
     if (bad.size) report(`steps name quiz questions that do not exist: ${[...bad].join(', ')}`);
 
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const ref = spec.reference || window.__UNFOLD_QUIZ_REF;
     const hasRef = !!(ref && ref.text);
     let refOpen = hasRef;
@@ -1796,7 +1796,7 @@
       const rbody = h('div', 'u-qref-body');
       rbody.innerHTML = formatPassageHTML(ref.text, false);
       refPane.appendChild(rbody);
-      if (ref.source) refPane.appendChild(h('div', 'u-qref-src', esc(ref.source)));
+      if (ref.source) refPane.appendChild(h('div', 'u-qref-src', md(ref.source)));
       wrap.appendChild(refPane);
     }
     const col = hasRef ? h('div', 'u-quiz-col') : wrap;

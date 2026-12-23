@@ -23,7 +23,7 @@ export function isolate(html: string): string {
 export interface QuizRef { text: string; source?: string }
 
 /** The markup of one finished sketch, with everything in it on show (side notes, retold chapters). */
-export const stillSketch = (spec: SketchSpec) => `<script>U.mount("sketch", ${js(spec)}, [])</script>`;
+export const stillSketch = (spec: SketchSpec) => `<style>.u-root{padding:6px}</style><script>U.mount("sketch", ${js(spec)}, [])</script>`;
 
 /** The markup of a declarative kit visual, driven by the chapter's steps. */
 export function kitBody(w: Widget, steps: Step[], initialQuiz?: Record<string, QuizEntry>, quizRef?: QuizRef): string {
