@@ -29,7 +29,7 @@ import { createSdkMcpServer, query, tool, type HookCallback } from '@anthropic-a
 import { isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
 import { chaptersOf, courseWritten, sceneAt, type Chapter } from '../src/chapters.ts';
-import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Part, QuizState, Step, Widget } from '../src/lesson.ts';
+import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Part, QuizState, ReviewState, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, sceneProblems } from './check.ts';
@@ -101,7 +101,7 @@ function outline(chs: Chapter[]) {
   }).join('\n\n');
 }
 
-function quizSummary(ch: Chapter, chapterIdx: number, quiz?: QuizState): string {
+function quizSummary(ch: Chapter, chapterIdx: number, quiz?: QuizState, review?: ReviewState): string {
   if (!quiz) return '';
   const notes: string[] = [];
   ch.versions.forEach((w, v) => {
@@ -109,14 +109,14 @@ function quizSummary(ch: Chapter, chapterIdx: number, quiz?: QuizState): string 
     const saved = quiz[`${chapterIdx}-${v}`];
     if (!saved) return;
     w.quiz.questions.forEach((q, qi) => {
-      const line = attemptLine(q, saved[q.id]);
+      const line = attemptLine(q, saved[q.id], review?.[`${chapterIdx}-${v}`]?.[q.id]);
       if (line) notes.push(`第 ${qi + 1} 題，${line}`);
     });
   });
   return notes.length ? `\n學生在這一章測驗的作答狀況：\n- ${notes.join('\n- ')}` : '';
 }
 
-function where(chs: Chapter[], at: number, stepLocal?: number, quiz?: QuizState) {
+function where(chs: Chapter[], at: number, stepLocal?: number, quiz?: QuizState, review?: ReviewState) {
   const ch = chs[at];
   const last = sceneAt(ch, ch.steps.length - 1);
   const scenes = last.scene + 1;
@@ -125,7 +125,7 @@ function where(chs: Chapter[], at: number, stepLocal?: number, quiz?: QuizState)
     const cur = sceneAt(ch, stepLocal);
     s += `\n學生目前停在這一章的第 ${stepLocal + 1} 步（畫面 ${cur.scene + 1} 的步驟 index ${cur.index}）：「${ch.steps[stepLocal].text}」。`;
   }
-  s += quizSummary(ch, at, quiz);
+  s += quizSummary(ch, at, quiz, review);
   return s;
 }
 
@@ -540,7 +540,7 @@ async function main() {
   const newFilesNote = req.newRefs?.length
     ? `\n學生這次附上了以下檔案／圖片，請先用 Read 檢視：\n${req.newRefs.map((p) => `- ${p}`).join('\n')}`
     : '';
-  const ask = `${where(chs, at, req.step, rec.quiz)}${quoteNote}${newFilesNote}\n學生追問：${req.question}`;
+  const ask = `${where(chs, at, req.step, rec.quiz, rec.review)}${quoteNote}${newFilesNote}\n學生追問：${req.question}`;
   const fresh = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容（步驟前的「畫面-步驟」是第幾個畫面、畫面裡的第幾步，畫面用的步驟編號從 0 開始）：\n\n${outline(chs)}\n\n要看某一章現在的完整視覺與步驟，用 read_chapter。\n\n${ask}`;
   const result = await resumeOr(ask, () => fresh);
   const { value, cost } = await settle(result, (a) => toPart(a, req.question, chs, at));
