@@ -23,8 +23,8 @@
   --acc: #0d7480; --acc-fg: #ffffff; --acc-soft: #dcedef; --acc-ink: #0a5d67;
   --glow-1: var(--acc); --glow-2: #5fc2cc; --glow-3: #f0b44c; --glow-4: #4fa7b5;
 
-  --sans: "Instrument Sans", "GenYo Gothic TW", system-ui, sans-serif;
-  --mono: "DM Mono", "GenYo Gothic TW", ui-monospace, monospace;
+  --sans: "SweiInter", system-ui, sans-serif;
+  --mono: "DM Mono", "SweiInter", ui-monospace, monospace;
 
   --r-xl: 20px; --r-lg: 14px; --r-md: 10px; --r-sm: 8px;
   --ease: cubic-bezier(.2, .7, .2, 1);

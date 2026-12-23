@@ -1,9 +1,9 @@
-// Loads the host app's bundled @font-face slices (Instrument Sans, DM Mono, GenYo Gothic TW)
+// Loads the host app's bundled @font-face slices (SweiInter, DM Mono)
 // from the parent's same-origin stylesheets so sandboxed HtmlWidget iframes render with the
 // exact same typography as the narration column, offline and without CORS issues.
 
-const TARGET_FAMILIES = new Set(['Instrument Sans', 'DM Mono', 'GenYo Gothic TW']);
-const ALWAYS_FAMILIES = new Set(['Instrument Sans', 'DM Mono']);
+const TARGET_FAMILIES = new Set(['SweiInter', 'DM Mono']);
+const ALWAYS_FAMILIES = new Set(['DM Mono']);
 
 /** Kit UI chrome & common CJK punctuation that runtime.js or dynamic scripts may render. */
 const CHROME_CHARS =
@@ -110,7 +110,8 @@ function getRules(): FontRule[] {
 }
 
 function collectCodepoints(text: string): number[] {
-  const set = new Set<number>();
+  // digits and Latin letters may be written by a script at any time
+  const set = new Set<number>(Array.from({ length: 0x5f }, (_, k) => 0x20 + k));
   for (const ch of text) {
     const cp = ch.codePointAt(0);
     if (cp != null && cp > 0x7f) set.add(cp);
@@ -145,8 +146,8 @@ function fetchBuffer(url: string): Promise<ArrayBuffer | null> {
 }
 
 /**
- * Returns the binary font faces needed for a widget's markup (all Instrument Sans & DM Mono
- * slices plus only the GenYo Gothic TW unicode-range slices whose characters appear in `html`).
+ * Returns the binary font faces needed for a widget's markup (all of DM Mono plus the
+ * SweiInter unicode-range slices whose characters appear in `html`; ASCII always counts).
  */
 export async function loadWidgetFonts(html: string): Promise<FontPayload[]> {
   const rules = getRules();

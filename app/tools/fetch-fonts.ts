@@ -1,21 +1,27 @@
 // Builds the app's bundled fonts into src/fonts so the app renders the same offline. All SIL OFL 1.1.
-//   Latin: Instrument Sans and DM Mono, downloaded from Google Fonts.
-//   Han:   GenYo Gothic TW (源樣黑體, github.com/buttaiwan/genyog-font), cut into woff2 slices along the
-//          unicode-range split Google uses for Noto Sans TC, so a page loads only the slices it shows.
-// Run: bun tools/fetch-fonts.ts   (needs Python with fonttools and brotli; FONT_CACHE keeps the OTF downloads)
+//   SweiInter: Latin and Han in one family (Inter with Swei Sans), cut into woff2 slices along the
+//              unicode-range split Google uses for Noto Sans TC, so a page loads only the slices it shows.
+//   DM Mono:   for code, downloaded from Google Fonts.
+// Run: FONT_DIR=<folder with SweiInter-{Regular,Medium,Bold}.ttf> bun tools/fetch-fonts.ts
+// Needs Python with fonttools and brotli (PYTHON picks the executable).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
-const LATIN = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap';
+const MONO = 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap';
 const SPLIT = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400&display=swap';
-const GENYO = 'https://raw.githubusercontent.com/buttaiwan/genyog-font/master/otf/TW';
-const WEIGHTS: [file: string, css: string][] = [['R', '400'], ['M', '500'], ['B', '600 700']];
+const WEIGHTS: [file: string, css: string][] = [['Regular', '400'], ['Medium', '500'], ['Bold', '600 700']];
+/** Greek, sub- and superscripts, arrows, maths and shapes: lessons use them, Google's split leaves most out. */
+const SYMBOLS: [number, number][] = [[0x370, 0x3ff], [0x2070, 0x209f], [0x2150, 0x23ff], [0x25a0, 0x26ff]];
 
 const out = join(import.meta.dir, '..', 'src', 'fonts');
-const cache = process.env.FONT_CACHE ?? join(tmpdir(), 'unfold-fonts');
+const cache = join(tmpdir(), 'unfold-fonts');
+const source = process.env.FONT_DIR;
+if (!source) throw new Error('set FONT_DIR to the folder with the SweiInter .ttf files');
+const fontFile = (w: string) => join(source, `SweiInter-${w}.ttf`);
+for (const [w] of WEIGHTS) if (!existsSync(fontFile(w))) throw new Error(`no ${fontFile(w)}`);
 
 async function css(url: string) {
   const res = await fetch(url, { headers: { 'user-agent': UA } });
@@ -33,35 +39,47 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'files'), { recursive: true });
 mkdirSync(cache, { recursive: true });
 
-// Latin faces, as Google serves them.
-let latin = await css(LATIN);
-const urls = [...new Set([...latin.matchAll(/url\((https:[^)]+\.woff2)\)/g)].map((m) => m[1]))];
+// The code face, as Google serves it.
+let mono = await css(MONO);
+const urls = [...new Set([...mono.matchAll(/url\((https:[^)]+\.woff2)\)/g)].map((m) => m[1]))];
 await Promise.all(urls.map(async (u) => {
   const name = u.split('/s/')[1].replaceAll('/', '-');
   await download(u, join(out, 'files', name));
-  latin = latin.replaceAll(u, `./files/${name}`);
+  mono = mono.replaceAll(u, `./files/${name}`);
 }));
 
 // The slice plan: each Noto Sans TC block's unicode-range.
 const ranges = [...(await css(SPLIT)).matchAll(/unicode-range:\s*([^;]+);/g)].map((m) => m[1].trim());
-const slices = ranges.map((r, i) => [String(i), r.split(',').map((part) => {
+const spansOf = (r: string) => r.split(',').map((part): [number, number] => {
   const [a, b] = part.trim().replace(/^U\+/i, '').split('-');
   return [parseInt(a, 16), parseInt(b ?? a, 16)];
-})]);
+});
+// What the split does not cover of the symbols, as one more slice (ranges must not overlap: the last one wins).
+const covered = new Set(ranges.flatMap(spansOf).flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, k) => a + k)));
+const extra: [number, number][] = [];
+for (const [a, b] of SYMBOLS) for (let c = a; c <= b; c++) {
+  if (covered.has(c)) continue;
+  const last = extra[extra.length - 1];
+  if (last && last[1] === c - 1) last[1] = c; else extra.push([c, c]);
+}
+const hex = (n: number) => n.toString(16).toUpperCase();
+ranges.push(extra.map(([a, b]) => `U+${hex(a)}${b > a ? `-${hex(b)}` : ''}`).join(', '));
+const slices = ranges.map((r, i) => [String(i), spansOf(r)]);
 const plan = join(cache, 'slices.json');
 writeFileSync(plan, JSON.stringify(slices));
 
-let han = '';
+let sans = '';
 for (const [w, weight] of WEIGHTS) {
-  const otf = join(cache, `GenYoGothic2TW-${w}.otf`);
-  if (!existsSync(otf)) await download(`${GENYO}/GenYoGothic2TW-${w}.otf`, otf);
-  const run = spawnSync('python', [join(import.meta.dir, 'genyo-slices.py'), otf, join(out, 'files'), `genyo-${w}`, plan], { encoding: 'utf8', maxBuffer: 1 << 24 });
+  const prefix = `sweiinter-${w.toLowerCase()}`;
+  const run = spawnSync(process.env.PYTHON ?? 'python', [join(import.meta.dir, 'font-slices.py'), fontFile(w), join(out, 'files'), prefix, plan], { encoding: 'utf8', maxBuffer: 1 << 24 });
   if (run.status !== 0) throw new Error(`slicing ${w}: ${run.stderr}`);
   for (const name of run.stdout.split(/\s+/).filter(Boolean)) {
-    han += `@font-face {\n  font-family: 'GenYo Gothic TW';\n  font-style: normal;\n  font-weight: ${weight};\n  font-display: swap;\n`
-      + `  src: url(./files/genyo-${w}-${name}.woff2) format('woff2');\n  unicode-range: ${ranges[Number(name)]};\n}\n`;
+    sans += `@font-face {\n  font-family: 'SweiInter';\n  font-style: normal;\n  font-weight: ${weight};\n  font-display: swap;\n`
+      + `  src: url(./files/${prefix}-${name}.woff2) format('woff2');\n  unicode-range: ${ranges[Number(name)]};\n}\n`;
   }
 }
 
-writeFileSync(join(out, 'fonts.css'), `/* Generated by tools/fetch-fonts.ts. Fonts: SIL Open Font License 1.1. */\n${latin}${han}`);
+// the license travels with the fonts: in the source, and in the built app
+for (const dir of [out, join(import.meta.dir, '..', 'public')]) copyFileSync(join(import.meta.dir, 'OFL.txt'), join(dir, 'OFL.txt'));
+writeFileSync(join(out, 'fonts.css'), `/* Generated by tools/fetch-fonts.ts. Fonts: SIL Open Font License 1.1, see OFL.txt. */\n${mono}${sans}`);
 console.log(`saved ${readdirSync(join(out, 'files')).length} files to ${out}`);

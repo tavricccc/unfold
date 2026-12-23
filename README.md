@@ -22,7 +22,7 @@
 - **接著追問**：在同一堂課裡繼續問，會接續原本的對話，並自動決定要開新章節、延伸目前的視覺，還是用文字回答。
 - **遠端存取**：在設定裡開啟後，手機、平板或另一台電腦用瀏覽器就能連回這台電腦使用 Unfold（可以安裝成 PWA），功能和桌面版一樣：生成課程、追問、附上這台電腦上的資料夾，或從手機上傳檔案。所有裝置看到的是同一份課程，進度即時同步。
 - **自動更新**：有新版本時，app 會提示你一鍵更新並重新啟動。
-- **離線字型**：內建 Instrument Sans、DM Mono，以及切片過的源樣黑體。
+- **離線字型**：內建 SweiInter（Inter 加獅尾黑體）和 DM Mono，切片後只載入用到的字。
 
 ## 安裝
 
@@ -83,7 +83,7 @@ bun run tauri build   # 建置安裝檔
 ## 第三方素材
 
 - **圖示**：[Lucide](https://lucide.dev) 的子集（ISC License；部分來自 Feather，MIT License）。
-- **字型**：[Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans)、[DM Mono](https://fonts.google.com/specimen/DM+Mono)、[源樣黑體 GenYo Gothic TW](https://github.com/buttaiwan/genyog-font)（SIL Open Font License 1.1）。
+- **字型**：SweiInter（[Inter](https://github.com/rsms/inter) 加[獅尾黑體](https://github.com/max32002/swei-sans)）、[DM Mono](https://fonts.google.com/specimen/DM+Mono)（SIL Open Font License 1.1）。
 
 ## 授權
 

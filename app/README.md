@@ -22,7 +22,7 @@ bun run tauri build
 建置時會先用 `bun build --compile` 把 sidecar 編成 `src-tauri/binaries/unfold-agent-*.exe`；app 從安裝資料夾執行它，並讓它使用使用者自己的 `claude` 執行檔。
 設定 `TAURI_SIGNING_PRIVATE_KEY` 時，會一併產生自動更新用的簽章檔（`.sig`）。
 
-字型內建在 `src/fonts`；`bun tools/fetch-fonts.ts` 會重新產生（Instrument Sans、DM Mono，以及依 unicode-range 切片的源樣黑體；需要裝有 fonttools 和 brotli 的 Python）。
+字型內建在 `src/fonts`：介面和內文用 SweiInter（Inter 加獅尾黑體，依 unicode-range 切片），程式碼用 DM Mono。`FONT_DIR=<放 SweiInter .ttf 的資料夾> bun tools/fetch-fonts.ts` 會重新產生（需要裝有 fonttools 和 brotli 的 Python）。
 
 `bun run check` 執行運算式、串流解析器、視覺元件組（含測驗題型與答案比對）、參考資料夾、畫面與邊寫邊播，以及計算機、學習紀錄和示範課程去個資的檢查。
 
