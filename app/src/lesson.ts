@@ -227,6 +227,9 @@ export interface Cost {
   output: number;
   cacheRead: number;
   cacheWrite: number;
+  /** the session it ran in and that session's running total after it, which the next answer starts from */
+  session?: string;
+  total?: number;
 }
 
 /**
@@ -429,6 +432,8 @@ export interface LessonMeta {
   customTitle?: string;
   subject?: Subject;
   total?: number;
+  /** a course: how many of its planned chapters are written */
+  course?: { written: number; planned: number };
   /** how many reference folders/files it reads from */
   refs?: number;
   folderId?: string;

@@ -72,7 +72,7 @@ async function ask(req: object, cwd: string, lessons: string, done: (e: Event, e
 function recordOf(c: Case, events: Event[], started: number): LessonRecord {
   const first = events.find((e) => e.type === 'lesson');
   return {
-    id: c.id, question: c.question, status: 'ready', createdAt: started, step: 0, lesson: first?.lesson, model: first?.model, cost: first?.cost,
+    id: c.id, question: c.question, status: 'ready', createdAt: started, step: 0, lesson: first?.lesson, model: first?.model, cost: first?.cost ?? events.filter((e) => e.cost).pop()?.cost,
     more: events.flatMap((e) => (e.type === 'part' && e.part ? [{ ...e.part, model: e.model, cost: e.cost }] : [])),
     course: events.find((e) => e.type === 'outline')?.course, session: events.filter((e) => e.type === 'session').pop()?.id,
   };

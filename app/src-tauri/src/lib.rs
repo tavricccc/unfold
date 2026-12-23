@@ -666,6 +666,7 @@ fn list_lessons(app: AppHandle) -> Result<Vec<Value>, String> {
       "createdAt": rec["createdAt"], "step": rec["step"],
       "title": title, "customTitle": rec["customTitle"], "subject": l["subject"],
       "total": l["steps"].as_array().map(|a| a.len() + more_steps(&rec)),
+      "course": rec["course"]["outline"].as_array().map(|o| json!({ "written": course_written(&rec), "planned": o.len() })),
       "refs": rec["refs"].as_array().map(|a| a.len()),
       "folderId": rec["folderId"], "pinned": rec["pinned"],
     }));
@@ -1068,6 +1069,10 @@ async fn claude_status() -> Result<String, String> {
     .map_err(|e| format!("檢查 claude 失敗：{e}"))?
 }
 
+fn course_written(rec: &Value) -> usize {
+  usize::from(rec["lesson"].is_object()) + rec["more"].as_array().map_or(0, |m| m.iter().filter(|p| p["course"] == true).count())
+}
+
 fn more_steps(rec: &Value) -> usize {
   rec["more"].as_array().map_or(0, |m| {
     m.iter()
@@ -1089,6 +1094,12 @@ fn add_cost(total: &Value, c: &Value) -> Value {
   for k in ["usd", "input", "output", "cacheRead", "cacheWrite"] {
     let v = total[k].as_f64().unwrap_or(0.0) + c[k].as_f64().unwrap_or(0.0);
     out[k] = if k == "usd" { json!(v) } else { json!(v as u64) };
+  }
+  // the session's running total is already a sum: the newest one stands
+  for k in ["session", "total"] {
+    if !c[k].is_null() {
+      out[k] = c[k].clone();
+    }
   }
   out
 }
@@ -1760,4 +1771,23 @@ pub fn run() {
     ]))
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn adding_costs_keeps_the_newest_session_total() {
+    let asked = json!({ "usd": 0.25, "input": 1, "output": 2, "cacheRead": 0, "cacheWrite": 0, "session": "s", "total": 0.25 });
+    let taught = json!({ "usd": 0.5, "input": 1, "output": 2, "cacheRead": 0, "cacheWrite": 0, "session": "s", "total": 0.75 });
+    let sum = add_cost(&asked, &taught);
+    assert_eq!((sum["usd"].as_f64(), sum["total"].as_f64(), sum["output"].as_u64()), (Some(0.75), Some(0.75), Some(4)));
+  }
+
+  #[test]
+  fn a_course_counts_its_planned_chapters_only() {
+    assert_eq!(course_written(&json!({ "lesson": {}, "more": [{ "course": true }, { "mode": "text" }] })), 2);
+    assert_eq!(course_written(&json!({ "status": "generating" })), 0);
+  }
 }

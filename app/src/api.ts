@@ -222,6 +222,7 @@ function mockApi(): Api {
     id: r.id, question: r.question, status: r.status, createdAt: r.createdAt, step: r.step,
     title: r.customTitle ?? r.course?.title ?? r.lesson?.title, customTitle: r.customTitle, subject: r.lesson?.subject,
     total: r.lesson && itemsOf(chaptersOf(r)).length, refs: r.refs?.length,
+    course: r.course && { written: courseWritten(r), planned: r.course.outline.length },
     folderId: r.folderId, pinned: r.pinned,
   });
   const pickFixture = (q: string): { lesson: Lesson; model: string } => {

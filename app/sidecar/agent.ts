@@ -291,6 +291,17 @@ async function main() {
   });
 
   let sid: string | undefined;
+  /**
+   * What each session has cost so far. Claude Code reports a resumed session's running total, not the
+   * run's own cost, so an answer costs the difference.
+   */
+  const spent = new Map<string, number>();
+  if (rec?.session) {
+    const costs = [rec.cost, ...(rec.more ?? []).map((p) => p.cost)].filter((c) => !!c);
+    const known = costs.filter((c) => c.session === rec.session);
+    // answers saved before sessions were noted hold the running total itself
+    spent.set(rec.session, Math.max(0, ...(known.length ? known.map((c) => c.total ?? 0) : costs.map((c) => c.usd))));
+  }
   let phase = '';
   /** while a course is written: which chapter, shown before every status */
   let prefix = '';
@@ -418,8 +429,13 @@ async function main() {
       if (m.type === 'result') {
         if (m.subtype === 'success' && m.structured_output) {
           const u = m.usage ?? {};
+          const total = m.total_cost_usd ?? 0;
+          const before = resume ? spent.get(resume) ?? 0 : 0;
+          if (sid) spent.set(sid, total);
           const cost: Cost = {
-            usd: m.total_cost_usd ?? 0,
+            // below the earlier total, the session had not saved one: this is the run's own cost
+            usd: total >= before ? total - before : total,
+            session: sid, total,
             input: u.input_tokens ?? 0, output: u.output_tokens ?? 0,
             cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
           };
@@ -444,7 +460,7 @@ async function main() {
       setPhase('正在檢查並修正…');
       const fix = await run(`你剛才的回答有這些問題，學生還沒看到它：\n- ${e.issues.join('\n- ')}\n請修正後重新輸出完整的回答（同樣的 mode，內容不變，只修正問題）。`, sid, { any: false });
       const c = fix.cost, p = first.cost;
-      return { value: convert(fix.answer), cost: { usd: p.usd + c.usd, input: p.input + c.input, output: p.output + c.output, cacheRead: p.cacheRead + c.cacheRead, cacheWrite: p.cacheWrite + c.cacheWrite } };
+      return { value: convert(fix.answer), cost: { ...c, usd: p.usd + c.usd, input: p.input + c.input, output: p.output + c.output, cacheRead: p.cacheRead + c.cacheRead, cacheWrite: p.cacheWrite + c.cacheWrite } };
     }
   };
 
