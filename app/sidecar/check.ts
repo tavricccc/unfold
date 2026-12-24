@@ -2,6 +2,7 @@
 // can act on, so a failed check can be sent back for one repair.
 import { compile } from '../src/widgets/expr.ts';
 import { ICONS } from '../src/kit/icons.ts';
+import { jsxProblems } from './jsx.ts';
 import { KIT_KINDS, type Lesson, type SketchSpec, type Step, type Widget } from '../src/lesson.ts';
 
 /** The ids a kit visual defines, or undefined when the widget is not a kit visual. */
@@ -192,6 +193,7 @@ export function problems(w: Widget, steps: Step[]): string[] {
   const out: string[] = [];
   const spec = (w as unknown as Record<string, unknown>)[w.kind];
   if (w.kind === 'bubble-sort') { if (!w.values?.length) out.push('bubble-sort has no values'); return out; }
+  if (w.kind === 'jsx') return jsxProblems(w.jsx);
   if (w.kind === 'html') {
     if (!w.html?.trim()) return ['html widget is empty'];
     for (const m of w.html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {

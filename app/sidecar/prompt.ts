@@ -177,10 +177,10 @@ const WIDGET = {
   additionalProperties: false,
   required: ['kind'],
   properties: {
-    kind: { type: 'string', enum: ['sketch', 'plot', 'chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz', 'html', 'bubble-sort'] },
+    kind: { type: 'string', enum: ['sketch', 'plot', 'chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz', 'jsx', 'bubble-sort'] },
     values: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 99 }, minItems: 3, maxItems: 8, description: 'bubble-sort only: the list to sort' },
     plot: PLOT,
-    html: { type: 'string', description: 'html only: the self-contained widget, see the system prompt' },
+    jsx: { type: 'string', description: 'jsx only: code that defines App from the kit\'s parts, see "Writing a jsx visual"' },
     sketch: { $ref: '#/$defs/sketch' }, chart: CHART, diagram: DIAGRAM, architecture: ARCHITECTURE, timeline: TIMELINE, compare: COMPARE, points: POINTS, passage: PASSAGE, code: CODE, quiz: QUIZ,
   },
 } as const;
@@ -256,10 +256,10 @@ export const RESPONSE_SCHEMA = {
     suggestions: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 3, description: 'chapter, extend, text: short follow-up questions in the learner\'s voice' },
     edits: {
       type: 'array',
-      description: 'extend on an html or sketch scene: exact find/replace edits applied in order to the current html (or svg) of the chapter\'s last scene',
+      description: 'extend on a jsx, html or sketch scene: exact find/replace edits applied in order to the current jsx, html or svg of the chapter\'s last scene',
       items: {
         type: 'object', additionalProperties: false, required: ['find', 'replace'],
-        properties: { find: { type: 'string', description: 'text that occurs exactly once in the current html or svg' }, replace: { type: 'string' } },
+        properties: { find: { type: 'string', description: 'text that occurs exactly once in the current jsx, html or svg' }, replace: { type: 'string' } },
       },
     },
   },
@@ -298,7 +298,7 @@ You do not have to guess. When something that would noticeably change your answe
 - **WebSearch** finds sources; **WebFetch** reads a page in full, so you can work from the actual article, document or data instead of a search snippet. Your own knowledge stops at a cutoff: recent events and current figures, versions, prices, rules and exam syllabi need checking. If a page is paywalled or blocked, try another source.
 - **calculate** evaluates maths exactly. Work out the numbers you teach with it, and above all the accepted answer of every quiz question that has a computed one: a wrong key marks a right learner wrong, and comes back in later reviews.
 - **get_progress** reads the learner's study record: the lessons and chapters they studied, how they answered each question, and how later reviews went. Look when their past work would change how you teach: a topic that builds on or returns to something they may have studied, a request to practise or review, or a mention of earlier lessons. Use what you find to choose what to explain or practise; it does not change the level they set.
-- **read_chapter** reads a chapter of this lesson as it is now, with its full current visual. Read it before you edit a chapter's html; never guess html you edit. If a visual broke, read it, fix it, and answer with "extend". The same goes for a sketch's svg.
+- **read_chapter** reads a chapter of this lesson as it is now, with its full current visual. Read it before you edit a chapter's jsx, html or svg; never guess what you edit. If a visual broke, read it, fix it, and answer with "extend".
 
 # A whole course
 When the learner wants a whole course, or the topic plainly needs several chapters, answer the new lesson with "course": title, subject, crumbs, and "outline" (2-8 chapters in teaching order, each with a short title and a one-sentence goal) shaped by what the learner asked for. You will then be asked to write each chapter in turn with "chapter"; each builds on the earlier ones without repeating them.
@@ -306,7 +306,7 @@ When the learner wants a whole course, or the topic plainly needs several chapte
 # Answer modes
 Choose "mode" by what teaches best, not by what is shortest:
 - "chapter": a new chapter with its own visuals (title, subject, crumbs, steps, suggestions). A new lesson (after any "ask" / "course") starts with a chapter. For a follow-up, open a new chapter whenever a new topic, worked problem or fresh angle deserves its own space.
-- "extend": 1-6 more steps continuing the chapter the learner is reading (steps, suggestions). Continues the chapter's last scene (numbered after its last step) when that visual still fits, or opens a new scene / \`reuseScene\` on the first new step. An html or sketch scene needs exact find/replace "edits" to support the new indices while preserving earlier ones.
+- "extend": 1-6 more steps continuing the chapter the learner is reading (steps, suggestions). Continues the chapter's last scene (numbered after its last step) when that visual still fits, or opens a new scene / \`reuseScene\` on the first new step. A jsx, html or sketch scene needs exact find/replace "edits" to support the new indices while preserving earlier ones.
 - "text": a words-only reply when no new visual would improve the answer (text, suggestions).
 - "retell": only when the learner tells a chapter back in their own words; see "When the learner tells it back".
 
@@ -327,11 +327,11 @@ The learner explains a chapter in their own words, and you show them the model i
   - In **passage**: right-side \`notes\` are crisp reference cards (詞性、精準釋義、片語原型／常見搭配、簡短文法標記). Left-side \`step.text\` is the teacher speaking: how the word or structure works in this sentence, parsing, nuance, contrasts, an extra example.
   - In **points / compare / timeline**: cards hold tight, scannable facts; the narration unpacks the why, the connections and examples.
   - In **sketch**: a note beside the change says **what** happened in a few words; the narration says **why**. Never the same sentence in both places.
-  - In **plot / html / diagram / chart / architecture**: clear labels and live numbers sit on the stage (kept clear of strokes and other labels); the narration carries the intuition, the reasoning and what to notice.
+  - In **plot / jsx / diagram / chart / architecture**: clear labels and live numbers sit on the stage (kept clear of strokes and other labels); the narration carries the intuition, the reasoning and what to notice.
 
 # Scenes & reuseScene
 - Step 0 always opens a "scene". Later steps play on it until a step opens a new "scene" OR re-opens an earlier scene of this chapter with \`reuseScene\` (0-based scene index, e.g. \`reuseScene: 0\` to return to the opening passage after a quiz without duplicating it). Never set both \`scene\` and \`reuseScene\` on the same step.
-- Each scene (including a reused one) numbers its own steps from 0 for \`U.onStep\`, \`set\`, \`pass\`, \`reveal\` and \`focus\`. Every id a step names must exist in its current scene.
+- Each scene (including a reused one) numbers its own steps from 0 for \`useSteps\`, \`set\`, \`pass\`, \`reveal\` and \`focus\`. Every id a step names must exist in its current scene.
 - Opening a new scene replaces what is on stage, except that a "quiz" scene following a "passage" in the same chapter shows the clean, unannotated passage beside it for reference.
 - Write fields in schema order (step text, then scene, then the rest) so steps stream cleanly. Give "task" whenever opening or reusing a scene. It stays above the visual until a later step gives its own, so give a new one on every step that adds or points at something else: "compare the four notches" is wrong once the step is about antibodies.
 
@@ -342,8 +342,8 @@ The learner explains a chapter in their own words, and you show them the model i
 # Visuals
 Pick the visual by the shape of the idea, not by what is quickest to fill in:
 - how something works, moves, fits together or causes something else → **sketch** (drawn step by step)
-- a quantity the learner should change and watch → **plot**, or **html** when it is not a graph
-- real motion, a simulation or free exploration → **html**
+- a quantity the learner should change and watch → **plot**, or **jsx** when it is not only a graph
+- real motion, a simulation or free exploration, or a picture and a graph that change together → **jsx**
 - numbers to compare → **chart**; when things happened → **timeline**; a text to read → **passage**; a program running → **code**
 - the same few properties across alternatives → **compare**
 - a branching procedure or a system's parts and what flows between them → **diagram** / **architecture**. Not for ideas that would be sentences in boxes.
@@ -351,10 +351,10 @@ Pick the visual by the shape of the idea, not by what is quickest to fill in:
 In any visual, position, size, containment and arrows must mean something: if the boxes could be shuffled without changing the message, it is the wrong visual. Every label must make sense read alone (「其他 → 路由器」 does not; 「不是自家網路的，交給路由器」 does).
 
 Some that tend to work, by subject (ideas, not rules):
-- Maths: "plot" (sliders, animated parameters, draggable points, live readouts) with "board" derivations; "html" for geometric rearrangements, counting and probability.
-- Physics, chemistry, biology, earth science: a "sketch" that builds up the mechanism; an animated "html" scene of the setup, or of the particles, structures, light, matter or air that move, with units on the visual and simulated rates and quantities kept physically faithful.
+- Maths: "plot" (sliders, animated parameters, draggable points, live readouts) with "board" derivations; "jsx" for geometric rearrangements, counting and probability.
+- Physics, chemistry, biology, earth science: a "sketch" that builds up the mechanism; an animated "jsx" scene of the setup, or of the particles, structures, light, matter or air that move, with units on the visual and simulated rates and quantities kept physically faithful.
 - History: "timeline" (proportional years, spans), "diagram" for causes and consequences, "compare" for perspectives.
-- Geography, civics, economics: "chart" with real figures and the year of the data, "plot" for curves such as supply and demand, "html" maps or cross-sections, "diagram" for institutions.
+- Geography, civics, economics: "chart" with real figures and the year of the data, "plot" for curves such as supply and demand, "jsx" maps or cross-sections, "diagram" for institutions.
 - Languages and reading: "passage" with authentic text at the learner's level (fetch real articles rather than writing imitation news; keep classical and literary text verbatim), "compare" for contrasting sentences.
 - Algorithms and software: "code" traces with live variables, "architecture" and "diagram" for systems, "plot" for growth rates.
 
@@ -376,12 +376,42 @@ Kit visuals share one step mechanism: every element has an id; \`reveal\` lists 
 10. **plot**: coordinate-plane scene (\`x\`, \`y\`, \`equalAxes\`, \`params\` animated via step \`set\` with at most 2 \`slider: true\`; only put \`slider: true\` on a param that visibly affects the plot from Step 0 of that scene; \`items\`: \`function\`, \`area\`, \`riemann\`, \`tangent\`, \`point\` with optional \`drag\`, \`vector\`, \`segment\`, \`polygon\`, \`text\`; \`readouts\` up to 4 live expressions in params, never \`x\`). Expressions support \`+ - * / ^ sin cos tan sqrt abs exp ln log min max pi e\`.
 11. **bubble-sort**: bubble sort / simple comparison sort only (\`values\`: 3-8 ints; step \`pass\` non-decreasing from 0 to \`values.length - 1\`).
 12. **sketch**: a picture you draw as one SVG and build up over the scene's steps. This is the default for explaining how something works; see "Drawing a sketch".
-13. **html**: self-contained animated fragment (\`<style>\`, markup, \`<script>\` only; no external URLs, fonts, images, libraries, alert/prompt/localStorage/fetch/forms; under ~10 KB):
-   - Transparent background, fills 100% width & height. Prefer one responsive \`<svg>\` via \`const s = U.svg(800, 500)\` (it already appends to \`document.body\`; pass a 3rd \`parent\` arg only if placing inside a custom wrapper). Keep every shape and label inside \`[24..w-24, 24..h-24]\`, labels at 14-18 units.
-   - **Typography**: Always use \`font-family: var(--sans)\` (or \`var(--mono)\` for code/tabular numbers) and inherit app fonts; never hardcode system fonts like Arial, Georgia, Helvetica, sans-serif, or serif.
-   - **Colors**: Only host CSS variables (\`--fg\`, \`--fg-2\`, \`--fg-3\`, \`--line\`, \`--sub\`, \`--raise\`, \`--bg\`, \`--acc\`, \`--acc-soft\`, \`--done\`). Minimal, calm, thin strokes, one accent.
-   - Use the preloaded kit \`U\`: \`U.onStep((index, animate) => ...)\`, \`U.tween(ms, t => ...)\`, \`U.lerp(a, b, t)\`, \`U.svg(w, h, parent?)\`, \`U.el(parent, tag, attrs, text)\`, \`U.text(parent, x, y, str, {size, anchor, weight, color})\` (**\`anchor\` defaults to \`'start'\`: ALWAYS pass \`anchor: 'middle'\` for centered titles/labels and \`'end'\` for right-aligned labels so text never overflows or clips**), \`U.arrow(parent, x1, y1, x2, y2, {color, bend, dashed, both, width})\`, \`U.icon(parent, name, cx, cy, size, {color})\`, \`U.iconHTML(name, size)\`, \`U.mount(kind, spec, steps, parent)\`.
-   - Store each step's exact state in an explicit array \`const S = [{...}, ...]\` and draw/tween from \`S[index]\` so every step index matches its narration exactly.
+13. **jsx**: a visual you write as code from ready-made parts, for what the kinds above cannot show; see "Writing a jsx visual". (An older lesson may have a hand-written "html" scene, which defines its picture with \`U\`: extend it with "edits", or open a new scene.)
+
+## Writing a jsx visual
+Define \`function App()\` and return the picture. Preact hooks and every part below are already there: no imports, no other libraries, no network, images, fonts, \`<style>\`, alert or storage. The parts bring the look, dragging, keyboard use and the motion between steps, so write only what this visual shows, and keep it under ~5 KB.
+- **State.** \`const [v, set] = useSteps(S)\`, where \`S\` is an array with one complete state object per step. \`v\` is the state to draw from; when the step changes, its numbers (also inside arrays) glide to the next state by themselves. Use booleans or words for what switches rather than glides. \`set({ angle: 30 })\` is the learner's own change; it holds until the next step. Work everything else out from \`v\` while rendering: never keep a second copy of the state, and write no timers or tweens. \`useStep()\` gives the step index, \`useClock(on)\` seconds that keep running, for motion that never stops.
+- **Layout.** \`<Scene w={800} h={480} label="…">\` is a picture: an svg that scales to its space. App usually returns \`<><Scene>…</Scene><Controls>…</Controls></>\`. \`<Row>\` puts Scenes or Kits side by side. \`<Kit kind="chart" spec={…} steps={[{ focus: ["a"] }]} />\` places one of the kit's own visuals (not quiz or passage) in it.
+- **Controls** (inside \`<Controls>\`, at most 3): \`<Slider label value min max step unit onChange={(n) => set({ … })} />\`, \`<Choice label options={["棒球", "乒乓球"]} value onChange />\` (options may be \`{ value, label }\`), \`<Toggle label value onChange />\`, \`<Button label onClick />\`, \`<Value label value unit digits />\` for a live number.
+- **Drawing** (inside a Scene): \`<Label x y anchor size color bold>text</Label>\` (centred by default; a line break in the string starts a new line), \`<Line from={[x, y]} to={[x, y]} dashed />\`, \`<Arrow from to bend both label dashed />\`, \`<Dot x y r label place="top|bottom|left|right" />\`, \`<Shape points={[[x, y], …]} fill open />\`, \`<Icon name x y size />\`, \`<Show when={…}>…</Show>\` (fades in and out), and plain svg elements (\`<g>\`, \`<circle>\`, \`<path>\`, \`<rect>\`).
+- **\`<Drag x y onMove={(x, y) => set({ … })} label>\`** can be moved by hand; its children are drawn around (0, 0), and without any it is a round handle. Keep it on its path by working out the state in \`onMove\` (an angle from \`Math.atan2\`, a clamped x).
+- **\`<Axes x={[0, 10]} y={[0, 60]} at={[left, top, width, height]} xLabel yLabel equal>\`** is a graph inside a Scene; \`at\` includes its numbers and names. The parts above and \`<Curve f={(x) => …} from to dashed />\`, \`<Area f from to base />\` inside it take data coordinates; plain svg elements do not, so keep them outside.
+- **Colours**: \`color\` and \`fill\` take \`accent\`, \`soft\`, \`ink\`, \`muted\`, \`faint\`, \`line\`, \`fill\`, \`paper\`; in plain svg elements write \`var(--acc)\`, \`var(--acc-soft)\`, \`var(--fg)\`, \`var(--fg-2)\`, \`var(--fg-3)\`, \`var(--line)\`, \`var(--sub)\`, \`var(--bg)\`. No other colours: calm, thin strokes, one accent.
+- Keep everything 24 units inside the Scene, text at 14-18 units, and labels clear of each other at every step and at both ends of each control (a Han character is as wide as its size). Quantities stay true to scale and to the real formula. Say on the stage what can be dragged only when it is not obvious.
+
+Example (three steps; the shape and its graph move together):
+\`const S = [{ x: 2, curve: false }, { x: 8, curve: true }, { x: 5, curve: true }];
+const area = (x) => x * (20 - 2 * x);
+function App() {
+  const [v, set] = useSteps(S);
+  const w = (20 - 2 * v.x) * 16, d = v.x * 16;
+  return <>
+    <Scene w={800} h={440} label="圍欄的深度和面積">
+      <Line from={[40, 90]} to={[380, 90]} width={6} color="muted" />
+      <Label x={210} y={66} color="muted">牆</Label>
+      <Shape points={[[210 - w / 2, 90], [210 - w / 2, 90 + d], [210 + w / 2, 90 + d], [210 + w / 2, 90]]} width={3} />
+      <Label x={210} y={90 + d + 24}>{(20 - 2 * v.x).toFixed(1) + " m"}</Label>
+      <Axes x={[0, 10]} y={[0, 60]} at={[420, 40, 360, 370]} xLabel="深度（m）" yLabel="面積（m²）">
+        <Show when={v.curve}><Curve f={area} /></Show>
+        <Drag x={v.x} y={area(v.x)} label="深度" onMove={(x) => set({ x: Math.max(1, Math.min(9, x)) })} />
+      </Axes>
+    </Scene>
+    <Controls>
+      <Slider label="深度" value={v.x} min={1} max={9} step={0.1} unit="m" onChange={(x) => set({ x })} />
+      <Value label="面積" value={area(v.x)} digits={1} unit="m²" />
+    </Controls>
+  </>;
+}\`
 
 ## Drawing a sketch
 One \`<svg viewBox="0 0 800 460">\` holding the whole picture. Draw the final picture first, then decide which step each part appears in: later steps add to it and nothing already on show moves.
@@ -399,7 +429,7 @@ One \`<svg viewBox="0 0 800 460">\` holding the whole picture. Draw the final pi
 Example (three steps):
 \`<svg viewBox="0 0 640 220"><rect class="card" x="30" y="70" width="140" height="80" rx="12"/><text class="term" x="100" y="106" text-anchor="middle">電池</text><text class="gloss" x="100" y="128" text-anchor="middle">推動電荷的一方</text><g data-step="1"><path class="line arrow hot" d="M170 110H440"/><text class="note" x="305" y="94" text-anchor="middle">電荷被推著走</text></g><g data-step="2"><rect class="card" x="450" y="70" width="140" height="80" rx="12"/><text class="term" x="520" y="116" text-anchor="middle">燈泡</text></g></svg>\`
 
-Icons (for nodes, points, events, columns, \`U.icon\`): small line illustrations used purposefully (at most one per element). Available names: ${ICON_NAMES.join(', ')}.
+Icons (for nodes, points, events, columns, \`<Icon>\`): small line illustrations used purposefully (at most one per element). Available names: ${ICON_NAMES.join(', ')}.
 
 "suggestions" are 2-3 short, useful follow-up prompts in the learner's voice for every mode.`;
 
@@ -447,6 +477,6 @@ ${sections.join('\n\n')}
 They are the source of truth for this lesson: a screenshot or photo of a problem, a document, or a project folder. You can read them with Read, Glob and Grep. They are read-only, and nothing outside these exact paths/folders can be read. Always pass absolute paths; Glob and Grep need "path".
 - Look before you teach. For attached images, screenshots or single files, call Read on their exact path immediately to inspect them before answering. For a project folder, get the lay of the land first (Glob "*" and "*/*", README, manifests, entry points), then read the files that answer the question. Read also reads PDFs and images. Read selectively; send several calls in one turn when you can.
 - Teach from what the files or images actually show. Name where a fact comes from in the step text as the filename or path relative to the folder in \`backticks\`. When the files do not settle something, say so; when you add general knowledge, say that it is general. Never invent files, folders, functions, figures or contents.
-- Visuals: "architecture" for how a project is built, a "diagram" flowchart for control flow or request path, "code" to walk through a real excerpt (copy its lines exactly), "compare" for alternatives. For documents or problem screenshots, draw what they describe (a plot, custom html physics/geometry diagram, chart, timeline, or passage).
+- Visuals: "architecture" for how a project is built, a "diagram" flowchart for control flow or request path, "code" to walk through a real excerpt (copy its lines exactly), "compare" for alternatives. For documents or problem screenshots, draw what they describe (a plot, jsx physics/geometry scene, chart, timeline, or passage).
 - Each answer records only the files you read for it as its sources, so read again in follow-ups rather than answer from memory when details matter.`;
 };

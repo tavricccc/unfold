@@ -16,7 +16,7 @@ import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
   type KitKind, type LessonRecord, type Note, type QuizEntry, type Step, type Widget,
 } from '../lesson';
-import { kitBody, type QuizRef } from '../kit/doc';
+import { kitBody, widgetBody, type QuizRef } from '../kit/doc';
 import { canHighlight, hits, offsetsIn, paint, rangeOf } from '../marks';
 import { answerText, gradedByClaude, responseText } from '../quiz';
 import { DEFAULT_NARR_WIDTH, EFFORT_LABEL, MAX_NARR_WIDTH, MIN_NARR_WIDTH, MODEL_LABEL, type Gen, type Settings } from '../settings';
@@ -1307,11 +1307,14 @@ function WidgetFor({
     [isKit, w, steps, quizRefText, quizRefSource],
   );
 
+  /** the page of a visual Claude wrote as code */
+  const written = useMemo(() => (w.kind === 'jsx' || w.kind === 'html' ? widgetBody(w, []) : undefined), [w]);
+
   const body = (() => {
     if (w.kind === 'bubble-sort' && w.values?.length) return <BubbleSort ref={handle} values={w.values} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
     if (w.kind === 'plot' && w.plot) return <PlotWidget ref={handle} spec={w.plot} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
-    if (w.kind === 'html' && w.html) {
-      return <HtmlWidget ref={handle} html={w.html} step={step} animate={animate} onContextMenu={onContextMenu} onSelect={onSelect} onError={(m) => setErr((e) => e || m)} />;
+    if (written) {
+      return <HtmlWidget ref={handle} html={written} step={step} animate={animate} onContextMenu={onContextMenu} onSelect={onSelect} onError={(m) => setErr((e) => e || m)} />;
     }
     if (isKit) {
       return (

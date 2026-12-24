@@ -34,6 +34,7 @@ import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } f
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { CALC_HELP, calculate } from './calc.ts';
+import { compiled, compiledSteps } from './jsx.ts';
 import { playableSteps, realBreaks, sceneProblems, sketchProblems } from './check.ts';
 import { PROGRESS_HELP, pastLessons, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
@@ -84,7 +85,8 @@ type Start =
 /** One chapter as it is now, for read_chapter: its scenes as they are now, and its steps by scene. */
 function chapterView(ch: Chapter, n: number) {
   const starts = [...new Set(ch.from)].sort((a, b) => a - b);
-  const scenes = starts.map((f, scene) => ({ scene: scene + 1, visual: ch.versions[ch.from.lastIndexOf(f)] }));
+  // Claude edits the source; the compiled code is only for the app
+  const scenes = starts.map((f, scene) => ({ scene: scene + 1, visual: { ...ch.versions[ch.from.lastIndexOf(f)], js: undefined } }));
   const steps = ch.steps.map(({ scene: _s, ...st }, k) => {
     const at = sceneAt(ch, k);
     return { scene: at.scene + 1, index: at.index, ...st, task: ch.tasks[k] || undefined };
@@ -163,7 +165,7 @@ function toLesson(a: Answer): Lesson {
   const lacks = lacking(a, ['title', 'steps', 'subject', 'crumbs']);
   if (lacks.length) throw new Fixable([`a chapter needs ${lacks.join(', ')}`]);
   checkScenes(a.steps!);
-  return { title: a.title!, subject: a.subject!, crumbs: a.crumbs!, steps: a.steps!, suggestions: a.suggestions ?? [] };
+  return { title: a.title!, subject: a.subject!, crumbs: a.crumbs!, steps: compiledSteps(a.steps!), suggestions: a.suggestions ?? [] };
 }
 
 /** Turns the first answer of a new lesson into how it starts; `mayAsk` is false once the learner answered. */
@@ -208,22 +210,22 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
   let edited: Widget | undefined;
   if (a.edits?.length && !a.steps[0].scene && a.steps[0].reuseScene == null) {
     const cur = ch.versions[lastV];
-    const src = cur.kind === 'html' ? cur.html : cur.kind === 'sketch' ? cur.sketch?.svg : undefined;
-    if (!src) throw new Fixable(['edits only apply to an html or sketch scene; open a new scene on the first new step instead']);
+    const src = cur.kind === 'jsx' ? cur.jsx : cur.kind === 'html' ? cur.html : cur.kind === 'sketch' ? cur.sketch?.svg : undefined;
+    if (!src) throw new Fixable(['edits only apply to a jsx, html or sketch scene; open a new scene on the first new step instead']);
     let html = src;
     for (const e of a.edits) {
       const k = html.indexOf(e.find);
-      if (k < 0) throw new Fixable([`an edit's "find" text does not occur in the current ${cur.kind === 'sketch' ? 'svg' : 'html'} (call read_chapter to see it): ${e.find.slice(0, 80)}`]);
+      if (k < 0) throw new Fixable([`an edit's "find" text does not occur in the current ${cur.kind === 'sketch' ? 'svg' : cur.kind} (call read_chapter to see it): ${e.find.slice(0, 80)}`]);
       html = html.slice(0, k) + e.replace + html.slice(k + e.find.length);
     }
-    edited = cur.kind === 'sketch' ? { kind: 'sketch', sketch: { ...cur.sketch!, svg: html } } : { kind: 'html', html };
+    edited = cur.kind === 'sketch' ? { kind: 'sketch', sketch: { ...cur.sketch!, svg: html } } : cur.kind === 'jsx' ? compiled({ kind: 'jsx', jsx: html }) : { kind: 'html', html };
   }
   const starts = [...new Set(ch.from)].sort((a, b) => a - b);
   const priorScenes = starts.map((f) => ch.versions[ch.from.lastIndexOf(f)]);
   if (edited && priorScenes.length) priorScenes[priorScenes.length - 1] = edited;
   // new steps before the first scene they open continue the chapter's last scene, so they must fit it
   checkScenes(a.steps, { widget: edited ?? ch.versions[lastV], steps: ch.steps.slice(from), scenes: priorScenes });
-  return { ...base, at, steps: a.steps, ...(edited ? { edited } : {}) };
+  return { ...base, at, steps: compiledSteps(a.steps), ...(edited ? { edited } : {}) };
 }
 
 const checkSketches = (list: SketchSpec[]) => {
@@ -453,7 +455,7 @@ async function main() {
           const draft: Draft = {
             mode: d.mode, title: d.title, subject: d.subject, crumbs: d.crumbs,
             // only the playable steps go whole; the rest carry their text, so the draft stays small
-            steps: d.steps && steps.map((st, k) => (k < ready ? st : { text: st.text })),
+            steps: d.steps && steps.map((st, k) => (k < ready ? compiledSteps([st])[0] : { text: st.text })),
             ...(ready ? { ready } : {}),
           };
           if (d.mode === 'text' || d.mode === 'retell') draft.text = streamingText(json) ?? d.text;
