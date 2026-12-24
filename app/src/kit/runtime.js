@@ -14,7 +14,18 @@
   const ICONS = window.__UNFOLD_ICONS || {};
 
   // ---------- errors ----------
-  const report = (msg) => { try { parent.postMessage({ type: 'widget-error', message: String(msg).slice(0, 400) }, '*'); } catch (_) {} };
+  const trialErrors = [];
+  const seenTrialErrors = new Set();
+  const report = (msg) => {
+    const text = String(msg).slice(0, 400);
+    const stepLabel = U.step >= 0 ? `step ${U.step}` : 'load';
+    const key = `${stepLabel}|${text}`;
+    if (!seenTrialErrors.has(key)) {
+      seenTrialErrors.add(key);
+      trialErrors.push({ step: U.step, msg: text });
+    }
+    try { parent.postMessage({ type: 'widget-error', message: text }, '*'); } catch (_) {}
+  };
   addEventListener('error', (e) => report(`${e.message}${e.lineno ? ` (line ${e.lineno})` : ''}`));
   addEventListener('unhandledrejection', (e) => report(e.reason && e.reason.message ? e.reason.message : e.reason));
   const safe = (fn, ...a) => { try { return fn(...a); } catch (err) { report(err && err.message ? err.message : err); } };
@@ -94,12 +105,111 @@
       } catch (_) {}
     }
   };
+  // ---------- trial run ----------
+  /**
+   * Lets a step settle. A hidden window (the learner is doing something else meanwhile) runs timers
+   * only once a second, so there it takes turns through messages, which are not slowed down.
+   */
+  const settle = async (ms) => {
+    if (!document.hidden) return new Promise((r) => setTimeout(r, ms));
+    for (let k = 0; k < 10; k++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  };
+  const effOpacity = (el) => {
+    let op = 1;
+    for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      const v = parseFloat(cs.opacity);
+      if (!Number.isNaN(v)) op *= v;
+      if (op < 0.15) return op;
+    }
+    return op;
+  };
+  const sameBox = (a, b) =>
+    Math.abs(a.left - b.left) < 2 && Math.abs(a.top - b.top) < 2 &&
+    Math.abs(a.width - b.width) < 2 && Math.abs(a.height - b.height) < 2;
+  const runTrial = async (count) => {
+    const steps = Math.max(1, count | 0);
+    const problems = [];
+    const seen = new Set();
+    const add = (key, msg) => {
+      if (problems.length >= 6 || seen.has(key)) return;
+      seen.add(key);
+      problems.push(msg);
+    };
+    const flushErrors = () => {
+      for (const err of trialErrors) {
+        const where = err.step >= 0 ? `at step ${err.step}` : 'during load';
+        const short = err.msg.replace(/\s+/g, ' ').trim().slice(0, 140);
+        add(`err|${err.step}|${short}`, `Runtime error ${where}: ${short}. Fix the script error.`);
+      }
+    };
+    const measure = (stepIdx) => {
+      const fw = window.innerWidth || 820;
+      const fh = window.innerHeight || 560;
+      const svgs = [...document.querySelectorAll('svg')];
+      for (const svg of svgs) {
+        const sr = svg.getBoundingClientRect();
+        if (sr.width <= 0 || sr.height <= 0 || effOpacity(svg) < 0.15) continue;
+        const labels = [];
+        for (const el of svg.querySelectorAll('text')) {
+          const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!text) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          if (effOpacity(el) < 0.15) continue;
+          labels.push({ el, text, r });
+          const clipped =
+            r.left < sr.left - 6 || r.right > sr.right + 6 ||
+            r.top < sr.top - 6 || r.bottom > sr.bottom + 6 ||
+            r.left < -6 || r.right > fw + 6 ||
+            r.top < -6 || r.bottom > fh + 6;
+          if (clipped) {
+            const snippet = text.slice(0, 18);
+            add(`clip|${snippet}`, `At step ${stepIdx}, text "${snippet}" is clipped outside its SVG or frame; widen the viewBox or move it inward.`);
+          }
+        }
+        for (let i = 0; i < labels.length; i++) {
+          const a = labels[i];
+          for (let j = i + 1; j < labels.length; j++) {
+            const b = labels[j];
+            if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+            if (a.text === b.text && sameBox(a.r, b.r)) continue;
+            const ox = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+            const oy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+            if (ox > 8 && oy > a.r.height * 0.4 && oy > b.r.height * 0.4) {
+              const sa = a.text.slice(0, 18);
+              const sb = b.text.slice(0, 18);
+              const pair = sa < sb ? `${sa}|${sb}` : `${sb}|${sa}`;
+              add(`ov|${pair}`, `At step ${stepIdx}, text "${sa}" overlaps "${sb}"; move or shorten one of them.`);
+            }
+          }
+        }
+      }
+    };
+    flushErrors();
+    for (let i = 0; i < steps; i++) {
+      go(i, false);
+      await settle(60);
+      flushErrors();
+      measure(i);
+      if (i > 0) {
+        go(i, true);
+        await settle(20);
+        U.finish();
+        flushErrors();
+      }
+    }
+    try { parent.postMessage({ type: 'trial-done', problems: problems.slice(0, 6) }, '*'); } catch (_) {}
+  };
   addEventListener('message', (e) => {
     const d = e.data;
     if (!d) return;
     if (d.type === 'step') go(d.index | 0, !!d.animate);
+    else if (d.type === 'trial') void runTrial(d.count);
     else if (d.type === 'theme') applyTheme(d.vars);
     else if (d.type === 'fonts') applyFonts(d.faces);
+    else if (d.type === 'sketch-draft') safe(drawSketchDraft, d.svg);
     else if (d.type === 'quiz-state') quizHydrators.forEach((fn) => safe(fn, d.state || {}));
     else if (d.type === 'replay') {
       const idx = d.index != null ? d.index | 0 : Math.max(0, U.step);
@@ -2169,16 +2279,12 @@
     line.after(head);
     return head;
   }
-  function sketch(root, spec, steps) {
-    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
-    const host = h('div', 'u-sk', String(spec.svg || ''));
-    root.appendChild(host);
-    const svg = host.querySelector('svg');
-    if (!svg) { report('the sketch has no <svg>'); return; }
+  /** Strips unsafe elements, normalizes sizing and unstyled shapes, and places kit icons in a sketch SVG. */
+  function cleanSketch(host, svg, alt) {
     host.querySelectorAll('script,style,foreignObject,image,a').forEach((n) => n.remove());
     svg.removeAttribute('width'); svg.removeAttribute('height');
     svg.setAttribute('role', 'img');
-    if (spec.alt) svg.setAttribute('aria-label', spec.alt);
+    if (alt) svg.setAttribute('aria-label', alt);
     svg.querySelectorAll('rect,circle,ellipse,polygon,path,line,polyline').forEach((n) => {
       // a shape nothing styles would be invisible: it gets a plain outline
       const styled = n.closest('.card,.soft,.line,.solid,[fill]:not(svg),[stroke]:not(svg),[style]:not(svg)');
@@ -2188,15 +2294,64 @@
       const num = (k, d) => Number(g.getAttribute(k) || d);
       U.icon(g, g.getAttribute('data-icon'), num('data-x', 0), num('data-y', 0), num('data-size', 28), { color: g.classList.contains('hot') ? 'var(--acc)' : 'var(--fg-2)' });
     });
-    const reg = {};
+  }
+  /** Adds arrowheads drawn from each `.arrow` / `.arrows` line's end so they share its colour. */
+  function addArrowheads(svg, reg) {
     svg.querySelectorAll('.arrow,.arrows').forEach((n) => {
       if (!n.getTotalLength) return;
       // a head dims and lights up with its line
       for (const atStart of n.classList.contains('arrows') ? [false, true] : [false]) {
         const head = arrowhead(n, atStart);
-        if (head && n.id) put(reg, n.id, head);
+        if (head && reg && n.id) put(reg, n.id, head);
       }
     });
+  }
+  const DRAFT_SEL = 'rect,circle,ellipse,polygon,path,line,polyline,text,use,[data-icon]';
+  let draftHost = null, draftBox = '', draftSeen = 0;
+  /** Redraws a streaming sketch preview in place using its own viewBox so the view never jumps. */
+  function drawSketchDraft(markup) {
+    if (!draftHost) {
+      const root = h('div', 'u-root');
+      draftHost = h('div', 'u-sk');
+      root.appendChild(draftHost);
+      document.body.innerHTML = '';
+      document.body.appendChild(root);
+    }
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(markup || '');
+    const svg = tmp.querySelector('svg');
+    if (!svg) return;
+    cleanSketch(tmp, svg);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    const vb = (svg.getAttribute('viewBox') || '').trim();
+    const parts = vb.split(/[\s,]+/).map(Number);
+    if (parts[2] > 0) { svg.style.maxWidth = `${parts[2] * 1.5}px`; svg.style.margin = '0 auto'; }
+    if (vb !== draftBox) { draftBox = vb; draftSeen = 0; }
+    const els = [...svg.querySelectorAll(DRAFT_SEL)];
+    const fresh = els.slice(draftSeen);
+    draftSeen = els.length;
+    draftHost.replaceChildren(svg);
+    addArrowheads(svg);
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if (!calm && fresh.length) {
+      fresh.forEach((n) => {
+        if (n.animate) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        const next = n.nextElementSibling;
+        if (next && next.matches('.solid') && n.matches('.arrow,.arrows') && next.animate) {
+          next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        }
+      });
+    }
+  }
+  function sketch(root, spec, steps) {
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
+    const host = h('div', 'u-sk', String(spec.svg || ''));
+    root.appendChild(host);
+    const svg = host.querySelector('svg');
+    if (!svg) { report('the sketch has no <svg>'); return; }
+    cleanSketch(host, svg, spec.alt);
+    const reg = {};
+    addArrowheads(svg, reg);
     // the view is what was drawn: nothing past the canvas is cut off, and empty margins do not shrink it
     const fit = () => {
       const box = svg.getBBox(), m = 12;

@@ -12,7 +12,7 @@
     "build:contest": "tauri build --config src-tauri/tauri.contest.json",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
-    "check": "bun tests/expr.check.ts && bun tests/partial.check.ts && bun tests/kit.check.ts && bun tests/sketch.check.ts && bun tests/refs.check.ts && bun tests/scenes.check.ts && bun tests/rich.check.ts && bun tests/tools.check.ts && bun tests/samples.check.ts && bun tests/review.check.ts",
+    "check": "bun tests/all.ts",
     "build:agent": "bun tools/build-agent.ts"
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "preact": "^11.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   }

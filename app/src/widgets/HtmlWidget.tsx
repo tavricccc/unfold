@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { isolate, KIT_HEAD } from '../kit/doc';
+import { frameDoc } from '../kit/doc';
 import { loadWidgetFonts, type FontPayload } from '../kit/fonts';
 import type { QuizEntry } from '../lesson';
 import type { WidgetHandle, WidgetProps } from './types';
@@ -8,7 +8,7 @@ const VARS = ['--fg', '--fg-2', '--fg-3', '--fg-4', '--line', '--line-2', '--sub
 /** How long after a step change an html widget counts as still animating. */
 const ANIM_MS = 1600;
 
-function themeVars() {
+export function themeVars() {
   const cs = getComputedStyle(document.documentElement);
   return VARS.map((v) => `${v}:${cs.getPropertyValue(v).trim()};`).join('');
 }
@@ -47,10 +47,7 @@ export const HtmlWidget = forwardRef<
   const frameReady = useRef(false);
 
   // Only capture initial vars when `html` changes; live theme & font-size updates flow via postMessage.
-  const doc = useMemo(() => `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:">
-<style>:root{${themeVars()}} html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--fg);font-family:var(--sans);font-size:var(--para-fs,15px);-webkit-font-smoothing:antialiased;font-kerning:normal} body>*:not(script):not(style){max-width:100%}</style>
-${KIT_HEAD}</head><body>${isolate(html)}</body></html>`, [html]);
+  const doc = useMemo(() => frameDoc(html, themeVars()), [html]);
 
   useEffect(() => {
     setLoaded(false);

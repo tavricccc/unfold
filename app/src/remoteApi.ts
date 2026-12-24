@@ -204,5 +204,8 @@ export function httpApi(): Api {
         if (!eventSubs.size) { clearTimeout(retryTimer); sock?.close(); sock = null; }
       };
     },
+    // Visual trials run only in the host's desktop window.
+    onVisualTrial() { return () => {}; },
+    async trialResult() {},
   };
 }

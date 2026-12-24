@@ -2,6 +2,7 @@
 // can act on, so a failed check can be sent back for one repair.
 import { compile } from '../src/widgets/expr.ts';
 import { ICONS } from '../src/kit/icons.ts';
+import { jsxProblems } from './jsx.ts';
 import { KIT_KINDS, type Lesson, type SketchSpec, type Step, type Widget } from '../src/lesson.ts';
 
 /** The ids a kit visual defines, or undefined when the widget is not a kit visual. */
@@ -192,6 +193,8 @@ export function problems(w: Widget, steps: Step[]): string[] {
   const out: string[] = [];
   const spec = (w as unknown as Record<string, unknown>)[w.kind];
   if (w.kind === 'bubble-sort') { if (!w.values?.length) out.push('bubble-sort has no values'); return out; }
+  // one that has its compiled code was checked when it was written
+  if (w.kind === 'jsx') return w.js ? [] : jsxProblems(w.jsx);
   if (w.kind === 'html') {
     if (!w.html?.trim()) return ['html widget is empty'];
     for (const m of w.html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -310,7 +313,7 @@ const opensScene = (st: Step) => !!st.scene || st.reuseScene != null;
  * of its steps, because what they reveal is shown from the start until a step says otherwise; a
  * sketch does too, so its steps can be checked against the picture.
  */
-export function playableSteps(steps: Step[], closed: boolean): number {
+export function playableSteps(steps: Step[], closed: boolean, canPlay?: (w: Widget, count: number) => boolean): number {
   const done = closed ? steps.length : Math.max(0, steps.length - 1);
   if (!steps[0]?.scene || done === 0) return 0;
   const starts = steps.flatMap((st, k) => (opensScene(st) && k < done ? [k] : []));
@@ -328,9 +331,46 @@ export function playableSteps(steps: Step[], closed: boolean): number {
     seen.push(w);
     if (problems(w, steps.slice(s, end)).length) break;
     if (!shut && (KIT_KINDS as readonly string[]).includes(w.kind)) break;
+    if (canPlay && !canPlay(w, end - s)) break;
     ready = end;
   }
   return ready;
+}
+
+export interface TrialTarget {
+  widget: Widget;
+  /** Number of steps that play on this scene (including earlier steps when extending the last scene). */
+  count: number;
+  /** Prefix matching sceneProblems ("the scene opened at step N: " or ""). */
+  where: string;
+}
+
+/**
+ * Walks a run of steps (with an optional earlier scene being extended) and returns every jsx/html
+ * scene that should be trial-run along with its step count and error prefix.
+ */
+export function trialScenes(steps: Step[], base?: { widget: Widget; steps: Step[]; scenes?: Widget[] }): TrialTarget[] {
+  const out: TrialTarget[] = [];
+  const isCode = (w: Widget) => w.kind === 'html' || w.kind === 'jsx';
+  const starts = steps.flatMap((st, k) => (opensScene(st) ? [k] : []));
+  const seen: Widget[] = base ? [...(base.scenes ?? [base.widget])] : [];
+  if (base) {
+    const cont = steps.slice(0, starts[0] ?? steps.length);
+    if (cont.length && isCode(base.widget)) {
+      out.push({ widget: base.widget, count: base.steps.length + cont.length, where: '' });
+    }
+  }
+  starts.forEach((s, n) => {
+    const st = steps[s];
+    const own = steps.slice(s, starts[n + 1] ?? steps.length);
+    const where = starts.length > 1 || base ? `the scene opened at step ${s}: ` : '';
+    if (st.scene && st.reuseScene != null) return;
+    const w = st.scene ?? (st.reuseScene != null ? seen[st.reuseScene] : undefined);
+    if (!w) return;
+    seen.push(w);
+    if (isCode(w)) out.push({ widget: w, count: own.length, where });
+  });
+  return out;
 }
 
 /**

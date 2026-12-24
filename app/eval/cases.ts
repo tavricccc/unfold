@@ -94,3 +94,11 @@ export const COURSES: Case[] = [
   { id: 'trig-unit', question: '教我三角函數一整個單元', whole: true, look: '章節順序、長度與份量；每章有新東西、有接續；練習分布' },
   { id: 'cold-war-unit', question: '冷戰整個單元', whole: true, look: '章節順序、長度與份量；史實正確；章與章不重複' },
 ];
+
+/** Requests that call for a visual written as code: something to move, or a picture and a graph together. */
+export const VISUALS: Case[] = [
+  { id: 'lens', question: '凸透鏡成像 我想自己拖物體看像怎麼變', look: '拖物體時光線和像都跟著變；焦點內變虛像；標籤不重疊' },
+  { id: 'pendulum', question: '單擺的週期跟擺長有什麼關係 要看得到擺動 旁邊有圖', look: '擺動的快慢符合公式；圖上的點跟著擺長動' },
+  { id: 'interference', question: '兩個波源的干涉 讓我調距離看亮暗紋', look: '調整距離時條紋間距變化正確' },
+  { id: 'unit-circle', question: '單位圓怎麼變成 sin 的圖形', look: '圓上的點和曲線同步；拖曳順' },
+];
