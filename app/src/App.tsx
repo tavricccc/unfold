@@ -9,6 +9,7 @@ import { TitleBar } from './components/TitleBar';
 import { ToastStack, type ToastItem } from './components/Toast';
 import { Icon } from './icons';
 import { genOf, profileOf, useSettings } from './settings';
+import { runTrial } from './trial';
 import { Home } from './views/Home';
 import { LessonView } from './views/LessonView';
 import { ReviewView } from './views/ReviewView';
@@ -113,6 +114,16 @@ export default function App() {
     checkClaude();
     return api.onLessonEvent((e) => { if (e.type !== 'status' && e.type !== 'settings') refresh(); });
   }, [refresh, seedSamples, checkClaude]);
+
+  useEffect(() => {
+    if (!inTauri) return;
+    return api.onVisualTrial((req) => {
+      void runTrial(req.widget, req.count).then(
+        (problems) => api.trialResult(req.id, req.trial, problems),
+        () => api.trialResult(req.id, req.trial, []),
+      ).catch(() => {});
+    });
+  }, []);
 
   useEffect(() => {
     api.checkUpdate().then((u) => {

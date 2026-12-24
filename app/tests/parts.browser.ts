@@ -35,7 +35,7 @@ await b.step(1, true);
 await Bun.sleep(300);
 const mid = await slider();
 ok(mid > 2 && mid < 8, 'numbers glide between steps', mid);
-await Bun.sleep(700);
+await b.until(`+document.querySelector('.x-sl input').value === 8`);
 ok(near(await slider(), 8, 0.01), 'and arrive', await slider());
 let p = await at('.x-knob');
 await b.drag(p, [p[0] - 120, p[1] + 60]);
@@ -72,8 +72,7 @@ await show(source('mixed.jsx'));
 const pts = () => b.evaluate(`document.querySelector('.x-scene path').getAttribute('d')`);
 const still = await pts();
 await b.evaluate(`document.querySelectorAll('.x-btn')[0].click()`);
-await Bun.sleep(300);
-ok((await pts()) !== still, 'the clock runs once it is turned on');
+ok(await b.until(`document.querySelector('.x-scene path').getAttribute('d') !== ${JSON.stringify(still)}`) as boolean, 'the clock runs once it is turned on');
 
 // a broken visual says so, and only once it breaks
 await show('const S=[{a:{b:1}},{}]; function App(){const [v]=useSteps(S);return <Scene><Label x={1} y={1}>{v.a.b}</Label></Scene>}');

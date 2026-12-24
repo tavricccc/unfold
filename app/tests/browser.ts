@@ -30,7 +30,8 @@ export async function openBrowser(width = 800, height = 560) {
       const f = join(dir, 'page.html');
       writeFileSync(f, html.replace('<head>', '<head><script>window.errors=[];addEventListener("message",e=>{if(e.data&&e.data.type==="widget-error")errors.push(e.data.message)})</script>'));
       await s('Page.navigate', { url: `file:///${f.replace(/\\/g, '/')}` });
-      await Bun.sleep(500);
+      for (const end = Date.now() + 8000; Date.now() < end && !(await evaluate(`document.readyState==='complete'&&!!window.errors`)); ) await Bun.sleep(20);
+      await Bun.sleep(60);
     },
     step: (index: number, animate: boolean) => evaluate(`postMessage({type:'step',index:${index},animate:${animate}},'*')`),
     async drag(from: [number, number], to: [number, number]) {
@@ -40,6 +41,19 @@ export async function openBrowser(width = 800, height = 560) {
       await Bun.sleep(60);
     },
     async key(key: string) { for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key] }); await Bun.sleep(60); },
+    /** What the app's trial run (src/trial.ts) finds in this visual over its first `count` steps. */
+    async trial(html: string, count: number): Promise<string[]> {
+      await this.open(html.replace('<head>', '<head><script>addEventListener("message",e=>{if(e.data&&e.data.type==="trial-done")window.found=e.data.problems})</script>'));
+      await evaluate(`postMessage({type:'trial',count:${count}},'*')`);
+      return this.until<string[]>('window.found', 10_000);
+    },
+    /** Waits until the expression is true-ish, however busy the computer is, and returns it. */
+    async until<T = unknown>(expression: string, ms = 5000): Promise<T> {
+      for (const end = Date.now() + ms; ; await Bun.sleep(40)) {
+        const v = await evaluate(expression);
+        if (v || Date.now() > end) return v;
+      }
+    },
     async close() { ws.close(); proc.kill(); await proc.exited; try { rmSync(dir, { recursive: true, force: true }); } catch { /* Edge may still hold a file; it is in the temp folder */ } },
   };
 }

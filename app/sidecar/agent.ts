@@ -34,8 +34,9 @@ import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } f
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { CALC_HELP, calculate } from './calc.ts';
+import { playableSteps, realBreaks, sceneProblems, sketchProblems, trialScenes, type TrialTarget } from './check.ts';
 import { compiled, compiledSteps } from './jsx.ts';
-import { playableSteps, realBreaks, sceneProblems, sketchProblems } from './check.ts';
+import { closeTrials, isCodeVisual, readRequest, trialSource, trialsEnabled, tryVisual } from './trial.ts';
 import { PROGRESS_HELP, pastLessons, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
 import { parsePartial, streamingSketch } from './partial.ts';
@@ -48,12 +49,6 @@ const PROGRESS_TOOL = 'mcp__unfold__get_progress';
 /** Unfold's own tools: their input is a tool call, never the answer being written. */
 const OWN_TOOLS = [READ_TOOL, CALC_TOOL, PROGRESS_TOOL];
 const emit = (o: unknown) => process.stdout.write(JSON.stringify(o) + '\n');
-
-async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const c of process.stdin) chunks.push(c as Buffer);
-  return Buffer.concat(chunks).toString('utf8');
-}
 
 interface Req {
   question: string; model?: string; effort?: string; askFirst?: boolean; refs?: string[];
@@ -206,7 +201,6 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
   if (!a.steps?.length) throw new Fixable(['extend needs steps']);
   const ch = chs[at];
   const lastV = ch.versions.length - 1;
-  const from = ch.from[lastV];
   let edited: Widget | undefined;
   if (a.edits?.length && !a.steps[0].scene && a.steps[0].reuseScene == null) {
     const cur = ch.versions[lastV];
@@ -220,11 +214,8 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
     }
     edited = cur.kind === 'sketch' ? { kind: 'sketch', sketch: { ...cur.sketch!, svg: html } } : cur.kind === 'jsx' ? compiled({ kind: 'jsx', jsx: html }) : { kind: 'html', html };
   }
-  const starts = [...new Set(ch.from)].sort((a, b) => a - b);
-  const priorScenes = starts.map((f) => ch.versions[ch.from.lastIndexOf(f)]);
-  if (edited && priorScenes.length) priorScenes[priorScenes.length - 1] = edited;
   // new steps before the first scene they open continue the chapter's last scene, so they must fit it
-  checkScenes(a.steps, { widget: edited ?? ch.versions[lastV], steps: ch.steps.slice(from), scenes: priorScenes });
+  checkScenes(a.steps, extendBase(chs, at, edited));
   return { ...base, at, steps: compiledSteps(a.steps), ...(edited ? { edited } : {}) };
 }
 
@@ -263,8 +254,19 @@ function aside(rec: LessonRecord): string {
   ].join('');
 }
 
+/** What a follow-up's steps continue: the chapter's last scene, as edited, and the scenes they may re-open. */
+function extendBase(chs: Chapter[], at: number, edited?: Widget) {
+  const ch = chs[at];
+  const lastV = ch.versions.length - 1;
+  const from = ch.from[lastV];
+  const starts = [...new Set(ch.from)].sort((a, b) => a - b);
+  const priorScenes = starts.map((f) => ch.versions[ch.from.lastIndexOf(f)]);
+  if (edited && priorScenes.length) priorScenes[priorScenes.length - 1] = edited;
+  return { widget: edited ?? ch.versions[lastV], steps: ch.steps.slice(from), scenes: priorScenes };
+}
+
 async function main() {
-  const req = JSON.parse(await readStdin()) as Req;
+  const req = JSON.parse(await readRequest()) as Req;
   if (!req.question?.trim()) throw new Error('empty question');
   const rec = req.record;
   const chs = rec ? chaptersOf(rec) : [];
@@ -362,6 +364,37 @@ async function main() {
     let ready = 0, playAt = '';
     /** throttle live sketch previews: last emit time and completed element count */
     let sketchAt = 0, sketchCount = 0;
+    const trialSeen = new Set<string>();
+    const trialOk = new Set<string>();
+    let lastDraft: Answer | undefined;
+    let lastClosed = false;
+    let runDone = false;
+    /** A draft of what has streamed. Only the playable steps go whole; the rest carry their text, so it stays small. */
+    const draftOf = (d: Answer): Draft => ({
+      mode: d.mode, title: d.title, subject: d.subject, crumbs: d.crumbs,
+      steps: d.steps && [...compiledSteps(d.steps.slice(0, ready)), ...d.steps.slice(ready).map((st) => ({ text: st.text }))],
+      ...(ready ? { ready } : {}),
+    });
+    /** Whether a streamed scene may play yet: a visual written as code first has to pass a trial, started here. */
+    const canPlayDraft = (scene: Widget, count: number): boolean => {
+      if (!trialsEnabled() || !isCodeVisual(scene)) return true;
+      const w = compiled(scene);
+      const key = `${w.kind}:${trialSource(w)}`;
+      if (trialOk.has(key)) return true;
+      if (!trialSeen.has(key)) {
+        trialSeen.add(key);
+        void tryVisual(w, count).then((found) => {
+          if (found.length || runDone || !lastDraft?.steps) return;
+          trialOk.add(key);
+          const next = playableSteps(lastDraft.steps, lastClosed, canPlayDraft);
+          if (next <= ready) return;
+          ready = next;
+          shown.any = true;
+          emit({ type: 'partial', lesson: draftOf(lastDraft) });
+        });
+      }
+      return false;
+    };
     const q = query({
       prompt,
       options: {
@@ -389,136 +422,166 @@ async function main() {
         ...(process.env.UNFOLD_CLAUDE_PATH ? { pathToClaudeCodeExecutable: process.env.UNFOLD_CLAUDE_PATH } : {}),
       },
     });
-    for await (const m of q as AsyncIterable<any>) {
-      if (m.type === 'assistant' && m.error && ACCOUNT_ERRORS[m.error]) throw new AccountError(ACCOUNT_ERRORS[m.error]);
-      if (m.type === 'system' && m.subtype === 'init') {
-        if (m.model) model = m.model;
-        if (m.session_id) { sid = m.session_id; emit({ type: 'session', id: m.session_id }); }
-      }
-      if (m.type === 'stream_event') {
-        const ev = m.event;
-        if (ev?.type === 'message_start') setPhase('正在想怎麼教…');
-        if (ev?.type === 'content_block_start' && ev.content_block?.type === 'tool_use') {
-          block = ev.content_block.name ?? '';
-          json = '';
-          if (block === READ_TOOL) setPhase('正在看前面寫過的內容…');
-          if (block === CALC_TOOL) setPhase('正在驗算數字…');
-          if (block === PROGRESS_TOOL) setPhase('正在看你的學習紀錄…');
-          if (block === WEB_SEARCH) setPhase('正在網路上查最新資料…');
-          if (block === WEB_FETCH) setPhase('正在讀取網頁內容…');
-          if (REF_TOOLS.includes(block)) setPhase(block === 'Read' ? '正在讀資料…' : block === 'Glob' ? '正在看資料夾裡有什麼…' : '正在資料裡搜尋…');
+    try {
+      for await (const m of q as AsyncIterable<any>) {
+        if (m.type === 'assistant' && m.error && ACCOUNT_ERRORS[m.error]) throw new AccountError(ACCOUNT_ERRORS[m.error]);
+        if (m.type === 'system' && m.subtype === 'init') {
+          if (m.model) model = m.model;
+          if (m.session_id) { sid = m.session_id; emit({ type: 'session', id: m.session_id }); }
         }
-        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && (REF_TOOLS.includes(block) || WEB_TOOLS.includes(block))) {
-          json += ev.delta.partial_json;
-          continue;
-        }
-        if (ev?.type === 'content_block_stop' && block === WEB_SEARCH) {
-          try {
-            const inp = JSON.parse(json || '{}');
-            if (typeof inp.query === 'string') setPhase(`正在網路上查「${inp.query.slice(0, 40)}」…`);
-          } catch { /* the call itself is checked by Claude Code */ }
-          block = '';
-          continue;
-        }
-        if (ev?.type === 'content_block_stop' && block === WEB_FETCH) {
-          try {
-            const inp = JSON.parse(json || '{}');
-            if (typeof inp.url === 'string') {
-              const host = new URL(inp.url).hostname.replace(/^www\./, '');
-              setPhase(`正在讀 ${host} 的內容…`);
-            }
-          } catch { /* the call itself is checked by Claude Code */ }
-          block = '';
-          continue;
-        }
-        if (ev?.type === 'content_block_stop' && REF_TOOLS.includes(block)) {
-          try {
-            const inp = JSON.parse(json || '{}');
-            const where = typeof inp.file_path === 'string' ? shortPath(resolve(inp.file_path), refs) : typeof inp.path === 'string' ? shortPath(resolve(inp.path), refs) : '';
-            if (block === 'Read' && where) setPhase(`正在讀 ${where}…`);
-            else if (block === 'Grep' && typeof inp.pattern === 'string') setPhase(`正在搜尋「${inp.pattern.slice(0, 40)}」…`);
-            else if (block === 'Glob' && where) setPhase(`正在看 ${where} 裡有什麼…`);
-          } catch { /* a call that does not parse is refused by Claude Code itself */ }
-          block = '';
-          continue;
-        }
-        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && !OWN_TOOLS.includes(block)) {
-          json += ev.delta.partial_json;
-          const d = parsePartial(json) as (Answer & { suggestions?: unknown }) | undefined;
-          if (!d) continue;
-          const steps = d.steps ?? [];
-          // the steps are done once a field written after them has begun
-          const sketching = 'sketches' in d || /"sketches"\s*:/.test(json);
-          const closed = 'suggestions' in d || 'edits' in d;
-          if (d.mode === 'chapter') {
-            const at = `${steps.length}|${closed}`;
-            if (at !== playAt) { playAt = at; ready = playableSteps(steps, closed); }
-          } else ready = 0;
-          const draft: Draft = {
-            mode: d.mode, title: d.title, subject: d.subject, crumbs: d.crumbs,
-            // only the playable steps go whole; the rest carry their text, so the draft stays small
-            steps: d.steps && steps.map((st, k) => (k < ready ? compiledSteps([st])[0] : { text: st.text })),
-            ...(ready ? { ready } : {}),
-          };
-          if (d.mode === 'text' || d.mode === 'retell') draft.text = streamingText(json) ?? d.text;
-          // questions and a course plan arrive whole; only their title or opening line streams
-          if (d.mode === 'ask') { draft.text = d.text; setPhase('正在想要先問你什麼…'); }
-          if (d.mode === 'course') setPhase('正在規劃整課…');
-          const sk = d.mode === 'chapter' && !ready ? streamingSketch(json) : undefined;
-          const now = Date.now();
-          const key = `${draft.mode}|${draft.title ?? ''}|${steps.length}|${ready}|${Math.floor((draft.text?.length ?? 0) / 12)}`;
-          const baseChanged = (draft.title || draft.text || steps.length) && key !== sent;
-          const sketchChanged = !!sk && sk.count > sketchCount && now - sketchAt >= 400;
-          if (baseChanged || sketchChanged) {
-            if (sk) {
-              draft.sketching = sk.svg;
-              if (sk.count > sketchCount) { sketchCount = sk.count; sketchAt = now; }
-            }
-            sent = key; shown.any = true;
-            emit({ type: 'partial', lesson: draft });
+        if (m.type === 'stream_event') {
+          const ev = m.event;
+          if (ev?.type === 'message_start') setPhase('正在想怎麼教…');
+          if (ev?.type === 'content_block_start' && ev.content_block?.type === 'tool_use') {
+            block = ev.content_block.name ?? '';
+            json = '';
+            if (block === READ_TOOL) setPhase('正在看前面寫過的內容…');
+            if (block === CALC_TOOL) setPhase('正在驗算數字…');
+            if (block === PROGRESS_TOOL) setPhase('正在看你的學習紀錄…');
+            if (block === WEB_SEARCH) setPhase('正在網路上查最新資料…');
+            if (block === WEB_FETCH) setPhase('正在讀取網頁內容…');
+            if (REF_TOOLS.includes(block)) setPhase(block === 'Read' ? '正在讀資料…' : block === 'Glob' ? '正在看資料夾裡有什麼…' : '正在資料裡搜尋…');
           }
-          const drawing = steps[steps.length - 1]?.scene;
-          if (sketching) setPhase(d.mode === 'retell' ? '正在畫出你講的模型…' : '正在畫給你看…');
-          else if (drawing || d.edits) setPhase(drawing?.kind === 'bubble-sort' ? '正在排好要比的數字…' : '正在畫給你看…');
-          else if (draft.text) setPhase('正在回答…');
-          else if (draft.steps?.length) setPhase('正在寫步驟…');
+          if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && (REF_TOOLS.includes(block) || WEB_TOOLS.includes(block))) {
+            json += ev.delta.partial_json;
+            continue;
+          }
+          if (ev?.type === 'content_block_stop' && block === WEB_SEARCH) {
+            try {
+              const inp = JSON.parse(json || '{}');
+              if (typeof inp.query === 'string') setPhase(`正在網路上查「${inp.query.slice(0, 40)}」…`);
+            } catch { /* the call itself is checked by Claude Code */ }
+            block = '';
+            continue;
+          }
+          if (ev?.type === 'content_block_stop' && block === WEB_FETCH) {
+            try {
+              const inp = JSON.parse(json || '{}');
+              if (typeof inp.url === 'string') {
+                const host = new URL(inp.url).hostname.replace(/^www\./, '');
+                setPhase(`正在讀 ${host} 的內容…`);
+              }
+            } catch { /* the call itself is checked by Claude Code */ }
+            block = '';
+            continue;
+          }
+          if (ev?.type === 'content_block_stop' && REF_TOOLS.includes(block)) {
+            try {
+              const inp = JSON.parse(json || '{}');
+              const where = typeof inp.file_path === 'string' ? shortPath(resolve(inp.file_path), refs) : typeof inp.path === 'string' ? shortPath(resolve(inp.path), refs) : '';
+              if (block === 'Read' && where) setPhase(`正在讀 ${where}…`);
+              else if (block === 'Grep' && typeof inp.pattern === 'string') setPhase(`正在搜尋「${inp.pattern.slice(0, 40)}」…`);
+              else if (block === 'Glob' && where) setPhase(`正在看 ${where} 裡有什麼…`);
+            } catch { /* a call that does not parse is refused by Claude Code itself */ }
+            block = '';
+            continue;
+          }
+          if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && !OWN_TOOLS.includes(block)) {
+            json += ev.delta.partial_json;
+            const d = parsePartial(json) as (Answer & { suggestions?: unknown }) | undefined;
+            if (!d) continue;
+            const steps = d.steps ?? [];
+            // the steps are done once a field written after them has begun
+            const sketching = 'sketches' in d || /"sketches"\s*:/.test(json);
+            const closed = 'suggestions' in d || 'edits' in d;
+            if (d.mode === 'chapter') {
+              lastDraft = d;
+              lastClosed = closed;
+              const at = `${steps.length}|${closed}`;
+              if (at !== playAt) { playAt = at; ready = Math.max(ready, playableSteps(steps, closed, canPlayDraft)); }
+            } else ready = 0;
+            const draft = draftOf(d);
+            if (d.mode === 'text' || d.mode === 'retell') draft.text = streamingText(json) ?? d.text;
+            // questions and a course plan arrive whole; only their title or opening line streams
+            if (d.mode === 'ask') { draft.text = d.text; setPhase('正在想要先問你什麼…'); }
+            if (d.mode === 'course') setPhase('正在規劃整課…');
+            const sk = d.mode === 'chapter' && !ready ? streamingSketch(json) : undefined;
+            const now = Date.now();
+            const key = `${draft.mode}|${draft.title ?? ''}|${steps.length}|${ready}|${Math.floor((draft.text?.length ?? 0) / 12)}`;
+            const baseChanged = (draft.title || draft.text || steps.length) && key !== sent;
+            const sketchChanged = !!sk && sk.count > sketchCount && now - sketchAt >= 400;
+            if (baseChanged || sketchChanged) {
+              if (sk) {
+                draft.sketching = sk.svg;
+                if (sk.count > sketchCount) { sketchCount = sk.count; sketchAt = now; }
+              }
+              sent = key; shown.any = true;
+              emit({ type: 'partial', lesson: draft });
+            }
+            const drawing = steps[steps.length - 1]?.scene;
+            if (sketching) setPhase(d.mode === 'retell' ? '正在畫出你講的模型…' : '正在畫給你看…');
+            else if (drawing || d.edits) setPhase(drawing?.kind === 'bubble-sort' ? '正在排好要比的數字…' : '正在畫給你看…');
+            else if (draft.text) setPhase('正在回答…');
+            else if (draft.steps?.length) setPhase('正在寫步驟…');
+          }
+        }
+        if (m.type === 'result') {
+          if (m.subtype === 'success' && m.structured_output) {
+            const u = m.usage ?? {};
+            const total = m.total_cost_usd ?? 0;
+            const before = resume ? spent.get(resume) ?? 0 : 0;
+            if (sid) spent.set(sid, total);
+            const cost: Cost = {
+              // below the earlier total, the session had not saved one: this is the run's own cost
+              usd: total >= before ? total - before : total,
+              session: sid, total,
+              input: u.input_tokens ?? 0, output: u.output_tokens ?? 0,
+              cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
+            };
+            return { answer: realBreaks(m.structured_output) as Answer, cost };
+          }
+          throw new Error(`generation failed: ${m.subtype}${m.errors ? ' ' + JSON.stringify(m.errors) : ''}`);
         }
       }
-      if (m.type === 'result') {
-        if (m.subtype === 'success' && m.structured_output) {
-          const u = m.usage ?? {};
-          const total = m.total_cost_usd ?? 0;
-          const before = resume ? spent.get(resume) ?? 0 : 0;
-          if (sid) spent.set(sid, total);
-          const cost: Cost = {
-            // below the earlier total, the session had not saved one: this is the run's own cost
-            usd: total >= before ? total - before : total,
-            session: sid, total,
-            input: u.input_tokens ?? 0, output: u.output_tokens ?? 0,
-            cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
-          };
-          return { answer: realBreaks(m.structured_output) as Answer, cost };
-        }
-        throw new Error(`generation failed: ${m.subtype}${m.errors ? ' ' + JSON.stringify(m.errors) : ''}`);
-      }
+      throw new Error('generation ended without a result');
+    } finally {
+      runDone = true;
     }
-    throw new Error('generation ended without a result');
+  };
+
+  /** Runs browser trials for the given code visuals while showing status to the learner. */
+  const runTrials = async (targets: TrialTarget[]): Promise<string[]> => {
+    if (!targets.length || !trialsEnabled()) return [];
+    setPhase('正在試跑畫面…');
+    const out: string[] = [];
+    for (const t of targets) {
+      const probs = await tryVisual(t.widget, t.count);
+      for (const p of probs) out.push(t.where + p);
+    }
+    return out;
   };
 
   /**
    * Converts an answer; when it has problems Claude can fix, asks once in the same session for a
-   * corrected answer. The costs of both runs are added up.
+   * corrected answer. The costs of both runs are added up. After the repair, static checks still
+   * apply, while remaining trial problems are logged and shown rather than failing the lesson.
    */
-  const settle = async <T,>(first: { answer: Answer; cost: Cost }, convert: (a: Answer) => T): Promise<{ value: T; cost: Cost }> => {
+  const settle = async <T,>(
+    first: { answer: Answer; cost: Cost },
+    convert: (a: Answer) => T,
+    verify?: (v: T) => Promise<string[]>,
+  ): Promise<{ value: T; cost: Cost }> => {
+    const check = async (a: Answer, allowTrialIssues: boolean): Promise<T> => {
+      const value = convert(a);
+      if (!verify) return value;
+      const issues = await verify(value);
+      if (!issues.length) return value;
+      if (allowTrialIssues) {
+        console.error(`showing visual despite trial problems: ${issues.join('; ')}`);
+        return value;
+      }
+      throw new Fixable(issues);
+    };
     try {
-      return { value: convert(first.answer), cost: first.cost };
+      return { value: await check(first.answer, false), cost: first.cost };
     } catch (e) {
       if (!(e instanceof Fixable) || !sid) throw e;
       console.error(`repairing: ${e.message}`);
       setPhase('正在檢查並修正…');
       const fix = await run(`你剛才的回答有這些問題，學生還沒看到它：\n- ${e.issues.join('\n- ')}\n請修正後重新輸出完整的回答（同樣的 mode，內容不變，只修正問題）。`, sid, { any: false });
       const c = fix.cost, p = first.cost;
-      return { value: convert(fix.answer), cost: { ...c, usd: p.usd + c.usd, input: p.input + c.input, output: p.output + c.output, cacheRead: p.cacheRead + c.cacheRead, cacheWrite: p.cacheWrite + c.cacheWrite } };
+      const value = await check(fix.answer, true);
+      return { value, cost: { ...c, usd: p.usd + c.usd, input: p.input + c.input, output: p.output + c.output, cacheRead: p.cacheRead + c.cacheRead, cacheWrite: p.cacheWrite + c.cacheWrite } };
     }
   };
 
@@ -532,7 +595,7 @@ async function main() {
       prefix = `第 ${k + 1} / ${n} 章 · `;
       setPhase('正在想怎麼教…');
       const r = k === from && first ? await first(chapterAsk(course, k)) : await run(chapterAsk(course, k), sid, { any: false });
-      const settled = await settle(r, toLesson);
+      const settled = await settle(r, toLesson, (v) => runTrials(trialScenes(v.steps)));
       const value = sourced(settled.value), cost = settled.cost;
       written++;
       const next = k + 1 < n ? { question: course.outline[k + 1].goal, at: written - 1 } : undefined;
@@ -543,7 +606,7 @@ async function main() {
 
   /** Plays out how a new lesson starts. */
   const begin = async (first: { answer: Answer; cost: Cost }, mayAsk: boolean) => {
-    const { value, cost } = await settle(first, (a) => toStart(a, mayAsk));
+    const { value, cost } = await settle(first, (a) => toStart(a, mayAsk), (v) => v.kind === 'lesson' ? runTrials(trialScenes(v.lesson.steps)) : Promise.resolve([]));
     if (value.kind === 'ask') { reads.clear(); return emit({ type: 'ask', ask: value.ask, model, cost }); }
     if (value.kind === 'lesson') return emit({ type: 'lesson', lesson: sourced(value.lesson), model, cost });
     // what was read to plan the course counts toward its first chapter
@@ -607,7 +670,7 @@ async function main() {
     const askRegen = `學生希望重新生成第 ${chapter + 1} 章「${target.title}」（原本的問題／目標：${target.question}）。${note}\n請用 "chapter" 重新寫一次這一章，換個更清楚的講法或更好的互動視覺；不要重複其他章節已經講過的內容。`;
     const freshRegen = `這是一堂已經在上的課，你在新的對話裡接手。以下是到目前為止的內容：\n\n${outline(chs)}${aside(rec)}\n\n${askRegen}`;
     const result = await resumeOr(askRegen, () => freshRegen);
-    const { value, cost } = await settle(result, toLesson);
+    const { value, cost } = await settle(result, toLesson, (v) => runTrials(trialScenes(v.steps)));
     emit({ type: 'replace', replacePart, lesson: sourced(value), model, cost });
     return;
   }
@@ -643,7 +706,15 @@ async function main() {
     : '';
   const ask = `${where(chs, at, req.step, rec.quiz, rec.review)}${quoteNote}${newFilesNote}\n學生追問：${req.question}`;
   const result = await resumeOr(ask, () => freshWith(ask));
-  const { value, cost } = await settle(result, (a) => toPart(a, req.question, chs, at));
+  const { value, cost } = await settle(
+    result,
+    (a) => toPart(a, req.question, chs, at),
+    (v) => v.mode === 'chapter' && v.lesson
+      ? runTrials(trialScenes(v.lesson.steps))
+      : v.mode === 'extend' && v.steps
+        ? runTrials(trialScenes(v.steps, extendBase(chs, at, v.edited)))
+        : Promise.resolve([]),
+  );
   emit({ type: 'part', part: value.lesson ? { ...value, lesson: sourced(value.lesson) } : sourced(value), model, cost });
 }
 
@@ -674,4 +745,6 @@ function explain(e: unknown): string {
 main().catch((e) => {
   emit({ type: 'error', message: explain(e) });
   process.exitCode = 1;
+}).finally(() => {
+  closeTrials();
 });
