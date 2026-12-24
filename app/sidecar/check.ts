@@ -193,7 +193,8 @@ export function problems(w: Widget, steps: Step[]): string[] {
   const out: string[] = [];
   const spec = (w as unknown as Record<string, unknown>)[w.kind];
   if (w.kind === 'bubble-sort') { if (!w.values?.length) out.push('bubble-sort has no values'); return out; }
-  if (w.kind === 'jsx') return jsxProblems(w.jsx);
+  // one that has its compiled code was checked when it was written
+  if (w.kind === 'jsx') return w.js ? [] : jsxProblems(w.jsx);
   if (w.kind === 'html') {
     if (!w.html?.trim()) return ['html widget is empty'];
     for (const m of w.html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {

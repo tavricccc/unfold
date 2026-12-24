@@ -9,9 +9,12 @@ declare const Bun: { Transpiler: new (o: object) => { transformSync(code: string
 /** What the frame gives a jsx visual; anything else it uses it has to define itself. */
 export const PARTS = ['Scene', 'Row', 'Controls', 'Kit', 'Slider', 'Choice', 'Toggle', 'Button', 'Value', 'Axes', 'Curve', 'Area', 'Line', 'Arrow', 'Dot', 'Shape', 'Label', 'Icon', 'Drag', 'Show', 'Fragment'] as const;
 
-const transpiler = new Bun.Transpiler({
+let made: { transformSync(code: string): string } | undefined;
+// Made when first used: the browser preview loads this file too (through check.ts), and has no Bun.
+// The names are ones a visual would not pick for itself: `h` is what it calls a height.
+const transpiler = () => made ??= new Bun.Transpiler({
   loader: 'jsx', target: 'browser',
-  tsconfig: JSON.stringify({ compilerOptions: { jsx: 'react', jsxFactory: 'h', jsxFragmentFactory: 'Fragment' } }),
+  tsconfig: JSON.stringify({ compilerOptions: { jsx: 'react', jsxFactory: '__h', jsxFragmentFactory: '__Fragment' } }),
 });
 const done = new Map<string, { js: string } | { error: string }>();
 
@@ -21,7 +24,7 @@ export function compileJsx(source: string): { js: string } | { error: string } {
   if (known) return known;
   let out: { js: string } | { error: string };
   try {
-    out = { js: transpiler.transformSync(source.replace(/^\s*export\s+(?:default\s+)?(?=(?:async\s+)?(?:function|const|let|class)\b)/gm, '')) };
+    out = { js: transpiler().transformSync(source.replace(/^\s*export\s+(?:default\s+)?(?=(?:async\s+)?(?:function|const|let|class)\b)/gm, '')) };
   } catch (e) {
     // a syntax error comes alone or as a list of them, each with the line it is on
     const list = (e instanceof AggregateError ? e.errors : [e]) as { message: string; position?: { line: number; lineText: string } | null }[];
@@ -39,8 +42,8 @@ export function jsxProblems(source: string | undefined): string[] {
   const out: string[] = [];
   if (/^\s*import\b|\bimport\s*\(|\brequire\s*\(/m.test(source)) out.push('the jsx imports a module; every part and hook is already there, without importing');
   if (!/\b(?:function\s+App\b|(?:const|let|class)\s+App\b)/.test(source)) out.push('the jsx must define a component named App');
-  // in the compiled code a part is always h's first argument, so text and comparisons are not mistaken for one
-  const used = new Set([...built.js.matchAll(/\bh\(\s*([A-Z]\w*)/g)].map((m) => m[1]));
+  // in the compiled code a part is always __h's first argument, so text and comparisons are not mistaken for one
+  const used = new Set([...built.js.matchAll(/\b__h\(\s*([A-Z]\w*)/g)].map((m) => m[1]));
   for (const name of used) {
     if (!(PARTS as readonly string[]).includes(name) && !new RegExp(`\\b(?:function|const|let|class)\\s+${name}\\b`).test(source)) out.push(`<${name}> is not a part and is not defined`);
   }

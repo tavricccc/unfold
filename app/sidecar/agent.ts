@@ -212,11 +212,11 @@ function toPart(a: Answer, q: string, chs: Chapter[], at: number): Part {
       if (k < 0) throw new Fixable([`an edit's "find" text does not occur in the current ${cur.kind === 'sketch' ? 'svg' : cur.kind} (call read_chapter to see it): ${e.find.slice(0, 80)}`]);
       html = html.slice(0, k) + e.replace + html.slice(k + e.find.length);
     }
-    edited = cur.kind === 'sketch' ? { kind: 'sketch', sketch: { ...cur.sketch!, svg: html } } : cur.kind === 'jsx' ? compiled({ kind: 'jsx', jsx: html }) : { kind: 'html', html };
+    edited = cur.kind === 'sketch' ? { kind: 'sketch', sketch: { ...cur.sketch!, svg: html } } : cur.kind === 'jsx' ? { kind: 'jsx', jsx: html } : { kind: 'html', html };
   }
   // new steps before the first scene they open continue the chapter's last scene, so they must fit it
   checkScenes(a.steps, extendBase(chs, at, edited));
-  return { ...base, at, steps: compiledSteps(a.steps), ...(edited ? { edited } : {}) };
+  return { ...base, at, steps: compiledSteps(a.steps), ...(edited ? { edited: compiled(edited) } : {}) };
 }
 
 const checkSketches = (list: SketchSpec[]) => {

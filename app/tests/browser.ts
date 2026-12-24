@@ -13,15 +13,20 @@ export async function openBrowser(width = 800, height = 560) {
   const ws = new WebSocket(url);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
   let id = 0;
-  const waiting = new Map<number, (v: any) => void>();
-  ws.addEventListener('message', (e) => { const m = JSON.parse(String(e.data)); if (m.error) throw new Error(`${m.error.message} ${JSON.stringify(m)}`); waiting.get(m.id)?.(m.result); waiting.delete(m.id); });
-  const send = (method: string, params: object = {}, sessionId?: string) => new Promise<any>((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+  const waiting = new Map<number, { done: (v: any) => void; fail: (e: Error) => void }>();
+  ws.addEventListener('message', (e) => {
+    const m = JSON.parse(String(e.data));
+    if (m.error) waiting.get(m.id)?.fail(new Error(m.error.message)); else waiting.get(m.id)?.done(m.result);
+    waiting.delete(m.id);
+  });
+  const send = (method: string, params: object = {}, sessionId?: string) => new Promise<any>((done, fail) => { waiting.set(++id, { done, fail }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (method: string, params: object = {}) => send(method, params, sessionId);
   await s('Page.enable');
   await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-  const evaluate = async (expression: string) => (await s('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  /** The value of an expression; undefined while the page is being replaced. */
+  const evaluate = (expression: string) => s('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }).then((r) => r.result?.value, () => undefined);
   const mouse = (type: string, x: number, y: number) => s('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   return {
     evaluate,
@@ -41,6 +46,14 @@ export async function openBrowser(width = 800, height = 560) {
       await Bun.sleep(60);
     },
     async key(key: string) { for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key] }); await Bun.sleep(60); },
+    /** Opens an address, collecting everything the page fails on. */
+    async go(url: string) {
+      await s('Page.addScriptToEvaluateOnNewDocument', { source: 'window.failed=[];addEventListener("error",e=>failed.push(e.message));addEventListener("unhandledrejection",e=>failed.push(String(e.reason)))' });
+      await s('Page.navigate', { url });
+    },
+    async shot(file: string) { writeFileSync(file, Buffer.from((await s('Page.captureScreenshot')).data, 'base64')); },
+    /** Puts the page behind another tab, as when the learner's window is minimised. */
+    async hide() { await send('Target.createTarget', { url: 'about:blank' }); await this.until('document.hidden'); },
     /** What the app's trial run (src/trial.ts) finds in this visual over its first `count` steps. */
     async trial(html: string, count: number): Promise<string[]> {
       await this.open(html.replace('<head>', '<head><script>addEventListener("message",e=>{if(e.data&&e.data.type==="trial-done")window.found=e.data.problems})</script>'));

@@ -126,7 +126,7 @@ async function one(c: Case) {
     visuals: steps.flatMap((s) => (s.scene ? [s.scene.kind] : [])),
     tools: TOOLS.filter(([said]) => events.some((e) => e.type === 'status' && e.text?.includes(said))).map(([, name]) => name),
     repair: err.match(/repairing: .*/)?.[0],
-    trials: events.flatMap((e) => (e.type === 'trial' ? [{ kind: e.widget!.kind, count: e.count, found: e.found }] : [])),
+    log: err.slice(-1500), trials: events.flatMap((e) => (e.type === 'trial' ? [{ at: e.at, kind: e.widget!.kind, count: e.count, found: e.found }] : [])),
     code: steps.flatMap((s) => { const src = s.scene?.jsx ?? s.scene?.html; return src ? [{ kind: s.scene!.kind, chars: src.length }] : []; }),
     outside: questions.filter((q) => OUTSIDE.test(q.prompt)).map((q) => q.prompt),
     key: questions.map((q) => ({ prompt: q.prompt, options: q.options, answer: answerText(q), explanation: q.explanation })),

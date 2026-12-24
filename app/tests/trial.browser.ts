@@ -30,6 +30,7 @@ await check('text over text', scene('<Label x={200} y={100}>第一個標籤</Lab
 await check('text cut off', scene('<Label x={395} y={100} anchor="start">太長的標籤</Label>'), 1, /clipped/);
 await check('text hidden by Show', scene('<Label x={200} y={100}>第一個標籤</Label><Show when={false}><Label x={204} y={103}>第二個標籤</Label></Show>'), 1);
 await check('labels swapped between steps', scene('<Show when={step === 0}><Label x={200} y={100}>第一個標籤</Label></Show><Show when={step === 1}><Label x={204} y={103}>第二個標籤</Label></Show>'), 2);
+await check('names of its own', jsx('function App() { const h = 240, w = 400, t = 1, U = 2; return <><Scene w={w} h={h}><Label x={w / 2} y={h / 2}>{h + t + U}</Label></Scene></>; }'), 2);
 const own = join(import.meta.dir, 'visuals');
 for (const f of readdirSync(own)) await check(f, jsx(readFileSync(join(own, f), 'utf8')), 3);
 
@@ -43,6 +44,16 @@ for (const f of readdirSync(join(import.meta.dir, '../samples'))) {
     }
   }
 }
+// a hidden window slows timers down, but the trial still has to finish and to see the same
+await b.hide();
+if (!(await b.evaluate('document.hidden'))) { bad++; console.log('FAIL: the page is not hidden'); }
+await Bun.sleep(11_000);
+const t0 = Date.now();
+await check('good, while hidden', jsx(readFileSync(join(own, 'throw.jsx'), 'utf8')), 8);
+await check('throws, while hidden', scene('<Label x={200} y={100}>{step === 6 ? step.a.b : "好"}</Label>'), 8, /step 6/i);
+await check('text over text, while hidden', scene('<Label x={200} y={100}>第一個標籤</Label><Show when={step > 5}><Label x={214} y={103}>第二個標籤</Label></Show>'), 8, /step 6.*overlaps/);
+if (Date.now() - t0 > 9000) { bad++; console.log('FAIL: slow while hidden', Date.now() - t0); }
+
 await b.close();
 console.log(bad ? `${bad} of ${ran} failed` : `trial run ok (${ran} visuals)`);
 process.exit(bad ? 1 : 0);

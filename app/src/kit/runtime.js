@@ -106,7 +106,14 @@
     }
   };
   // ---------- trial run ----------
-  const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  /**
+   * Lets a step settle. A hidden window (the learner is doing something else meanwhile) runs timers
+   * only once a second, so there it takes turns through messages, which are not slowed down.
+   */
+  const settle = async (ms) => {
+    if (!document.hidden) return new Promise((r) => setTimeout(r, ms));
+    for (let k = 0; k < 10; k++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  };
   const effOpacity = (el) => {
     let op = 1;
     for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
@@ -183,12 +190,12 @@
     flushErrors();
     for (let i = 0; i < steps; i++) {
       go(i, false);
-      await waitMs(60);
+      await settle(60);
       flushErrors();
       measure(i);
       if (i > 0) {
         go(i, true);
-        await waitMs(20);
+        await settle(20);
         U.finish();
         flushErrors();
       }

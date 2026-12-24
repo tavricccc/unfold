@@ -26,7 +26,7 @@ bun run tauri build
 
 `bun run check` 同時執行所有 `tests/*.check.ts`：運算式、串流解析器、視覺元件組（含測驗題型與答案比對）、參考資料夾、畫面與邊寫邊播，以及計算機、學習紀錄和示範課程去個資的檢查。
 
-需要瀏覽器的檢查另外執行（用 headless Edge，不會開視窗）：`bun tests/parts.browser.ts` 實際拖曳、按鍵、換步驟來測 JSX 零件；`bun tests/trial.browser.ts` 確認試跑抓得到壞掉的視覺、不誤報好的；`bun tests/look.ts <資料夾>` 把 `tests/visuals/` 的視覺拍成亮色和深色截圖。`eval/run.ts --trial` 會讓評測也經過試跑。
+需要瀏覽器的檢查另外執行（用 headless Edge，不會開視窗）：`bun tests/parts.browser.ts` 實際拖曳、按鍵、換步驟來測 JSX 零件；`bun tests/trial.browser.ts` 確認試跑抓得到壞掉的視覺、不誤報好的；`bun tests/app.browser.ts` 打開實際介面（示範版）確認課程放得出來；`bun tests/look.ts <資料夾>` 把 `tests/visuals/` 的視覺拍成亮色和深色截圖。`eval/run.ts --trial` 會讓評測也經過試跑。
 
 單獨執行 `bun run dev` 會在瀏覽器開啟介面，使用錄好的範例課程（`src/preview.ts`）和假的生成器，方便不靠 Claude 調整版面。
 

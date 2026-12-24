@@ -15,7 +15,7 @@
   const paint = (c, or) => COLORS[c || or] || c;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   /** Told to the host like any other error, without stopping what is already drawn. */
-  const complain = (err) => setTimeout(() => { throw err instanceof Error ? err : new Error(String(err)); });
+  const complain = (err) => queueMicrotask(() => { throw err instanceof Error ? err : new Error(String(err)); });
 
   // ---------- steps & motion ----------
   let now = { index: 0, animate: false };
@@ -338,7 +338,7 @@
   }
   const SceneOf = Scene;
   const P = Object.assign(Object.create(null), {
-    h, Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback,
+    __h: h, __Fragment: Fragment, Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback,
     useSteps, useStep, useClock,
     Scene: (props) => h(Drawn.Provider, { value: true }, h(SceneOf, props)),
     Row, Controls, Kit, Slider, Choice, Toggle, Button, Value, Axes, Curve, Area, Line, Arrow, Dot, Shape, Label, Icon, Drag, Show,
