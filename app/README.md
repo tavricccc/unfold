@@ -32,7 +32,7 @@ bun run tauri build
 
 ## 架構
 
-- `sidecar/agent.ts`：從 stdin 讀一個問題，以 NDJSON 輸出事件（`status`、`session`、`partial`、`lesson` / `part`、`note`、`retell`、`error`）。它用自訂系統提示呼叫 Agent SDK，所有回答共用一個 JSON schema（`sidecar/prompt.ts`），並提供幾個工具：`read_chapter` 讀取某一章目前的樣子（步驟和編輯後的視覺）、`calculate` 驗算數字（`sidecar/calc.ts`，用 `expr.ts` 的解析器）、`get_progress` 讀這堂課或整個課程庫的作答紀錄（`sidecar/progress.ts`，只讀；課程資料夾由 app 以 `UNFOLD_LESSONS_DIR` 傳入），另外還有 WebSearch 和 WebFetch。系統提示寫的是教學原則（說明為什麼、舉具體例子、數字要查證、拿不準就問學生），不規定章節流程、題數或難度。帳號問題（未登入、付款、帳號暫停）會轉成看得懂的說明。
+- `sidecar/agent.ts`：從 stdin 讀 NDJSON（第一行是問題，之後接收畫面試跑結果），以 NDJSON 輸出事件（`status`、`session`、`partial`、`trial`、`lesson` / `part`、`note`、`retell`、`error`）。它用自訂系統提示呼叫 Agent SDK，所有回答共用一個 JSON schema（`sidecar/prompt.ts`），並提供幾個工具：`read_chapter` 讀取某一章目前的樣子（步驟和編輯後的視覺）、`calculate` 驗算數字（`sidecar/calc.ts`，用 `expr.ts` 的解析器）、`get_progress` 讀這堂課或整個課程庫的作答紀錄（`sidecar/progress.ts`，只讀；課程資料夾由 app 以 `UNFOLD_LESSONS_DIR` 傳入），另外還有 WebSearch 和 WebFetch。系統提示寫的是教學原則（說明為什麼、舉具體例子、數字要查證、拿不準就問學生），不規定章節流程、題數或難度。帳號問題（未登入、付款、帳號暫停）會轉成看得懂的說明。
 - 新課程可以先發問：當範圍、呈現方式或學生程度會影響課程時，Claude 會以 `ask` 回答（1 到 4 題，附選項）。課程停在 `asking`，學生選選項、自己打字或略過，答案會接續同一個 session。首頁的「先問我」會要求 Claude 一律先問；沒開時由它自己判斷。
 - 整套課程：Claude 以 `course` 回答新課程，列出 2 到 8 章的大綱，sidecar 再在同一個 session 裡逐章寫出。每章寫好就馬上出現（第一章是課程本身，其餘是 `more` 裡的課程部分）；中途停止或失敗的課程會從下一章接著寫（`continue_course`）。
 - 參考資料夾：首頁的「參考資料夾」（或把資料夾拖進視窗）會把資料夾附到新課程上，可以是要解說的專案，也可以是要拿來教的文件。資料夾在這堂課裡固定不變（課程檔裡的 `refs`）。Claude 會多拿到 Read、Glob 和 Grep，由 PreToolUse hook 和 `canUseTool` 限制在這些資料夾內（`sidecar/refs.ts`），系統提示也會多一段要求先讀再教、並註明檔案。回答時讀過的檔案會存成 `sources`，顯示在回答下方。
@@ -41,6 +41,7 @@ bun run tauri build
 - 追問會接續課程的 Claude Code session（課程檔裡的 `session`），讓 Claude 記得自己先前的回答，prompt cache 也能持續命中。同樣的原因，同一堂課的系統提示和工具列表不會改變。session 無法接續時，sidecar 會根據課程大綱開一個新的。session 存在 app 資料夾的 `sessions` 底下。
 - `src/chapters.ts`：課程檔如何解讀成章節、項目、畫面和字框，介面和 sidecar 共用。生成中的章節也會照同樣方式解讀，只包含已經能播的步驟。
 - `src-tauri/src/lib.rs`：啟動 sidecar，把課程以 JSON 存在 app 資料夾（附每次生成的花費），並向介面送出 `lesson-event`。
+- 畫面試跑（`sidecar/trial.ts`、`src/trial.ts`）：當 `UNFOLD_TRIAL=1`（由桌面 app 設定），`html` 和 `jsx` 視覺在交給學生前，會透過獨立的本機事件 `visual-trial` 送到主視窗的隱藏 sandbox iframe（`allow-scripts`、無網路 CSP）逐一試跑所有步驟，回報執行錯誤以及 SVG 文字裁切／重疊問題，再交給 sidecar 既有的單次修正（`trial_result` 只限本機視窗，不寫入課程檔也不轉送遠端裝置）；修正後若仍有試跑問題則記錄到 stderr 並照常顯示。串流中的草稿也會先非同步試跑，通過前不標為 `ready`。
 - `sidecar/partial.ts`：在回答串流時解析寫到一半的內容，讓標題和步驟（或回覆文字）一寫出來就出現在介面上。
 - 邊寫邊播：新的一章還在寫時，sidecar 會在草稿裡標出前幾步已經完整、檢查過，可以播放（`ready`，判斷在 `sidecar/check.ts` 的 `playableSteps`）。一步要等下一步開始寫才算完整。用 reveal 逐步顯示的元件組畫面，要等它的步驟全部寫完才播，否則之後才出現的東西會一開始就看得到。學生可以先看前幾步，後面的邊寫邊加進來；追問開的新章節一可以播就會跳過去。
 - `src/`：React 介面。元件在 `src/widgets/`：

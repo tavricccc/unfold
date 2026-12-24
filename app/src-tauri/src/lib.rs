@@ -577,10 +577,11 @@ fn delete_folder(app: AppHandle, id: String) -> Result<(), String> {
   Ok(())
 }
 
-/// Running generations: lesson id -> sidecar pid, plus the ids the learner stopped.
+/// Running generations: lesson id -> sidecar pid, open stdin pipes for visual trials, plus the ids the learner stopped.
 #[derive(Default)]
 struct Jobs {
   running: Mutex<HashMap<String, u32>>,
+  inputs: Mutex<HashMap<String, std::process::ChildStdin>>,
   stopped: Mutex<HashSet<String>>,
 }
 
@@ -1076,6 +1077,7 @@ fn delete_lesson(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 fn cancel_lesson(app: AppHandle, jobs: tauri::State<Jobs>, id: String) -> Result<(), String> {
   let pid = jobs.running.lock().map_err(|e| e.to_string())?.remove(&id);
+  let _ = jobs.inputs.lock().map(|mut m| m.remove(&id));
   let Some(pid) = pid else { return Err("這一課已經不在生成了".into()) };
   jobs.stopped.lock().map_err(|e| e.to_string())?.insert(id.clone());
   kill_tree(pid);
@@ -1579,6 +1581,27 @@ fn regenerate_chapter(
   Ok(())
 }
 
+/// Delivers a visual trial result back to the running sidecar. Local window only (not in remote dispatch).
+/// Finishing or cancelling while a trial is in flight is not an error.
+#[tauri::command]
+fn trial_result(jobs: tauri::State<Jobs>, id: String, trial: u64, problems: Vec<String>) -> Result<(), String> {
+  let mut line = serde_json::to_string(&json!({ "type": "trial-result", "trial": trial, "problems": problems }))
+    .map_err(|e| e.to_string())?;
+  line.push('\n');
+  let mut inputs = match jobs.inputs.lock() {
+    Ok(m) => m,
+    Err(e) => e.into_inner(),
+  };
+  let Some(stdin) = inputs.get_mut(&id) else {
+    return Ok(());
+  };
+  if let Err(e) = stdin.write_all(line.as_bytes()).and_then(|_| stdin.flush()) {
+    log::debug!("trial result for {id} not sent (job likely ended): {e}");
+    inputs.remove(&id);
+  }
+  Ok(())
+}
+
 /// Runs the sidecar for one lesson. While the lesson has a pending follow-up (or a course chapter
 /// being written), drafts and errors belong to it instead of the lesson itself.
 fn spawn_job(app2: AppHandle, id2: String, req: Value) {
@@ -1613,6 +1636,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
       }
       Err(e) => log::warn!("no lessons folder for the sidecar: {e}"),
     }
+    cmd.env("UNFOLD_TRIAL", "1");
     #[cfg(not(windows))]
     cmd.process_group(0);
     let mut child = match hidden(&mut cmd)
@@ -1630,16 +1654,35 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
     }
     let was_stopped = || jobs.stopped.lock().map(|mut s| s.remove(&id2)).unwrap_or(false);
     if let Some(mut stdin) = child.stdin.take() {
-      if let Err(e) = stdin.write_all(req.to_string().as_bytes()) {
+      let mut line = req.to_string();
+      line.push('\n');
+      if let Err(e) = stdin.write_all(line.as_bytes()).and_then(|_| stdin.flush()) {
+        if let Ok(mut m) = jobs.running.lock() {
+          m.remove(&id2);
+        }
         return fail(format!("無法傳送問題：{e}"));
       }
+      if let Ok(mut m) = jobs.inputs.lock() {
+        m.insert(id2.clone(), stdin);
+      }
     }
+    let cleanup = |jobs: &Jobs, id: &str| {
+      if let Ok(mut m) = jobs.inputs.lock() {
+        m.remove(id);
+      }
+      if let Ok(mut m) = jobs.running.lock() {
+        m.remove(id);
+      }
+    };
     let stdout = child.stdout.take().expect("stdout is piped");
     let mut got_result = false;
     for line in BufReader::new(stdout).lines() {
       let line = match line {
         Ok(l) => l,
-        Err(e) => return fail(format!("讀取 sidecar 輸出失敗：{e}")),
+        Err(e) => {
+          cleanup(&jobs, &id2);
+          return fail(format!("讀取 sidecar 輸出失敗：{e}"));
+        }
       };
       let ev: Value = match serde_json::from_str(&line) {
         Ok(v) => v,
@@ -1690,7 +1733,10 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
             Ok(()) => {
               emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
             }
-            Err(m) => return fail(m),
+            Err(m) => {
+              cleanup(&jobs, &id2);
+              return fail(m);
+            }
           }
         }
         Some("session") => {
@@ -1737,7 +1783,10 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
             Ok(()) => {
               emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
             }
-            Err(m) => return fail(m),
+            Err(m) => {
+              cleanup(&jobs, &id2);
+              return fail(m);
+            }
           }
         }
         Some("note") | Some("retell") => {
@@ -1759,7 +1808,10 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
           });
           match saved {
             Ok(()) => emit_lesson(&app2, json!({ "id": id2, "type": "ready" })),
-            Err(m) => return fail(format!("無法儲存課程：{m}")),
+            Err(m) => {
+              cleanup(&jobs, &id2);
+              return fail(format!("無法儲存課程：{m}"));
+            }
           }
         }
         Some("lesson") | Some("part") => {
@@ -1815,7 +1867,24 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
             Ok(()) => {
               emit_lesson(&app2, json!({ "id": id2, "type": "ready" }));
             }
-            Err(m) => return fail(m),
+            Err(m) => {
+              cleanup(&jobs, &id2);
+              return fail(m);
+            }
+          }
+        }
+        Some("trial") => {
+          let payload = json!({
+            "id": id2,
+            "trial": ev["trial"],
+            "widget": ev["widget"],
+            "count": ev["count"],
+          });
+          // Main window only: do not store in the record and do not broadcast to remote clients.
+          if let Some(w) = app2.get_webview_window("main") {
+            let _ = w.emit("visual-trial", payload);
+          } else {
+            let _ = app2.emit("visual-trial", payload);
           }
         }
         Some("error") => {
@@ -1830,9 +1899,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
       }
     }
     let status = child.wait();
-    if let Ok(mut m) = jobs.running.lock() {
-      m.remove(&id2);
-    }
+    cleanup(&jobs, &id2);
     if was_stopped() {
       return;
     }
@@ -1935,6 +2002,7 @@ pub fn run() {
       continue_course,
       regenerate_chapter,
       cancel_lesson,
+      trial_result,
       remote::remote_status,
       remote::remote_configure,
       remote::remote_set_password,

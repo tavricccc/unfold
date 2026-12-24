@@ -1,7 +1,7 @@
 // Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
 // remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
 // screenshots) an in-memory store seeded with recorded lessons, which the demo build (demo.ts) only reads.
-import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, MentalModel, Note, Part, QuizEntry, ReviewEntry, SearchHit } from './lesson';
+import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, MentalModel, Note, Part, QuizEntry, ReviewEntry, SearchHit, Widget } from './lesson';
 import type { Gen } from './settings';
 import { chaptersOf, courseWritten, itemsOf } from './chapters';
 import bubble from '../fixtures/bubble.json';
@@ -33,6 +33,9 @@ export const isMacApp = inTauri && typeof navigator !== 'undefined' && /Mac/i.te
 /** A browser on another device, talking to a host over remote access (the host marks its pages). */
 export const remoteMode = !inTauri && typeof window !== 'undefined'
   && ('__UNFOLD_REMOTE__' in window || import.meta.env.VITE_UNFOLD_REMOTE === '1');
+
+/** Request from the sidecar asking the desktop window to trial-run a code visual. */
+export interface VisualTrialRequest { id: string; trial: number; widget: Widget; count: number }
 
 export interface Api {
   listLessons(): Promise<LessonMeta[]>;
@@ -101,6 +104,10 @@ export interface Api {
   checkUpdate(): Promise<{ version: string; install: () => Promise<void> } | null>;
   openLink(url: string): Promise<void>;
   onLessonEvent(cb: (e: LessonEvent) => void): () => void;
+  /** Desktop app only: listens for sidecar requests to trial-run a visual in a hidden sandbox. */
+  onVisualTrial(cb: (req: VisualTrialRequest) => void): () => void;
+  /** Desktop app only: sends the result of a visual trial back to the sidecar. */
+  trialResult(id: string, trial: number, problems: string[]): Promise<void>;
 }
 
 function tauriApi(): Api {
@@ -193,6 +200,13 @@ function tauriApi(): Api {
       event.then((m) => m.listen<LessonEvent>('lesson-event', (e) => cb(e.payload))).then((u) => (dead ? u() : (off = u)));
       return () => { dead = true; off?.(); };
     },
+    onVisualTrial(cb) {
+      let off: (() => void) | undefined;
+      let dead = false;
+      event.then((m) => m.listen<VisualTrialRequest>('visual-trial', (e) => cb(e.payload))).then((u) => (dead ? u() : (off = u)));
+      return () => { dead = true; off?.(); };
+    },
+    trialResult: (id, trial, problems) => call('trial_result', { id, trial, problems }),
   };
 }
 
@@ -571,6 +585,8 @@ function mockApi(): Api {
       bus.addEventListener('e', h);
       return () => bus.removeEventListener('e', h);
     },
+    onVisualTrial() { return () => {}; },
+    async trialResult() {},
   };
   if (!demoMode) return preview;
   // the demo only plays finished lessons: anything that would ask Claude says so instead

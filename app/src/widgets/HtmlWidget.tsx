@@ -8,7 +8,7 @@ const VARS = ['--fg', '--fg-2', '--fg-3', '--fg-4', '--line', '--line-2', '--sub
 /** How long after a step change an html widget counts as still animating. */
 const ANIM_MS = 1600;
 
-function themeVars() {
+export function themeVars() {
   const cs = getComputedStyle(document.documentElement);
   return VARS.map((v) => `${v}:${cs.getPropertyValue(v).trim()};`).join('');
 }
