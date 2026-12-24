@@ -2,7 +2,9 @@ import type { KitKind, QuizEntry, SketchSpec, Step, Widget } from '../lesson';
 import { demoMode } from '../demo';
 import { extractMathMap } from '../rich';
 import { ICONS } from './icons';
+import preact from './preact.js?raw';
 import answer from './answer.js?raw';
+import parts from './parts.js?raw';
 import runtime from './runtime.js?raw';
 
 /** JSON that is safe inside a <script> element. */
@@ -19,6 +21,23 @@ export const KIT_HEAD = `<script>window.__UNFOLD_ICONS=${js(ICONS)}</script><scr
 export function isolate(html: string): string {
   return html.replace(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi, (all, attrs = '', code: string) =>
     /\bsrc\s*=|type\s*=\s*["']?module/i.test(attrs) ? all : `<script${attrs}>{\n${code}\n}</script>`);
+}
+
+/** The whole page a sandboxed visual runs in: the host's theme, the kit, then the visual's own markup. No network. */
+export const frameDoc = (body: string, vars: string) => `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:">
+<style>:root{${vars}} html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--fg);font-family:var(--sans);font-size:var(--para-fs,15px);-webkit-font-smoothing:antialiased;font-kerning:normal} body>*:not(script):not(style){max-width:100%}</style>
+${KIT_HEAD}</head><body>${isolate(body)}</body></html>`;
+
+/** The markup of a jsx visual: Preact, the kit's parts, then the compiled code, which defines App. */
+export const jsxBody = (code: string) =>
+  `<script>${preact}</script><script>${parts}</script><script>U.play(function(P){with(P){return (function(){${code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')}\n;return App})()}})</script>`;
+
+/** The markup of a visual that runs in the sandboxed frame, or undefined for the app's own (plot, bubble-sort). */
+export function widgetBody(w: Widget, steps: Step[]): string | undefined {
+  if (w.kind === 'html') return w.html;
+  if (w.kind === 'jsx') return w.js && jsxBody(w.js);
+  return (w as unknown as Record<string, unknown>)[w.kind] && w.kind !== 'plot' && w.kind !== 'bubble-sort' ? kitBody(w, steps) : undefined;
 }
 
 export interface QuizRef { text: string; source?: string }

@@ -199,9 +199,13 @@ export interface PlotSpec {
 }
 
 export interface Widget {
-  kind: 'bubble-sort' | 'plot' | 'html' | KitKind;
+  kind: 'bubble-sort' | 'plot' | 'jsx' | 'html' | KitKind;
   values?: number[];
   plot?: PlotSpec;
+  /** a visual Claude wrote from the kit's parts: its source, and the source compiled (sidecar/jsx.ts) for the frame to run */
+  jsx?: string;
+  js?: string;
+  /** lessons saved before jsx visuals existed: a hand-written page */
   html?: string;
   sketch?: SketchSpec;
   chart?: ChartSpec;
