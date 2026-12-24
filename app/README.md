@@ -24,7 +24,9 @@ bun run tauri build
 
 字型內建在 `src/fonts`：介面和內文用 SweiInter（Inter 加獅尾黑體，依 unicode-range 切片），程式碼用 DM Mono。`FONT_DIR=<放 SweiInter .ttf 的資料夾> bun tools/fetch-fonts.ts` 會重新產生（需要裝有 fonttools 和 brotli 的 Python）。
 
-`bun run check` 執行運算式、串流解析器、視覺元件組（含測驗題型與答案比對）、參考資料夾、畫面與邊寫邊播，以及計算機、學習紀錄和示範課程去個資的檢查。
+`bun run check` 同時執行所有 `tests/*.check.ts`：運算式、串流解析器、視覺元件組（含測驗題型與答案比對）、參考資料夾、畫面與邊寫邊播，以及計算機、學習紀錄和示範課程去個資的檢查。
+
+需要瀏覽器的檢查另外執行（用 headless Edge，不會開視窗）：`bun tests/parts.browser.ts` 實際拖曳、按鍵、換步驟來測 JSX 零件；`bun tests/trial.browser.ts` 確認試跑抓得到壞掉的視覺、不誤報好的；`bun tests/look.ts <資料夾>` 把 `tests/visuals/` 的視覺拍成亮色和深色截圖。`eval/run.ts --trial` 會讓評測也經過試跑。
 
 單獨執行 `bun run dev` 會在瀏覽器開啟介面，使用錄好的範例課程（`src/preview.ts`）和假的生成器，方便不靠 Claude 調整版面。
 
@@ -37,7 +39,7 @@ bun run tauri build
 - 整套課程：Claude 以 `course` 回答新課程，列出 2 到 8 章的大綱，sidecar 再在同一個 session 裡逐章寫出。每章寫好就馬上出現（第一章是課程本身，其餘是 `more` 裡的課程部分）；中途停止或失敗的課程會從下一章接著寫（`continue_course`）。
 - 參考資料夾：首頁的「參考資料夾」（或把資料夾拖進視窗）會把資料夾附到新課程上，可以是要解說的專案，也可以是要拿來教的文件。資料夾在這堂課裡固定不變（課程檔裡的 `refs`）。Claude 會多拿到 Read、Glob 和 Grep，由 PreToolUse hook 和 `canUseTool` 限制在這些資料夾內（`sidecar/refs.ts`），系統提示也會多一段要求先讀再教、並註明檔案。回答時讀過的檔案會存成 `sources`，顯示在回答下方。
 - 畫面與字框：視覺寫在步驟上。每一章的第一步用 `scene` 開一個畫面，之後的步驟都在這個畫面上播放，直到某一步再開新的畫面（例如換個情境、放大某個部分、最後的總整理）。每個畫面的步驟各自從 0 開始編號。開畫面的步驟會附上 `task`（現在要看什麼、試什麼）；任何一步都可以附 `board`，由介面在視覺旁邊寫出算式和關鍵數值，同一個畫面裡會延續到後面的步驟。舊的課程只有一個 `widget`，照原本的方式播放。
-- 每次追問都會選一種模式：`chapter`（新章節，有自己的畫面）、`extend`（在正在讀的章節加步驟：接著最後一個畫面編號，HTML 用尋找取代來改，或開一個新畫面）或 `text`（只用文字回答）。章節標題由 Claude 決定，學生可以改名。
+- 每次追問都會選一種模式：`chapter`（新章節，有自己的畫面）、`extend`（在正在讀的章節加步驟：接著最後一個畫面編號，JSX、HTML 和 sketch 用尋找取代來改，或開一個新畫面）或 `text`（只用文字回答）。章節標題由 Claude 決定，學生可以改名。
 - 追問會接續課程的 Claude Code session（課程檔裡的 `session`），讓 Claude 記得自己先前的回答，prompt cache 也能持續命中。同樣的原因，同一堂課的系統提示和工具列表不會改變。session 無法接續時，sidecar 會根據課程大綱開一個新的。session 存在 app 資料夾的 `sessions` 底下。
 - `src/chapters.ts`：課程檔如何解讀成章節、項目、畫面和字框，介面和 sidecar 共用。生成中的章節也會照同樣方式解讀，只包含已經能播的步驟。
 - `src-tauri/src/lib.rs`：啟動 sidecar，把課程以 JSON 存在 app 資料夾（附每次生成的花費），並向介面送出 `lesson-event`。
@@ -48,7 +50,8 @@ bun run tauri build
   - `BubbleSort`：內建。
   - `Plot`：Mafs 座標平面，由 Claude 以參數加項目描述（function、area、riemann、tangent、point、vector、segment、polygon、text）。步驟會讓參數動畫變化；運算式經過 `expr.ts` 裡的小型解析器，從不使用 `eval`。
   - 視覺元件組（`src/kit/runtime.js`）：sketch（Claude 畫的一張 SVG，用 `data-step` 隨步驟長出來，樣式只用元件組的 class；`check.ts` 會先檢查步驟編號、圖示和文字有沒有疊在一起）、chart、diagram（也包含流程圖，靠節點形狀：terminal、decision、io、store）、architecture（以帶標籤的連線串起的元件群組）、timeline、compare、points、passage、code、quiz。quiz 有選擇、填空、簡答、配對四種題型；填空和簡答用 `src/kit/answer.js` 比對（全半形、大小寫、標點、數字的分數與誤差）。沒有標準答案的簡答會交給 Claude 批改。每題的作答、次數和時間存在課程檔的 `quiz` 裡。
-  - `HtmlWidget`：Claude 寫的 HTML，在 sandbox iframe 裡執行，透過 `postMessage({ type: 'step', index, animate })` 驅動。
+  - JSX 視覺：現成視覺都不適合時，Claude 用 JSX 寫一個 `App`，由現成零件組成（滑桿、選項、拖曳、座標軸、曲線、並排的畫面與元件組，在 `src/kit/parts.js`）。零件負責外觀、拖曳、鍵盤操作和換步驟時的動畫。sidecar 寫好就編譯（`sidecar/jsx.ts`，Bun 內建的轉換器），課程檔同時存原始碼 `jsx`（追問時修改用）和編譯後的 `js`（介面執行用），所以介面不帶編譯器。畫面更新用 Preact，打包成 `src/kit/preact.js`；升級後執行 `bun tools/build-preact.ts` 重新產生。
+  - `HtmlWidget`：在 sandbox iframe 裡執行元件組、JSX 視覺，以及舊課程裡 Claude 手寫的 HTML，透過 `postMessage({ type: 'step', index, animate })` 驅動。整頁的內容由 `src/kit/doc.ts` 的 `frameDoc` 產生。
 - 旁註與標記：選取講解或畫面上的字，可以在旁邊問，或只標記起來。回答存在課程檔的 `notes`，不進課文（`src/marks.ts` 用 CSS Highlight API 上色）。
 - 換我講（`src/views/RetellView.tsx`）：學生不看內容講一遍，Claude 畫出他講的模型，有錯才再畫修正後的。存在 `retells`，收藏的會出現在首頁「思維模型」。
 - 教法和互動的取捨記在 [`docs/design-decisions.md`](docs/design-decisions.md)。
