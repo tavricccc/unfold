@@ -41,7 +41,7 @@ bun run tauri build
 - 追問會接續課程的 Claude Code session（課程檔裡的 `session`），讓 Claude 記得自己先前的回答，prompt cache 也能持續命中。同樣的原因，同一堂課的系統提示和工具列表不會改變。session 無法接續時，sidecar 會根據課程大綱開一個新的。session 存在 app 資料夾的 `sessions` 底下。
 - `src/chapters.ts`：課程檔如何解讀成章節、項目、畫面和字框，介面和 sidecar 共用。生成中的章節也會照同樣方式解讀，只包含已經能播的步驟。
 - `src-tauri/src/lib.rs`：啟動 sidecar，把課程以 JSON 存在 app 資料夾（附每次生成的花費），並向介面送出 `lesson-event`。
-- `sidecar/partial.ts`：在回答串流時解析寫到一半的內容，讓標題和步驟（或回覆文字）一寫出來就出現在介面上。
+- `sidecar/partial.ts`：在回答串流時解析寫到一半的內容，讓標題和步驟（或回覆文字）一寫出來就出現在介面上；sketch 還在串流、且尚未有可播步驟時，也會切出結構完整的預覽 SVG（`sketching`，至少每 400ms 且有新元素完成才更新），由 `src/widgets/SketchDraft.tsx` 在同一個 sandbox iframe 內以 `postMessage` 原地淡入。
 - 邊寫邊播：新的一章還在寫時，sidecar 會在草稿裡標出前幾步已經完整、檢查過，可以播放（`ready`，判斷在 `sidecar/check.ts` 的 `playableSteps`）。一步要等下一步開始寫才算完整。用 reveal 逐步顯示的元件組畫面，要等它的步驟全部寫完才播，否則之後才出現的東西會一開始就看得到。學生可以先看前幾步，後面的邊寫邊加進來；追問開的新章節一可以播就會跳過去。
 - `src/`：React 介面。元件在 `src/widgets/`：
   - `BubbleSort`：內建。
