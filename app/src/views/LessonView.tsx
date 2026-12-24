@@ -23,6 +23,7 @@ import { DEFAULT_NARR_WIDTH, EFFORT_LABEL, MAX_NARR_WIDTH, MIN_NARR_WIDTH, MODEL
 import { BubbleSort } from '../widgets/BubbleSort';
 import { HtmlWidget } from '../widgets/HtmlWidget';
 import { PlotWidget } from '../widgets/Plot';
+import { SketchDraft } from '../widgets/SketchDraft';
 import type { WidgetHandle } from '../widgets/types';
 import { RetellView } from './RetellView';
 
@@ -443,6 +444,11 @@ export function LessonView({ id, initialStep, initialRetell, gen, settings, upda
                   <button type="button" className="btn" onClick={retryFirst}><Icon.retry />再試一次</button>
                   {onDelete && <button type="button" className="btn danger" onClick={() => onDelete(id)}><Icon.trash />刪除這堂課</button>}
                 </div>
+              </div>
+            ) : d?.sketching ? (
+              <div className="stage-sketch">
+                <SketchDraft svg={d.sketching} />
+                <div className="stage-wait">{status}</div>
               </div>
             ) : <div className="stage-wait"><span className="dots"><i /><i /><i /></span><span>{status}</span></div>}
           </div>

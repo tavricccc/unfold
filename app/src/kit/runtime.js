@@ -100,6 +100,7 @@
     if (d.type === 'step') go(d.index | 0, !!d.animate);
     else if (d.type === 'theme') applyTheme(d.vars);
     else if (d.type === 'fonts') applyFonts(d.faces);
+    else if (d.type === 'sketch-draft') safe(drawSketchDraft, d.svg);
     else if (d.type === 'quiz-state') quizHydrators.forEach((fn) => safe(fn, d.state || {}));
     else if (d.type === 'replay') {
       const idx = d.index != null ? d.index | 0 : Math.max(0, U.step);
@@ -2169,16 +2170,12 @@
     line.after(head);
     return head;
   }
-  function sketch(root, spec, steps) {
-    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
-    const host = h('div', 'u-sk', String(spec.svg || ''));
-    root.appendChild(host);
-    const svg = host.querySelector('svg');
-    if (!svg) { report('the sketch has no <svg>'); return; }
+  /** Strips unsafe elements, normalizes sizing and unstyled shapes, and places kit icons in a sketch SVG. */
+  function cleanSketch(host, svg, alt) {
     host.querySelectorAll('script,style,foreignObject,image,a').forEach((n) => n.remove());
     svg.removeAttribute('width'); svg.removeAttribute('height');
     svg.setAttribute('role', 'img');
-    if (spec.alt) svg.setAttribute('aria-label', spec.alt);
+    if (alt) svg.setAttribute('aria-label', alt);
     svg.querySelectorAll('rect,circle,ellipse,polygon,path,line,polyline').forEach((n) => {
       // a shape nothing styles would be invisible: it gets a plain outline
       const styled = n.closest('.card,.soft,.line,.solid,[fill]:not(svg),[stroke]:not(svg),[style]:not(svg)');
@@ -2188,15 +2185,64 @@
       const num = (k, d) => Number(g.getAttribute(k) || d);
       U.icon(g, g.getAttribute('data-icon'), num('data-x', 0), num('data-y', 0), num('data-size', 28), { color: g.classList.contains('hot') ? 'var(--acc)' : 'var(--fg-2)' });
     });
-    const reg = {};
+  }
+  /** Adds arrowheads drawn from each `.arrow` / `.arrows` line's end so they share its colour. */
+  function addArrowheads(svg, reg) {
     svg.querySelectorAll('.arrow,.arrows').forEach((n) => {
       if (!n.getTotalLength) return;
       // a head dims and lights up with its line
       for (const atStart of n.classList.contains('arrows') ? [false, true] : [false]) {
         const head = arrowhead(n, atStart);
-        if (head && n.id) put(reg, n.id, head);
+        if (head && reg && n.id) put(reg, n.id, head);
       }
     });
+  }
+  const DRAFT_SEL = 'rect,circle,ellipse,polygon,path,line,polyline,text,use,[data-icon]';
+  let draftHost = null, draftBox = '', draftSeen = 0;
+  /** Redraws a streaming sketch preview in place using its own viewBox so the view never jumps. */
+  function drawSketchDraft(markup) {
+    if (!draftHost) {
+      const root = h('div', 'u-root');
+      draftHost = h('div', 'u-sk');
+      root.appendChild(draftHost);
+      document.body.innerHTML = '';
+      document.body.appendChild(root);
+    }
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(markup || '');
+    const svg = tmp.querySelector('svg');
+    if (!svg) return;
+    cleanSketch(tmp, svg);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    const vb = (svg.getAttribute('viewBox') || '').trim();
+    const parts = vb.split(/[\s,]+/).map(Number);
+    if (parts[2] > 0) { svg.style.maxWidth = `${parts[2] * 1.5}px`; svg.style.margin = '0 auto'; }
+    if (vb !== draftBox) { draftBox = vb; draftSeen = 0; }
+    const els = [...svg.querySelectorAll(DRAFT_SEL)];
+    const fresh = els.slice(draftSeen);
+    draftSeen = els.length;
+    draftHost.replaceChildren(svg);
+    addArrowheads(svg);
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if (!calm && fresh.length) {
+      fresh.forEach((n) => {
+        if (n.animate) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        const next = n.nextElementSibling;
+        if (next && next.matches('.solid') && n.matches('.arrow,.arrows') && next.animate) {
+          next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        }
+      });
+    }
+  }
+  function sketch(root, spec, steps) {
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
+    const host = h('div', 'u-sk', String(spec.svg || ''));
+    root.appendChild(host);
+    const svg = host.querySelector('svg');
+    if (!svg) { report('the sketch has no <svg>'); return; }
+    cleanSketch(host, svg, spec.alt);
+    const reg = {};
+    addArrowheads(svg, reg);
     // the view is what was drawn: nothing past the canvas is cut off, and empty margins do not shrink it
     const fit = () => {
       const box = svg.getBBox(), m = 12;

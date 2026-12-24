@@ -418,9 +418,10 @@ export interface Course {
 /**
  * What Claude streams before it finishes: enough to show the reply as it is written. A chapter's
  * first `ready` steps are whole and checked, scenes included, and can be played while the rest is
- * still written; the steps after them carry only their text so far.
+ * still written; the steps after them carry only their text so far. While nothing is playable yet
+ * and a sketch SVG is still streaming, `sketching` holds its well-formed preview so far.
  */
-export type Draft = Partial<Lesson> & { mode?: Mode | 'ask' | 'course' | 'retell'; text?: string; ready?: number };
+export type Draft = Partial<Lesson> & { mode?: Mode | 'ask' | 'course' | 'retell'; text?: string; ready?: number; sketching?: string };
 
 /** A follow-up still being written, or one that failed. */
 export interface Pending {

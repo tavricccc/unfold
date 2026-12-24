@@ -37,7 +37,7 @@ import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, realBreaks, sceneProblems, sketchProblems } from './check.ts';
 import { PROGRESS_HELP, pastLessons, progressReport, readLibrary } from './progress.ts';
 import { REF_TOOLS, additionalDirs, isDirPath, refTarget, shortPath } from './refs.ts';
-import { parsePartial } from './partial.ts';
+import { parsePartial, streamingSketch } from './partial.ts';
 import { RESPONSE_SCHEMA, SYSTEM_PROMPT, profilePrompt, refsPrompt } from './prompt.ts';
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -358,6 +358,8 @@ async function main() {
     let sent = '';
     /** how many streamed steps can be played, and the step count and closure it was worked out for */
     let ready = 0, playAt = '';
+    /** throttle live sketch previews: last emit time and completed element count */
+    let sketchAt = 0, sketchCount = 0;
     const q = query({
       prompt,
       options: {
@@ -460,8 +462,16 @@ async function main() {
           // questions and a course plan arrive whole; only their title or opening line streams
           if (d.mode === 'ask') { draft.text = d.text; setPhase('正在想要先問你什麼…'); }
           if (d.mode === 'course') setPhase('正在規劃整課…');
+          const sk = d.mode === 'chapter' && !ready ? streamingSketch(json) : undefined;
+          const now = Date.now();
           const key = `${draft.mode}|${draft.title ?? ''}|${steps.length}|${ready}|${Math.floor((draft.text?.length ?? 0) / 12)}`;
-          if ((draft.title || draft.text || steps.length) && key !== sent) {
+          const baseChanged = (draft.title || draft.text || steps.length) && key !== sent;
+          const sketchChanged = !!sk && sk.count > sketchCount && now - sketchAt >= 400;
+          if (baseChanged || sketchChanged) {
+            if (sk) {
+              draft.sketching = sk.svg;
+              if (sk.count > sketchCount) { sketchCount = sk.count; sketchAt = now; }
+            }
             sent = key; shown.any = true;
             emit({ type: 'partial', lesson: draft });
           }
