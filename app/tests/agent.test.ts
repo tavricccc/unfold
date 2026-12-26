@@ -254,11 +254,8 @@ test('outline and continue_course advance course chapters', async () => {
     assert.equal(h.store.readRecord(id)?.course?.outline?.length, 2);
     assert.equal(h.store.readRecord(id)?.pending?.course, true);
 
-    // Simulate failed pending next chapter so continue_course can resume it
-    const rec = h.store.readRecord(id);
-    rec.pending = { question: 'Ch2', status: 'error', error: 'boom', course: true };
-    h.store.writeRecord(id, rec);
-
+    // The first process exited without delivering the promised next chapter.
+    await h.waitFor(() => h.store.readRecord(id).pending?.status === 'error');
     h.agent.commands.continue_course({ id });
     await h.waitFor(() => !h.store.readRecord(id)?.pending);
     assert.equal(h.store.readRecord(id)?.more?.length, 1);

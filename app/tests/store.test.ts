@@ -421,6 +421,8 @@ describe('library, settings, export/import, and git sync', () => {
       const a = path.join(root, 'a');
       const storeA = createStore(a);
       storeA.writeRecord('x', { id: 'x', question: 'q', createdAt: 1, step: 0 });
+      fs.writeFileSync(path.join(a, 'remote.json'), '{"auth":"private"}');
+      fs.writeFileSync(path.join(a, 'other.txt'), 'unrelated');
       const initSt = await storeA.commands.library_git_init({ remote: bare });
       expect(initSt.repo).toBe(true);
       expect(initSt.remote).toBe(bare);
@@ -431,6 +433,8 @@ describe('library, settings, export/import, and git sync', () => {
       const c = path.join(root, 'c');
       execFileSync('git', ['clone', '--quiet', bare, 'c'], { cwd: root });
       const storeC = createStore(c);
+      expect(fs.existsSync(path.join(c, 'remote.json'))).toBe(false);
+      expect(fs.existsSync(path.join(c, 'other.txt'))).toBe(false);
       expect(fs.existsSync(path.join(c, 'lessons', 'x.json'))).toBe(true);
       storeC.writeRecord('y', { id: 'y', question: 'q', createdAt: 2, step: 0 });
       await storeC.commands.library_git({ action: 'sync' });
@@ -442,8 +446,11 @@ describe('library, settings, export/import, and git sync', () => {
       expect(syncSt.behind).toBe(0);
       expect(syncSt.changes).toBe(0);
 
+      storeA.commands.delete_lesson({ id: 'y' });
+      await storeA.commands.library_git({ action: 'sync' });
       // Conflict: both modify x.json
       await storeC.commands.library_git({ action: 'pull' });
+      expect(fs.existsSync(path.join(c, 'lessons', 'y.json'))).toBe(false);
       storeC.writeRecord('x', { id: 'x', question: 'q', createdAt: 1, step: 7 });
       await storeC.commands.library_git({ action: 'sync' });
 

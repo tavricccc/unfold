@@ -791,9 +791,9 @@ export function addCost(total: JsonValue, c: JsonValue): JsonValue {
 
 // ---------- Git helpers (library.rs port) ----------
 
-function runGit(dir: string, args: string[]): Promise<string> {
+function runGit(dir: string, args: string[], input?: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(
+    const child = execFile(
       'git',
       args,
       {
@@ -817,6 +817,8 @@ function runGit(dir: string, args: string[]): Promise<string> {
         resolve((stdout ?? '').replace(/\s+$/, ''));
       },
     );
+    child.stdin?.on('error', reject);
+    child.stdin?.end(input);
   });
 }
 
@@ -855,6 +857,9 @@ async function gitOrigin(dir: string): Promise<string | null> {
   }
 }
 
+// The default library shares its parent with login secrets, attachments and sessions.
+const libraryFiles = ['lessons/*.json', 'folders.json', 'settings.json', '.gitignore'];
+
 async function gitStatusOf(dir: string): Promise<GitStatus> {
   if (!(await gitAvailable())) return { git: false };
   if (!(await gitInRepo(dir))) return { git: true, repo: false };
@@ -865,7 +870,7 @@ async function gitStatusOf(dir: string): Promise<GitStatus> {
   let changes = 0;
 
   try {
-    const s = await runGit(dir, ['status', '--porcelain=v2', '--branch', '--', '.']);
+    const s = await runGit(dir, ['status', '--porcelain=v2', '--branch', '--', ...libraryFiles]);
     for (const line of s.split(/\r?\n/)) {
       if (line.startsWith('# branch.head ')) {
         branch = line.slice('# branch.head '.length);
@@ -914,14 +919,16 @@ function commitMessage(): string {
 }
 
 async function gitCommit(dir: string): Promise<boolean> {
-  await runGit(dir, ['add', '-A', '--', '.']);
-  try {
-    await runGit(dir, ['diff', '--cached', '--quiet']);
-    return false;
-  } catch {
-    // non-zero exit means staged changes exist
-  }
-  await runGit(dir, ['commit', '-m', commitMessage()]);
+  // Git rejects unmatched paths on the first commit. Include deleted files via
+  // the index and pass a NUL-delimited list so paths are never parsed as options.
+  const files = (await runGit(dir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...libraryFiles]))
+    .split('\0').filter(Boolean);
+  if (!files.length) return false;
+  const input = files.join('\0') + '\0';
+  const paths = ['--pathspec-from-file=-', '--pathspec-file-nul'];
+  await runGit(dir, ['add', '-A', ...paths], input);
+  if (!(await runGit(dir, ['diff', '--cached', '--name-only', '--', ...libraryFiles]))) return false;
+  await runGit(dir, ['commit', '--only', '-m', commitMessage(), ...paths], input);
   return true;
 }
 
@@ -1128,14 +1135,10 @@ export function createStore(root: string, options: StoreOptions = {}): Store {
     removeIn(sessionsDir());
     const home = process.env.USERPROFILE || process.env.HOME;
     if (home) {
-      const projects = path.join(home, '.claude', 'projects');
-      try {
-        for (const entry of fs.readdirSync(projects, { withFileTypes: true })) {
-          if (entry.isDirectory()) removeIn(path.join(projects, entry.name));
-        }
-      } catch {
-        // ignore
-      }
+      // Only this app's workspace can own the transcript. Imported record IDs
+      // must never trigger removal in unrelated Claude projects.
+      const project = sessionsDir().replace(/[^a-zA-Z0-9]/g, '-');
+      removeIn(path.join(home, '.claude', 'projects', project));
     }
   };
 
@@ -1789,7 +1792,7 @@ export function createStore(root: string, options: StoreOptions = {}): Store {
         }
         const ignore = path.join(dir, '.gitignore');
         if (!fs.existsSync(ignore)) {
-          fs.writeFileSync(ignore, '*.tmp\n', 'utf8');
+          fs.writeFileSync(ignore, '*.tmp\n/remote.json\n/storage.json\n/sessions/\n/temp/\n', 'utf8');
         }
         if (remote) {
           await gitSetRemote(dir, remote);
