@@ -467,7 +467,7 @@ export interface LessonRecord {
   /** the session the lesson was written in; follow-ups resume it */
   session?: string;
   /** which CLI backend created this lesson ('claude' by default) */
-  backend?: 'claude' | 'agy';
+  backend?: 'claude' | 'agy' | 'codex';
   /** whether the learner toggled askFirst when starting this lesson */
   askFirst?: boolean;
   /** the questions Claude asked before teaching */

@@ -97,6 +97,7 @@ export interface Api {
   cancelLesson(id: string): Promise<void>;
   claudeStatus(): Promise<string>;
   agyStatus(): Promise<string>;
+  codexStatus(): Promise<string>;
   /** the preferences kept with the lesson library; null before any were saved */
   getSettings(): Promise<Record<string, unknown> | null>;
   setSettings(settings: Record<string, unknown>): Promise<void>;
@@ -125,8 +126,8 @@ function tauriApi(): Api {
     saveReview: (id, sceneKey, questionId, entry) => call('save_review', { id, sceneKey, questionId, entry }),
     saveNote: (id, note) => call('save_note', { id, note }),
     deleteNote: (id, note) => call('delete_note', { id, note }),
-    askNote: (id, note, question, gen) => call('ask_note', { id, note, question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
-    askRetell: (id, chapter, part, said, gen) => call('ask_retell', { id, chapter, part, said, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
+    askNote: (id, note, question, gen) => call('ask_note', { id, note, question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
+    askRetell: (id, chapter, part, said, gen) => call('ask_retell', { id, chapter, part, said, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
     keepRetell: (id, retell, kept) => call('keep_retell', { id, retell, kept }),
     deleteRetell: (id, retell) => call('delete_retell', { id, retell }),
     listModels: () => call('list_models'),
@@ -135,8 +136,8 @@ function tauriApi(): Api {
     createFolder: (name) => call('create_folder', { name }),
     renameFolder: (id, name) => call('rename_folder', { id, name }),
     deleteFolder: (id) => call('delete_folder', { id }),
-    startLesson: (question, gen, askFirst, refs, profile) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, askFirst, refs, profile }),
-    retryLesson: (id, gen) => call('retry_lesson', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
+    startLesson: (question, gen, askFirst, refs, profile) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel, askFirst, refs, profile }),
+    retryLesson: (id, gen) => call('retry_lesson', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
     async pickFolders() {
       const { open } = await import('@tauri-apps/plugin-dialog');
       const r = await open({ directory: true, multiple: true, title: '選擇要參考的資料夾' });
@@ -162,14 +163,14 @@ function tauriApi(): Api {
       })).then((u) => (dead ? u() : (off = u)));
       return () => { dead = true; off?.(); };
     },
-    answerLesson: (id, answers, gen) => call('answer_lesson', { id, answers, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
-    continueCourse: (id, gen) => call('continue_course', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
+    answerLesson: (id, answers, gen) => call('answer_lesson', { id, answers, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
+    continueCourse: (id, gen) => call('continue_course', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
     continueLesson: (id, question, gen, chapter, opts) => call('continue_lesson', {
-      id, question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, chapter,
+      id, question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel, chapter,
       step: opts?.step, quote: opts?.quote, refs: opts?.refs,
     }),
     regenerateChapter: (id, chapter, gen, instruction) => call('regenerate_chapter', {
-      id, chapter, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, instruction,
+      id, chapter, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel, instruction,
     }),
     deletePart: (id, part) => call('delete_part', { id, part }),
     dismissPending: (id) => call('dismiss_pending', { id }),
@@ -180,6 +181,7 @@ function tauriApi(): Api {
     cancelLesson: (id) => call('cancel_lesson', { id }),
     claudeStatus: () => call('claude_status'),
     agyStatus: () => call('agy_status'),
+    codexStatus: () => call('codex_status'),
     appVersion: async () => (await import('@tauri-apps/api/app')).getVersion(),
     async checkUpdate() {
       if (isMacApp) return null;
@@ -568,6 +570,7 @@ function mockApi(): Api {
     },
     async claudeStatus() { return 'preview'; },
     async agyStatus() { return 'preview'; },
+    async codexStatus() { return 'preview'; },
     async getSettings() { return shared; },
     async setSettings(v) { shared = v; },
     async checkUpdate() { return null; },
@@ -607,6 +610,7 @@ function mockApi(): Api {
     startLesson: no, retryLesson: no, answerLesson: no, continueCourse: no, continueLesson: no, regenerateChapter: no, askNote: no, askRetell: no,
     async claudeStatus() { return 'demo'; },
     async agyStatus() { return 'demo'; },
+    async codexStatus() { return 'demo'; },
     async appVersion() { return 'demo'; },
   };
 }

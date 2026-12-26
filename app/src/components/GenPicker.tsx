@@ -46,8 +46,15 @@ function ModelPick({ settings, update, up }: {
 }) {
   const { open, setOpen, box } = useMenuOpen();
   const isAgy = settings.backend === 'agy';
+  const isCodex = settings.backend === 'codex';
+  const isClaude = !isAgy && !isCodex;
   const agyLabel = settings.agyModel.trim() || '預設模型';
-  const cur = isAgy ? (settings.agyModel.trim() || 'Antigravity') : MODEL_LABEL[settings.model];
+  const codexLabel = settings.codexModel.trim() || '預設模型';
+  const cur = isAgy
+    ? (settings.agyModel.trim() || 'Antigravity')
+    : isCodex
+      ? (settings.codexModel.trim() || 'Codex')
+      : MODEL_LABEL[settings.model];
   return (
     <span className="pick" ref={box}>
       <button type="button" className={`chip pb${open ? ' on' : ''}`} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label={`模型：${cur}`} title="切換引擎與模型">
@@ -57,7 +64,7 @@ function ModelPick({ settings, update, up }: {
         <span className={`pmenu pmenu-model${up ? ' up' : ''}`} role="menu">
           <span className="ph">{providerIcon('claude')}Claude Code</span>
           {MODELS.map((m) => {
-            const on = !isAgy && settings.model === m;
+            const on = isClaude && settings.model === m;
             return (
               <button
                 type="button" key={m} role="menuitemradio" aria-checked={on}
@@ -76,6 +83,15 @@ function ModelPick({ settings, update, up }: {
             onClick={() => { update({ backend: 'agy' }); setOpen(false); }}
           >
             {agyLabel}{isAgy && <Icon.check />}
+          </button>
+          <span className="psep" role="separator" />
+          <span className="ph">{providerIcon('codex')}Codex</span>
+          <button
+            type="button" role="menuitemradio" aria-checked={isCodex}
+            className={`po${isCodex ? ' on' : ''}`}
+            onClick={() => { update({ backend: 'codex' }); setOpen(false); }}
+          >
+            {codexLabel}{isCodex && <Icon.check />}
           </button>
         </span>
       )}

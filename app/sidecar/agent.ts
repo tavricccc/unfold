@@ -34,6 +34,7 @@ import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } f
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { AcpAuthError, extractJson, runAcpPrompt, streamingJsonSlice } from './acp.ts';
+import { CodexAuthError, runCodexPrompt } from './codex.ts';
 import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, realBreaks, sceneProblems, sketchProblems, trialScenes, type TrialTarget } from './check.ts';
 import { compiled, compiledSteps } from './jsx.ts';
@@ -52,7 +53,7 @@ const OWN_TOOLS = [READ_TOOL, CALC_TOOL, PROGRESS_TOOL];
 const emit = (o: unknown) => process.stdout.write(JSON.stringify(o) + '\n');
 
 interface Req {
-  question: string; backend?: 'claude' | 'agy'; model?: string; agyModel?: string; effort?: string; askFirst?: boolean; refs?: string[];
+  question: string; backend?: 'claude' | 'agy' | 'codex'; model?: string; agyModel?: string; codexModel?: string; effort?: string; askFirst?: boolean; refs?: string[];
   record?: LessonRecord; at?: number; step?: number; quote?: string; newRefs?: string[];
   answers?: Reply[]; course?: boolean; profile?: LearnerProfile;
   regenerate?: { chapter: number; replacePart: number; instruction?: string };
@@ -299,8 +300,13 @@ async function main() {
   };
 
   emit({ type: 'status', text: rec ? '正在讀你的追問…' : '正在讀你的問題…' });
-  const backend: 'claude' | 'agy' = req.backend === 'agy' || (!req.backend && rec?.backend === 'agy') ? 'agy' : 'claude';
-  let model = backend === 'agy' ? (req.agyModel?.trim() || '') : (req.model ?? 'sonnet');
+  const rawBackend = req.backend ?? rec?.backend;
+  const backend: 'claude' | 'agy' | 'codex' = rawBackend === 'agy' || rawBackend === 'codex' ? rawBackend : 'claude';
+  let model = backend === 'agy'
+    ? (req.agyModel?.trim() || '')
+    : backend === 'codex'
+      ? (req.codexModel?.trim() || '')
+      : (req.model ?? 'sonnet');
   // Left out, the model runs at its own default; a level the model lacks is lowered by Claude Code.
   const effort = EFFORTS.find((e) => e === req.effort);
 
@@ -436,17 +442,22 @@ async function main() {
     return { push, finish: () => { runDone = true; } };
   };
 
-  /** One run via `agy acp --stdio`. Returns the answer and usage. */
-  const runAgy = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
-    const streamer = makeDraftStreamer(shown);
+  /** Builds a prompt that instructs non-SDK backends to output valid JSON matching RESPONSE_SCHEMA. */
+  const jsonPrompt = (prompt: string, resume: string | undefined) => {
+    if (resume) {
+      return `${prompt}\n\nRespond with ONLY a single valid JSON object matching the previously provided JSON Schema.`;
+    }
     const schemaNote = [
       '# Output format',
       'Respond with ONLY a single valid JSON object matching this JSON Schema (no markdown commentary outside the JSON):',
       JSON.stringify(RESPONSE_SCHEMA),
     ].join('\n');
-    const fullPrompt = resume
-      ? `${prompt}\n\nRespond with ONLY a single valid JSON object matching the previously provided JSON Schema.`
-      : `${systemPrompt}\n\n${schemaNote}\n\n# Current request\n${prompt}`;
+    return `${systemPrompt}\n\n${schemaNote}\n\n# Current request\n${prompt}`;
+  };
+
+  /** One run via `agy acp --stdio`. Returns the answer and usage. */
+  const runAgy = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
+    const streamer = makeDraftStreamer(shown);
     try {
       setPhase('正在想怎麼教…');
       const res = await runAcpPrompt({
@@ -455,7 +466,7 @@ async function main() {
         addDirs,
         resume,
         model: model || undefined,
-        prompt: fullPrompt,
+        prompt: jsonPrompt(prompt, resume),
         onSession: (id) => { sid = id; emit({ type: 'session', id, backend: 'agy' }); },
         onText: (_delta, acc) => streamer.push(streamingJsonSlice(acc)),
         onTool: (toolCall) => {
@@ -476,9 +487,38 @@ async function main() {
     }
   };
 
+  /** One run via `codex exec --json`. Returns the answer and usage. */
+  const runCodex = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
+    const streamer = makeDraftStreamer(shown);
+    try {
+      setPhase('正在想怎麼教…');
+      const res = await runCodexPrompt({
+        cwd: process.cwd(),
+        addDirs,
+        resume,
+        model: model || undefined,
+        effort,
+        prompt: jsonPrompt(prompt, resume),
+        onSession: (id) => { sid = id; emit({ type: 'session', id, backend: 'codex' }); },
+        onText: (text) => streamer.push(streamingJsonSlice(text)),
+        onPhase: (p) => setPhase(p),
+      });
+      model = res.model || model || 'codex';
+      const parsed = extractJson(res.text);
+      if (!parsed) throw new Error('codex 沒有回傳有效的 JSON 回答');
+      return { answer: realBreaks(parsed) as unknown as Answer, cost: res.cost };
+    } catch (e) {
+      if (e instanceof CodexAuthError) throw new AccountError(CODEX_LOGIN);
+      throw e;
+    } finally {
+      streamer.finish();
+    }
+  };
+
   /** One run. Returns the answer and the run's cost; `shown` tells whether the learner saw any of it. */
   const run = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
     if (backend === 'agy') return runAgy(prompt, resume, shown);
+    if (backend === 'codex') return runCodex(prompt, resume, shown);
     let json = '';
     let block = '';
     const streamer = makeDraftStreamer(shown);
@@ -780,6 +820,7 @@ const WEB_TOOLS = [WEB_SEARCH, WEB_FETCH];
 class AccountError extends Error {}
 const LOGIN = 'Claude Code 還沒登入：在終端機執行 claude，用 /login 登入後再試一次';
 const AGY_LOGIN = 'Antigravity CLI 還沒登入：在終端機執行 agy login（或 agy acp --login）後再試一次';
+const CODEX_LOGIN = 'Codex CLI 還沒登入：在終端機執行 codex login 後再試一次';
 const ACCOUNT_ERRORS: Record<string, string> = {
   authentication_failed: LOGIN,
   oauth_org_not_allowed: '這個 Claude 帳號的組織不允許使用 Claude Code',

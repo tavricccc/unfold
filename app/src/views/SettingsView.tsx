@@ -159,7 +159,9 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                   <div className="d">
                     {settings.backend === 'agy'
                       ? (claude.ok ? '透過 ACP (agy acp) 使用你電腦上的 Antigravity CLI' : '先安裝 agy 並執行 agy login，再點右側重新檢查')
-                      : (claude.ok ? '透過 Agent SDK 使用你電腦上的 Claude Code' : '先安裝並登入 Claude Code，再點右側重新檢查')}
+                      : settings.backend === 'codex'
+                        ? (claude.ok ? '透過 codex exec 使用你電腦上的 Codex CLI' : '先安裝 Codex CLI 並執行 codex login，再點右側重新檢查')
+                        : (claude.ok ? '透過 Agent SDK 使用你電腦上的 Claude Code' : '先安裝並登入 Claude Code，再點右側重新檢查')}
                   </div>
                 </div>
                 {onRecheck && (
@@ -183,6 +185,26 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                   />
                 </div>
               </div>
+            ) : settings.backend === 'codex' ? (
+              <>
+                <div className="row">
+                  <div className="k">指定模型<span className="kd">留白使用 Codex 預設模型</span></div>
+                  <div className="v v-col">
+                    <input
+                      type="text"
+                      className="prof-ta"
+                      value={settings.codexModel}
+                      placeholder="例如：gpt-5.4（留白使用預設）"
+                      maxLength={120}
+                      onChange={(e) => update({ codexModel: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="row">
+                  <div className="k">思考深度</div>
+                  <div className="v"><div className="seg">{EFFORTS.map((e) => <button key={e} type="button" className={settings.effort === e ? 'on' : ''} onClick={() => update({ effort: e })} aria-pressed={settings.effort === e}>{EFFORT_LABEL[e]}</button>)}</div></div>
+                </div>
+              </>
             ) : (
               <>
                 <div className="row top">

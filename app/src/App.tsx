@@ -49,7 +49,8 @@ export default function App() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [claudeState, setClaudeState] = useState({ ok: true, text: '檢查 Claude Code…' });
   const [agyState, setAgyState] = useState({ ok: true, text: '檢查 agy…' });
-  const claude = settings.backend === 'agy' ? agyState : claudeState;
+  const [codexState, setCodexState] = useState({ ok: true, text: '檢查 Codex…' });
+  const claude = settings.backend === 'agy' ? agyState : settings.backend === 'codex' ? codexState : claudeState;
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
@@ -103,11 +104,13 @@ export default function App() {
 
   const checkClaude = useCallback(async () => {
     const labelOf = (v: string, okText: string) => (v === 'demo' ? '示範版' : v === 'preview' ? '瀏覽器預覽' : okText);
-    const [cRes, aRes] = await Promise.allSettled([api.claudeStatus(), api.agyStatus()]);
+    const [cRes, aRes, xRes] = await Promise.allSettled([api.claudeStatus(), api.agyStatus(), api.codexStatus()]);
     if (cRes.status === 'fulfilled') setClaudeState({ ok: true, text: labelOf(cRes.value, 'Claude Code 已連線') });
     else setClaudeState({ ok: false, text: '找不到 Claude Code' });
     if (aRes.status === 'fulfilled') setAgyState({ ok: true, text: labelOf(aRes.value, `Antigravity 已連線 (${aRes.value})`) });
     else setAgyState({ ok: false, text: '找不到 agy' });
+    if (xRes.status === 'fulfilled') setCodexState({ ok: true, text: labelOf(xRes.value, `Codex 已連線 (${xRes.value})`) });
+    else setCodexState({ ok: false, text: '找不到 codex' });
   }, []);
 
   useEffect(() => {

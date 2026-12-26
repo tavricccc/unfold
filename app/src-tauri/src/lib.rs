@@ -91,8 +91,8 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
   let known = || app.state::<KnownRefs>();
   let jobs = || app.state::<Jobs>();
   let id = || req::<String>(a, "id");
-  let model_effort = || -> Result<(Option<String>, Option<String>, Option<String>, Option<String>), String> {
-    Ok((opt(a, "model")?, opt(a, "effort")?, opt(a, "backend")?, opt(a, "agyModel")?))
+  let model_effort = || -> Result<(Option<String>, Option<String>, Option<String>, Option<String>, Option<String>), String> {
+    Ok((opt(a, "model")?, opt(a, "effort")?, opt(a, "backend")?, opt(a, "agyModel")?, opt(a, "codexModel")?))
   };
   let out = match cmd {
     "inspect_ref" => inspect_ref(req(a, "path")?, known())?,
@@ -116,26 +116,27 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
     "cancel_lesson" => cancel_lesson(app2, jobs(), id()?).map(unit)?,
     "claude_status" => json!(claude_version()?),
     "agy_status" => json!(agy_version()?),
+    "codex_status" => json!(codex_version()?),
     "get_settings" => library::get_settings(app2)?,
     "set_settings" => library::set_settings(app2, req(a, "settings")?).map(unit)?,
     "start_lesson" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      json!(start_lesson(app2, known(), req(a, "question")?, model, effort, backend, agy_model, opt(a, "askFirst")?, opt(a, "refs")?, opt(a, "profile")?)?)
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      json!(start_lesson(app2, known(), req(a, "question")?, model, effort, backend, agy_model, codex_model, opt(a, "askFirst")?, opt(a, "refs")?, opt(a, "profile")?)?)
     }
     "retry_lesson" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      retry_lesson(app2, jobs(), id()?, model, effort, backend, agy_model).map(unit)?
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      retry_lesson(app2, jobs(), id()?, model, effort, backend, agy_model, codex_model).map(unit)?
     }
     "answer_lesson" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      answer_lesson(app2, jobs(), id()?, req(a, "answers")?, model, effort, backend, agy_model).map(unit)?
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      answer_lesson(app2, jobs(), id()?, req(a, "answers")?, model, effort, backend, agy_model, codex_model).map(unit)?
     }
     "continue_course" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      continue_course(app2, jobs(), id()?, model, effort, backend, agy_model).map(unit)?
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      continue_course(app2, jobs(), id()?, model, effort, backend, agy_model, codex_model).map(unit)?
     }
     "continue_lesson" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
       continue_lesson(
         app2,
         jobs(),
@@ -146,6 +147,7 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
         effort,
         backend,
         agy_model,
+        codex_model,
         opt(a, "chapter")?,
         opt(a, "step")?,
         opt(a, "quote")?,
@@ -154,18 +156,18 @@ fn dispatch(app: &AppHandle, cmd: &str, a: &Value) -> Result<Value, String> {
       .map(unit)?
     }
     "regenerate_chapter" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      regenerate_chapter(app2, jobs(), id()?, req(a, "chapter")?, opt(a, "instruction")?, model, effort, backend, agy_model).map(unit)?
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      regenerate_chapter(app2, jobs(), id()?, req(a, "chapter")?, opt(a, "instruction")?, model, effort, backend, agy_model, codex_model).map(unit)?
     }
     "save_note" => save_note(app2, id()?, req(a, "note")?).map(unit)?,
     "delete_note" => delete_note(app2, id()?, req(a, "note")?).map(unit)?,
     "ask_note" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      ask_note(app2, jobs(), id()?, req(a, "note")?, req(a, "question")?, model, effort, backend, agy_model).map(unit)?
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      ask_note(app2, jobs(), id()?, req(a, "note")?, req(a, "question")?, model, effort, backend, agy_model, codex_model).map(unit)?
     }
     "ask_retell" => {
-      let (model, effort, backend, agy_model) = model_effort()?;
-      ask_retell(app2, jobs(), id()?, req(a, "chapter")?, req(a, "part")?, req(a, "said")?, model, effort, backend, agy_model).map(unit)?
+      let (model, effort, backend, agy_model, codex_model) = model_effort()?;
+      ask_retell(app2, jobs(), id()?, req(a, "chapter")?, req(a, "part")?, req(a, "said")?, model, effort, backend, agy_model, codex_model).map(unit)?
     }
     "keep_retell" => keep_retell(app2, id()?, req(a, "retell")?, req(a, "kept")?).map(unit)?,
     "delete_retell" => delete_retell(app2, id()?, req(a, "retell")?).map(unit)?,
@@ -653,6 +655,48 @@ fn agy_path() -> Option<PathBuf> {
     .join(".local")
     .join("bin")
     .join(if cfg!(windows) { "agy.exe" } else { "agy" });
+  p.exists().then_some(p)
+}
+
+/// Finds the learner's `codex` CLI executable for `codex exec`.
+fn codex_path() -> Option<PathBuf> {
+  let finder = if cfg!(windows) { "where" } else { "which" };
+  if let Ok(out) = hidden(Command::new(finder).arg("codex")).output() {
+    if out.status.success() {
+      let lines: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect();
+      if cfg!(windows) {
+        if let Some(p) = lines.iter().find(|l| l.to_ascii_lowercase().ends_with(".exe")) {
+          return Some(PathBuf::from(p));
+        }
+        if let Some(p) = lines.iter().find(|l| {
+          let lo = l.to_ascii_lowercase();
+          lo.ends_with(".cmd") || lo.ends_with(".bat")
+        }) {
+          return Some(PathBuf::from(p));
+        }
+      } else if let Some(p) = lines.first() {
+        return Some(PathBuf::from(p));
+      }
+    }
+  }
+  if cfg!(windows) {
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+      let p = PathBuf::from(appdata).join("npm").join("codex.cmd");
+      if p.exists() {
+        return Some(p);
+      }
+    }
+  }
+  let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+  let p = PathBuf::from(home)
+    .join(".local")
+    .join("bin")
+    .join(if cfg!(windows) { "codex.exe" } else { "codex" });
   p.exists().then_some(p)
 }
 
@@ -1202,6 +1246,38 @@ async fn agy_status() -> Result<String, String> {
     .map_err(|e| format!("檢查 agy 失敗：{e}"))?
 }
 
+/// `codex --version`, blocking; remote `dispatch` calls this directly.
+fn codex_version() -> Result<String, String> {
+  let bin = codex_path().ok_or("找不到 codex")?;
+  let mut cmd = if cfg!(windows)
+    && bin
+      .extension()
+      .and_then(|e| e.to_str())
+      .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"))
+  {
+    let mut c = Command::new("cmd");
+    c.args(["/C", &bin.to_string_lossy(), "--version"]);
+    c
+  } else {
+    let mut c = Command::new(&bin);
+    c.arg("--version");
+    c
+  };
+  let out = hidden(&mut cmd).output().map_err(|e| format!("找不到 codex：{e}"))?;
+  if !out.status.success() {
+    return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+  }
+  Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// Runs the check off the main thread so the window stays responsive while `codex` starts.
+#[tauri::command]
+async fn codex_status() -> Result<String, String> {
+  tauri::async_runtime::spawn_blocking(codex_version)
+    .await
+    .map_err(|e| format!("檢查 codex 失敗：{e}"))?
+}
+
 fn course_written(rec: &Value) -> usize {
   usize::from(rec["lesson"].is_object()) + rec["more"].as_array().map_or(0, |m| m.iter().filter(|p| p["course"] == true).count())
 }
@@ -1263,6 +1339,7 @@ fn start_lesson(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
   ask_first: Option<bool>,
   refs: Option<Vec<String>>,
   profile: Option<Value>,
@@ -1280,8 +1357,8 @@ fn start_lesson(
     "createdAt": now_ms() as u64,
     "step": 0
   });
-  if backend.as_deref() == Some("agy") {
-    rec["backend"] = json!("agy");
+  if let Some(b @ ("agy" | "codex")) = backend.as_deref() {
+    rec["backend"] = json!(b);
   }
   if ask_first == Some(true) {
     rec["askFirst"] = json!(true);
@@ -1303,6 +1380,7 @@ fn start_lesson(
       "backend": backend,
       "model": model,
       "agyModel": agy_model,
+      "codexModel": codex_model,
       "effort": effort,
       "askFirst": ask_first.unwrap_or(false),
       "refs": paths,
@@ -1323,6 +1401,7 @@ fn retry_lesson(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
 ) -> Result<(), String> {
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
@@ -1345,6 +1424,7 @@ fn retry_lesson(
       "backend": backend,
       "model": model,
       "agyModel": agy_model,
+      "codexModel": codex_model,
       "effort": effort,
       "record": rec.clone(),
       "answers": rec["answers"],
@@ -1356,6 +1436,7 @@ fn retry_lesson(
       "backend": backend,
       "model": model,
       "agyModel": agy_model,
+      "codexModel": codex_model,
       "effort": effort,
       "askFirst": rec["askFirst"].as_bool().unwrap_or(false),
       "refs": rec["refs"].as_array().cloned().unwrap_or_default(),
@@ -1378,6 +1459,7 @@ fn answer_lesson(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
 ) -> Result<(), String> {
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
@@ -1392,6 +1474,7 @@ fn answer_lesson(
     "backend": backend,
     "model": model,
     "agyModel": agy_model,
+    "codexModel": codex_model,
     "effort": effort,
     "record": rec.clone(),
     "answers": answers,
@@ -1415,6 +1498,7 @@ fn continue_course(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
 ) -> Result<(), String> {
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
@@ -1431,6 +1515,7 @@ fn continue_course(
     "backend": backend,
     "model": model,
     "agyModel": agy_model,
+    "codexModel": codex_model,
     "effort": effort,
     "record": rec.clone(),
     "course": true,
@@ -1455,6 +1540,7 @@ fn continue_lesson(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
   chapter: Option<usize>,
   step: Option<usize>,
   quote: Option<String>,
@@ -1500,6 +1586,7 @@ fn continue_lesson(
     "backend": backend,
     "model": model,
     "agyModel": agy_model,
+    "codexModel": codex_model,
     "effort": effort,
     "record": rec.clone(),
     "at": chapter,
@@ -1531,7 +1618,7 @@ fn ask_aside(
   jobs: tauri::State<Jobs>,
   id: String,
   question: String,
-  model_opts: (Option<String>, Option<String>, Option<String>, Option<String>),
+  model_opts: (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>),
   extra: Value,
   pending: Value,
 ) -> Result<(), String> {
@@ -1561,6 +1648,7 @@ fn ask_aside(
     "effort": model_opts.1,
     "backend": model_opts.2,
     "agyModel": model_opts.3,
+    "codexModel": model_opts.4,
     "record": rec.clone(),
     "profile": rec["profile"],
   });
@@ -1589,8 +1677,9 @@ fn ask_note(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
 ) -> Result<(), String> {
-  ask_aside(app, jobs, id, question, (model, effort, backend, agy_model), json!({ "note": note }), json!({ "note": note }))
+  ask_aside(app, jobs, id, question, (model, effort, backend, agy_model, codex_model), json!({ "note": note }), json!({ "note": note }))
 }
 
 /// Sends a chapter told back in the learner's words; `part` is the part that opened the chapter.
@@ -1607,9 +1696,10 @@ fn ask_retell(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
 ) -> Result<(), String> {
   let extra = json!({ "retell": true, "at": chapter });
-  ask_aside(app, jobs, id, said, (model, effort, backend, agy_model), extra, json!({ "retell": part, "at": chapter }))
+  ask_aside(app, jobs, id, said, (model, effort, backend, agy_model, codex_model), extra, json!({ "retell": part, "at": chapter }))
 }
 
 /// Regenerates an existing chapter (0-based) in place with a fresh visual/explanation.
@@ -1625,6 +1715,7 @@ fn regenerate_chapter(
   effort: Option<String>,
   backend: Option<String>,
   agy_model: Option<String>,
+  codex_model: Option<String>,
 ) -> Result<(), String> {
   if jobs.running.lock().map_err(|e| e.to_string())?.contains_key(&id) {
     return Err("這一課還在生成".into());
@@ -1665,6 +1756,7 @@ fn regenerate_chapter(
     "backend": backend,
     "model": model,
     "agyModel": agy_model,
+    "codexModel": codex_model,
     "effort": effort,
     "record": rec.clone(),
     "at": chapter,
@@ -1732,6 +1824,9 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
     }
     if let Some(p) = agy_path() {
       cmd.env("UNFOLD_AGY_PATH", p);
+    }
+    if let Some(p) = codex_path() {
+      cmd.env("UNFOLD_CODEX_PATH", p);
     }
     // get_progress reads the learner's other lessons from here (read only)
     match lessons_dir(&app2) {
@@ -2103,6 +2198,7 @@ pub fn run() {
       dismiss_pending,
       claude_status,
       agy_status,
+      codex_status,
       start_lesson,
       retry_lesson,
       answer_lesson,
