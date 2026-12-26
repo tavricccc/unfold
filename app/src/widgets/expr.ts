@@ -5,10 +5,26 @@
 export type Scope = Record<string, number>;
 export type Fn = (scope: Scope) => number;
 
+const fact = (n: number): number => {
+  if (!Number.isInteger(n) || n < 0) return NaN;
+  let r = 1;
+  for (let k = 2; k <= n; k++) r *= k;
+  return r;
+};
+const nCr = (n: number, r: number): number => {
+  if (!Number.isInteger(n) || !Number.isInteger(r) || r < 0 || r > n) return r > n && Number.isInteger(r) ? 0 : NaN;
+  let out = 1;
+  for (let k = 1; k <= Math.min(r, n - r); k++) out = (out * (n - Math.min(r, n - r) + k)) / k;
+  return Math.round(out);
+};
+const gcd = (a: number, b: number): number => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+
 const FUNCS: Record<string, (...a: number[]) => number> = {
   sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
   sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, ln: Math.log, log: Math.log10,
   floor: Math.floor, ceil: Math.ceil, round: Math.round, min: Math.min, max: Math.max, sign: Math.sign,
+  fact, nCr, nPr: (n, r) => nCr(n, r) * fact(r), gcd, lcm: (a, b) => (a && b ? Math.abs(a * b) / gcd(a, b) : 0),
+  mod: (a, b) => ((a % b) + b) % b,
 };
 const CONSTS: Record<string, number> = { pi: Math.PI, e: Math.E };
 

@@ -1,4 +1,5 @@
-// This window's control of remote access (Tauri only: these commands are never served over HTTP).
+import { call } from './desktop';
+// This window's control of remote access (Electron only: these commands are never served over HTTP).
 
 export interface RemoteStatus {
   enabled: boolean;
@@ -10,8 +11,6 @@ export interface RemoteStatus {
   error: string | null;
 }
 
-const call = async <T,>(cmd: string, args?: Record<string, unknown>) =>
-  (await import('@tauri-apps/api/core')).invoke<T>(cmd, args);
 
 export const remoteStatus = () => call<RemoteStatus>('remote_status');
 export const remoteConfigure = (enabled: boolean, port: number, origins: string[]) =>

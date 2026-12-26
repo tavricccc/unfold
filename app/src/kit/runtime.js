@@ -3,7 +3,7 @@
 //   - steps:     U.onStep((index, animate) => ...), called for step 0 on load and on every change
 //   - motion:    U.tween(ms, t => ...), U.lerp, U.ease; a new step finishes running tweens first
 //   - drawing:   U.svg, U.el, U.text, U.icon, U.iconHTML, U.arrow
-//   - visuals:   U.mount(kind, spec, steps) for chart, diagram, architecture, timeline, compare, points, passage,
+//   - visuals:   U.mount(kind, spec, steps) for sketch, chart, diagram, architecture, timeline, compare, points, passage,
 //                code, quiz; each element revealed and focused by the steps' "reveal" and "focus" ids
 // Errors are reported to the host as { type: 'widget-error', message }.
 /* eslint-disable */
@@ -14,7 +14,18 @@
   const ICONS = window.__UNFOLD_ICONS || {};
 
   // ---------- errors ----------
-  const report = (msg) => { try { parent.postMessage({ type: 'widget-error', message: String(msg).slice(0, 400) }, '*'); } catch (_) {} };
+  const trialErrors = [];
+  const seenTrialErrors = new Set();
+  const report = (msg) => {
+    const text = String(msg).slice(0, 400);
+    const stepLabel = U.step >= 0 ? `step ${U.step}` : 'load';
+    const key = `${stepLabel}|${text}`;
+    if (!seenTrialErrors.has(key)) {
+      seenTrialErrors.add(key);
+      trialErrors.push({ step: U.step, msg: text });
+    }
+    try { parent.postMessage({ type: 'widget-error', message: text }, '*'); } catch (_) {}
+  };
   addEventListener('error', (e) => report(`${e.message}${e.lineno ? ` (line ${e.lineno})` : ''}`));
   addEventListener('unhandledrejection', (e) => report(e.reason && e.reason.message ? e.reason.message : e.reason));
   const safe = (fn, ...a) => { try { return fn(...a); } catch (err) { report(err && err.message ? err.message : err); } };
@@ -48,6 +59,19 @@
     const sel = String((window.getSelection && window.getSelection()) || '').trim();
     try { parent.postMessage({ type: 'widget-contextmenu', x: e.clientX, y: e.clientY, selection: sel }, '*'); } catch (_) {}
   });
+  // words selected in the visual can be asked about, like the narration's
+  const told = { text: '' };
+  const tellSelection = () => {
+    const sel = window.getSelection && window.getSelection();
+    const text = sel && !sel.isCollapsed && sel.rangeCount && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) ? String(sel).trim() : '';
+    if (text === told.text) return;
+    told.text = text;
+    const r = text ? sel.getRangeAt(0).getBoundingClientRect() : { left: 0, top: 0, width: 0 };
+    try { parent.postMessage({ type: 'widget-select', text, x: r.left + r.width / 2, y: r.top }, '*'); } catch (_) {}
+  };
+  addEventListener('mouseup', () => requestAnimationFrame(tellSelection));
+  addEventListener('keyup', tellSelection);
+  addEventListener('mousedown', () => { if (told.text) { told.text = ''; try { parent.postMessage({ type: 'widget-select', text: '' }, '*'); } catch (_) {} } });
   const go = (index, animate) => {
     U.finish();
     U.step = index;
@@ -66,11 +90,126 @@
       for (const k in vars) root.setProperty(k, vars[k]);
     }
   };
+  const loadedFonts = new Set();
+  const applyFonts = (faces) => {
+    if (!Array.isArray(faces) || typeof FontFace === 'undefined' || !document.fonts) return;
+    for (const f of faces) {
+      if (!f || !f.family || !f.data || (f.key && loadedFonts.has(f.key))) continue;
+      if (f.key) loadedFonts.add(f.key);
+      try {
+        const desc = { weight: f.weight || '400', style: f.style || 'normal' };
+        if (f.range) desc.unicodeRange = f.range;
+        const face = new FontFace(f.family, f.data, desc);
+        document.fonts.add(face);
+        face.load().catch(() => {});
+      } catch (_) {}
+    }
+  };
+  // ---------- trial run ----------
+  /**
+   * Lets a step settle. A hidden window (the learner is doing something else meanwhile) runs timers
+   * only once a second, so there it takes turns through messages, which are not slowed down.
+   */
+  const settle = async (ms) => {
+    if (!document.hidden) return new Promise((r) => setTimeout(r, ms));
+    for (let k = 0; k < 10; k++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  };
+  const effOpacity = (el) => {
+    let op = 1;
+    for (let cur = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      const v = parseFloat(cs.opacity);
+      if (!Number.isNaN(v)) op *= v;
+      if (op < 0.15) return op;
+    }
+    return op;
+  };
+  const sameBox = (a, b) =>
+    Math.abs(a.left - b.left) < 2 && Math.abs(a.top - b.top) < 2 &&
+    Math.abs(a.width - b.width) < 2 && Math.abs(a.height - b.height) < 2;
+  const runTrial = async (count) => {
+    const steps = Math.max(1, count | 0);
+    const problems = [];
+    const seen = new Set();
+    const add = (key, msg) => {
+      if (problems.length >= 6 || seen.has(key)) return;
+      seen.add(key);
+      problems.push(msg);
+    };
+    const flushErrors = () => {
+      for (const err of trialErrors) {
+        const where = err.step >= 0 ? `at step ${err.step}` : 'during load';
+        const short = err.msg.replace(/\s+/g, ' ').trim().slice(0, 140);
+        add(`err|${err.step}|${short}`, `Runtime error ${where}: ${short}. Fix the script error.`);
+      }
+    };
+    const measure = (stepIdx) => {
+      const fw = window.innerWidth || 820;
+      const fh = window.innerHeight || 560;
+      const svgs = [...document.querySelectorAll('svg')];
+      for (const svg of svgs) {
+        const sr = svg.getBoundingClientRect();
+        if (sr.width <= 0 || sr.height <= 0 || effOpacity(svg) < 0.15) continue;
+        const labels = [];
+        for (const el of svg.querySelectorAll('text')) {
+          const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!text) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          if (effOpacity(el) < 0.15) continue;
+          labels.push({ el, text, r });
+          const clipped =
+            r.left < sr.left - 6 || r.right > sr.right + 6 ||
+            r.top < sr.top - 6 || r.bottom > sr.bottom + 6 ||
+            r.left < -6 || r.right > fw + 6 ||
+            r.top < -6 || r.bottom > fh + 6;
+          if (clipped) {
+            const snippet = text.slice(0, 18);
+            add(`clip|${snippet}`, `At step ${stepIdx}, text "${snippet}" is clipped outside its SVG or frame; widen the viewBox or move it inward.`);
+          }
+        }
+        for (let i = 0; i < labels.length; i++) {
+          const a = labels[i];
+          for (let j = i + 1; j < labels.length; j++) {
+            const b = labels[j];
+            if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+            if (a.text === b.text && sameBox(a.r, b.r)) continue;
+            const ox = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+            const oy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+            if (ox > 8 && oy > a.r.height * 0.4 && oy > b.r.height * 0.4) {
+              const sa = a.text.slice(0, 18);
+              const sb = b.text.slice(0, 18);
+              const pair = sa < sb ? `${sa}|${sb}` : `${sb}|${sa}`;
+              add(`ov|${pair}`, `At step ${stepIdx}, text "${sa}" overlaps "${sb}"; move or shorten one of them.`);
+            }
+          }
+        }
+      }
+    };
+    flushErrors();
+    for (let i = 0; i < steps; i++) {
+      go(i, false);
+      await settle(60);
+      flushErrors();
+      measure(i);
+      if (i > 0) {
+        go(i, true);
+        await settle(20);
+        U.finish();
+        flushErrors();
+      }
+    }
+    try { parent.postMessage({ type: 'trial-done', problems: problems.slice(0, 6) }, '*'); } catch (_) {}
+  };
   addEventListener('message', (e) => {
     const d = e.data;
     if (!d) return;
     if (d.type === 'step') go(d.index | 0, !!d.animate);
+    else if (d.type === 'trial') void runTrial(d.count);
     else if (d.type === 'theme') applyTheme(d.vars);
+    else if (d.type === 'fonts') applyFonts(d.faces);
+    else if (d.type === 'sketch-draft') safe(drawSketchDraft, d.svg);
     else if (d.type === 'quiz-state') quizHydrators.forEach((fn) => safe(fn, d.state || {}));
     else if (d.type === 'replay') {
       const idx = d.index != null ? d.index | 0 : Math.max(0, U.step);
@@ -143,7 +282,7 @@
 
   // ---------- styles ----------
   const css = `
-  .u-root,body{--u-bad:var(--bad,var(--u-bad));--u-r:12px;--u-r-s:10px}
+  .u-root,body{--u-bad:var(--danger,#d23f4a);--u-r:12px;--u-r-s:10px}
   .u-svg{display:block;width:100%;height:100%;overflow:visible}
   .u-root{position:absolute;inset:0;display:flex;flex-direction:column;padding:20px 24px;box-sizing:border-box;gap:14px}
   .u-title{font-size:13px;color:var(--fg-2);font-weight:500;text-align:center;letter-spacing:-.01em}
@@ -152,7 +291,7 @@
   [data-u]{transition:opacity .48s cubic-bezier(.2,.7,.2,1),transform .55s cubic-bezier(.2,.7,.2,1),color .3s,background-color .3s,box-shadow .3s,fill .3s,stroke .3s}
   .u-instant [data-u],.u-instant [data-u] *,.u-instant .u-axis-fill{transition:none!important;animation:none!important}
   .u-hid{opacity:0!important;pointer-events:none}
-  .u-dim{opacity:.34}
+  .u-dim{opacity:.42}
   .u-card{background:var(--raise,var(--bg));border-radius:var(--u-r);box-shadow:0 0 0 1px var(--line);color:var(--fg)}
   .u-focus.u-card,.u-card.u-focus{box-shadow:0 0 0 1.5px var(--acc),0 8px 22px -10px color-mix(in srgb,var(--acc) 48%,transparent)}
   .u-focus .u-ic{color:var(--acc)}
@@ -161,6 +300,51 @@
   .u-tip.on{opacity:1;transform:translate(-50%,calc(-100% - 10px)) scale(1)}
   .u-tip b{font-weight:600;margin-right:6px}
   .u-tip em{font-style:normal;opacity:.75;margin-left:5px}
+  /* what a step has just added lights up once, so the eye lands on it */
+  @keyframes u-ring{0%,45%{box-shadow:0 0 0 2px var(--acc),0 0 0 7px var(--acc-soft)}}
+  @keyframes u-ring-svg{0%,45%{stroke:var(--acc);stroke-width:2.4}}
+  .u-card.u-new,.u-new>.u-card{animation:u-ring 1.5s ease-out}
+  .u-node.sh.u-new{animation:none}
+  .u-node.sh.u-new>.u-shape>*{animation:u-ring-svg 1.5s ease-out}
+  @media (prefers-reduced-motion:reduce){.u-new,.u-new *{animation:none!important}}
+  /* sketch: the classes a written SVG is styled by */
+  .u-sk{flex:1;min-height:0;display:flex;position:relative}
+  .u-sk svg{display:block;width:100%;height:100%;overflow:visible;font-family:var(--sans);font-size:15px;fill:none;stroke:none}
+  .u-sk [data-step],.u-sk [data-u]{transition:opacity .4s cubic-bezier(.2,.7,.2,1)}
+  .u-instant .u-sk [data-step]{transition:none}
+  .u-sk .u-off{opacity:0;visibility:hidden;transition:none}
+  .u-sk text:not([fill]){fill:var(--fg)}
+  .u-sk .bare{fill:none;stroke:var(--fg-3);stroke-width:1.6}
+  .u-sk .bare.hot{stroke:var(--acc)}
+  .u-sk .bare.wrong{stroke:var(--u-bad)}
+  .u-sk .bare.missing{stroke:var(--fg-4);stroke-dasharray:6 5}
+  .u-sk .card{fill:var(--raise,var(--bg));stroke:var(--line-2,var(--line));stroke-width:1.3}
+  .u-sk .soft{fill:var(--sub);stroke:none}
+  .u-sk .line{fill:none;stroke:var(--fg-3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .u-sk .solid{fill:var(--fg-3);stroke:none}
+  .u-sk .dash{stroke-dasharray:5 5}
+  .u-sk .flow{stroke-dasharray:6 7;animation:u-sk-flow 1.1s linear infinite}
+  @keyframes u-sk-flow{from{stroke-dashoffset:13}to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion:reduce){.u-sk .flow{animation:none}}
+  .u-sk .card.hot{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1.8}
+  .u-sk .soft.hot{fill:var(--acc-soft)}
+  .u-sk .line.hot{stroke:var(--acc);stroke-width:2.2}
+  .u-sk .solid.hot{fill:var(--acc)}
+  .u-sk .card.wrong,.u-sk .line.wrong{stroke:var(--u-bad);stroke-width:1.8}
+  .u-sk .card.wrong{fill:color-mix(in srgb,var(--u-bad) 9%,var(--raise,var(--bg)))}
+  .u-sk .solid.wrong{fill:var(--u-bad)}
+  .u-sk .solid.missing{fill:var(--fg-4)}
+  .u-sk .card.missing{fill:none;stroke:var(--fg-4);stroke-width:1.5;stroke-dasharray:6 5}
+  .u-sk .line.missing{stroke:var(--fg-4);stroke-dasharray:6 5}
+  .u-sk text.term{font-weight:600}
+  .u-sk text.gloss{fill:var(--fg-2);font-size:13px}
+  .u-sk text.note{fill:var(--fg);font-size:14px;transition:opacity .4s}
+  .u-sk text.big{font-size:20px;font-weight:600}
+  .u-sk text.hot,.u-sk tspan.hot{fill:var(--acc-ink,var(--acc))}
+  .u-sk text.wrong,.u-sk tspan.wrong{fill:var(--u-bad)}
+  .u-sk text.missing{fill:var(--fg-3)}
+  .u-sk .u-said{opacity:.5}
+  .u-sk .u-new.card{animation:u-ring-svg 1.5s ease-out}
   /* diagram */
   .u-dg{position:relative;flex:1;min-height:0}
   .u-dg>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -252,7 +436,7 @@
   .u-tl .axis{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--line);border-radius:2px}
   .u-axis-fill{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--acc);border-radius:2px;transition:left .48s cubic-bezier(.2,.7,.2,1),width .48s cubic-bezier(.2,.7,.2,1),opacity .35s ease;pointer-events:none}
   .u-span{position:absolute;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--acc-soft)}
-  .u-span em{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--fg-2);white-space:nowrap}
+  .u-span em{position:absolute;left:50%;top:12px;z-index:3;padding:0 6px;border-radius:4px;background:var(--bg);transform:translateX(-50%);font-style:normal;font-size:12px;color:var(--fg-2);white-space:nowrap}
   .u-span.u-focus{background:var(--acc)}
   .u-ev{position:absolute;width:0;top:50%;z-index:2}
   .u-ev.u-focus{z-index:5}
@@ -261,6 +445,7 @@
   .u-ev.u-focus .dot{box-shadow:inset 0 0 0 6px var(--acc),0 0 0 4px var(--acc-soft);transform:scale(1.15)}
   .u-ev .stem{position:absolute;left:-.5px;width:1px;background:var(--line);transition:background-color .3s}
   .u-ev.u-focus .stem{background:var(--acc)}
+  .u-ev.u-focus .u-card{box-shadow:0 0 0 1.5px var(--acc),0 8px 22px -10px color-mix(in srgb,var(--acc) 48%,transparent)}
   .u-ev .u-card{position:absolute;left:0;transform:translateX(var(--tx,-50%)) translateY(0);padding:9px 12px;font-size:13px;line-height:1.4;box-sizing:border-box;transition:transform .42s cubic-bezier(.2,.7,.2,1),box-shadow .25s ease,opacity .42s ease}
   .u-ev.up.u-hid .u-card{transform:translateX(var(--tx,-50%)) translateY(-10px)}
   .u-ev.dn.u-hid .u-card{transform:translateX(var(--tx,-50%)) translateY(10px)}
@@ -285,6 +470,7 @@
   .u-cmp .rl.u-row-hover{color:var(--fg)}
   /* points */
   .u-pts{flex:1;min-height:0;display:grid;gap:12px;align-content:center}
+  .u-pts.one{width:100%;max-width:600px;margin:0 auto}
   .u-pt{padding:14px 16px;display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;transform:translateY(0) scale(1)}
   .u-pt.u-hid{transform:translateY(10px) scale(.97)}
   .u-pt:hover{box-shadow:0 0 0 1px var(--line-2),0 8px 20px -12px rgb(16 32 40 / .2)}
@@ -295,23 +481,32 @@
   .u-pt small{display:block;color:var(--fg-2);font-size:13px}
   .u-center{text-align:center;font-weight:600;font-size:15px}
   /* passage */
-  .u-ps{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:18px;overflow-y:auto;scrollbar-width:none}
-  .u-ps.side{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:24px}
-  .u-ps.side .src{grid-column:1}
-  .u-ps.side .u-notes{grid-column:2;grid-row:1 / span 2;align-self:center;min-height:0}
-  .u-ps.side .u-note{flex-direction:column;gap:4px}
+  .u-ps{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:16px;overflow-y:auto;scrollbar-width:thin;padding:4px 0}
+  .u-ps-body{width:100%;max-width:66ch;display:flex;flex-direction:column;gap:14px}
+  .u-ps.side{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start;gap:24px;overflow:hidden;padding:0}
+  .u-ps.side .u-ps-body{max-width:none;height:100%;overflow-y:auto;scrollbar-width:thin;padding-right:6px;justify-content:safe center}
+  .u-ps.side .u-notes{height:100%;overflow-y:auto;scrollbar-width:thin;justify-content:safe center;padding:2px 2px 2px 0;min-height:0}
+  .u-ps.side .u-note{flex-direction:column;gap:5px}
   .u-ps.side .u-note q{white-space:normal}
-  .u-ps .txt{font-size:20px;line-height:2.1;letter-spacing:.02em;text-align:justify}
-  .u-ps .txt.long{font-size:16px;line-height:1.95}
+  .u-ps .txt{font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 1.24);line-height:2;letter-spacing:.01em;text-align:left;text-wrap:pretty;color:var(--fg)}
+  .u-ps .txt.long{font-size:calc(var(--para-fs,15px) * 1.07);line-height:1.88}
+  .u-ps .txt p{margin:0 0 .92em;transition:opacity .35s cubic-bezier(.2,.7,.2,1),filter .35s cubic-bezier(.2,.7,.2,1)}
+  .u-ps .txt p:last-child{margin-bottom:0}
+  .u-ps .txt p.u-ps-hd{font-size:1.15em;font-weight:600;line-height:1.45;letter-spacing:-.01em;margin-bottom:.75em;color:var(--fg)}
+  .u-ps .txt p.u-p-dim{opacity:.42;filter:blur(.85px)}
+  .u-ps .txt p.u-ps-hd.u-p-dim{opacity:.62;filter:none}
+  .u-ps .txt p.u-p-dim:hover,.u-ps .txt p.u-p-dim:focus-within{opacity:.94;filter:none}
   .u-ps .src{font-size:12.5px;color:var(--fg-3);text-align:right}
   .u-hl{border-radius:4px;padding:1px 3px;margin:0 -2px;background-image:linear-gradient(var(--acc-soft),var(--acc-soft));background-size:100% 0;background-repeat:no-repeat;background-position:0 100%;transition:background-size .45s cubic-bezier(.2,.7,.2,1),color .25s,box-shadow .2s}
   .u-hl.on{background-size:100% 38%;cursor:pointer}
   .u-hl.on:hover{background-size:100% 65%}
   .u-hl.u-focus,.u-hl.u-pin{background-size:100% 100%;color:var(--fg)}
   .u-hl.u-pin{box-shadow:0 0 0 1px var(--acc)}
-  .u-notes{display:flex;flex-direction:column;gap:8px;min-height:64px}
-  .u-note{padding:10px 14px;font-size:14px;line-height:1.55;display:flex;gap:10px;animation:u-pop .28s cubic-bezier(.2,.7,.2,1) both}
+  .u-notes{display:flex;flex-direction:column;gap:8px;min-height:0}
+  .u-ps:not(.side) .u-notes{width:100%;max-width:66ch}
+  .u-note{padding:11px 14px;font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 0.93);line-height:1.62;display:flex;gap:10px;animation:u-pop .28s cubic-bezier(.2,.7,.2,1) both}
   .u-note q{quotes:none;font-weight:600;color:var(--acc);white-space:nowrap}
+  .u-note-hint{font-size:12.5px;color:var(--fg-3);text-align:center;padding:12px 8px}
   @keyframes u-pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
   /* code walkthrough */
   .u-code-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(200px,.85fr);gap:12px}
@@ -348,8 +543,27 @@
   .u-stbtn.on{background:var(--raise,var(--bg));color:var(--fg);font-weight:600;box-shadow:0 0 0 1.5px var(--acc)}
   /* interactive quiz */
   .u-quiz{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto;scrollbar-width:thin}
+  .u-quiz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:18px;align-items:stretch;overflow:hidden}
+  .u-quiz.split.collapsed{display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto}
+  .u-qref{align-self:center;max-height:100%;display:flex;flex-direction:column;min-height:0;border-radius:var(--u-r);background:var(--raise,var(--bg));box-shadow:0 0 0 1px var(--line);overflow:hidden}
+  .u-qref-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--fg-3);flex:none}
+  .u-qref-hd b{font-weight:600;color:var(--fg-2)}
+  .u-qref-tog{font:inherit;font-size:12px;color:var(--fg-2);background:var(--sub);border:0;border-radius:999px;padding:3px 10px;cursor:pointer;transition:background-color .15s,color .15s}
+  .u-qref-tog:hover{background:var(--hover);color:var(--fg)}
+  .u-qref-body{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:14px 16px;font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 0.96);line-height:1.82;color:var(--fg);text-align:left;text-wrap:pretty}
+  .u-qref-body p{margin:0 0 .85em}
+  .u-qref-body p:last-child{margin-bottom:0}
+  .u-qref-body p.u-ps-hd{font-size:1.1em;font-weight:600;line-height:1.45;margin-bottom:.7em}
+  .u-qref-src{padding:8px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--fg-3);text-align:right;flex:none}
+  .u-quiz-col{min-height:0;display:flex;flex-direction:column;justify-content:safe center;align-items:center;overflow-y:auto;scrollbar-width:thin;width:100%}
+  .u-qref-pill{align-self:flex-start;margin-bottom:8px}
+  @media (max-width:680px){
+    .u-quiz.split{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;overflow-y:auto;gap:12px}
+    .u-qref{width:100%;max-width:560px;max-height:42vh;flex:none}
+    .u-quiz-col{overflow:visible;flex:none}
+  }
   .u-qbox{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;animation:u-pop .3s cubic-bezier(.2,.7,.2,1) both}
-  .u-qnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .u-qnav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px}
   .u-qtabs{display:flex;gap:6px;flex-wrap:wrap}
   .u-qtab{font-size:12px;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:999px;border:0;background:var(--sub);color:var(--fg-2);cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background-color .15s,color .15s,box-shadow .15s}
   .u-qtab:hover{background:var(--hover);color:var(--fg)}
@@ -358,10 +572,10 @@
   .u-qtab.no::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--u-bad)}
   .u-qscore{font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
   .u-qcard{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
-  .u-qprompt{font-size:16px;font-weight:500;line-height:1.6;color:var(--fg)}
+  .u-qprompt{font-family:var(--sans);font-size:calc(var(--para-fs,15px) * 1.05);font-weight:500;line-height:1.62;color:var(--fg)}
   .u-qmulti{display:inline-block;margin-left:8px;font-size:11.5px;font-weight:500;color:var(--fg-3);background:var(--sub);padding:1px 8px;border-radius:999px;vertical-align:middle}
   .u-qlist{display:flex;flex-direction:column;gap:8px}
-  .u-qopt{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--u-r-s);border:0;background:var(--bg);color:var(--fg);font:inherit;font-size:14px;line-height:1.45;cursor:pointer;box-shadow:0 0 0 1px var(--line);transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .18s,box-shadow .18s,color .18s}
+  .u-qopt{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:var(--u-r-s);border:0;background:var(--bg);color:var(--fg);font:inherit;font-size:calc(var(--para-fs,15px) * 0.94);line-height:1.48;cursor:pointer;box-shadow:0 0 0 1px var(--line);transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .18s,box-shadow .18s,color .18s}
   .u-qopt:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--line-2),0 4px 12px -8px rgb(16 32 40 / .2)}
   .u-qopt:not(:disabled):active{transform:scale(.99)}
   .u-qopt .key{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;background:var(--sub);color:var(--fg-2);transition:background-color .18s,color .18s}
@@ -384,7 +598,7 @@
   .u-qbtn.ghost:hover{background:var(--hover);color:var(--fg)}
   .u-qbtn.ask{background:var(--acc-soft);color:var(--acc-ink,var(--acc));font-weight:600}
   .u-qbtn.ask:hover{filter:brightness(.97);transform:translateY(-1px)}
-  .u-qnav-r{display:flex;align-items:center;gap:8px}
+  .u-qnav-r{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
   .u-qwrong{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:0;cursor:pointer;background:var(--acc-soft);color:var(--acc-ink,var(--acc));transition:filter .15s,transform .15s}
   .u-qwrong:hover{filter:brightness(.96);transform:translateY(-1px)}
   .u-math{display:inline-block;vertical-align:middle}
@@ -392,6 +606,32 @@
   .u-qhint{font-size:13px;color:var(--fg-2);background:var(--sub);padding:9px 13px;border-radius:var(--u-r-s);line-height:1.55;animation:u-pop .22s ease both}
   .u-qexp{font-size:13.5px;line-height:1.65;color:var(--fg);background:var(--sub);padding:12px 14px;border-radius:var(--u-r-s);box-shadow:inset 3px 0 0 var(--acc);animation:u-pop .26s ease both}
   .u-qexp.bad{box-shadow:inset 3px 0 0 var(--u-bad)}
+  .u-qin{box-sizing:border-box;font:inherit;font-size:calc(var(--para-fs,15px) * 0.94);color:var(--fg);background:var(--bg);border:0;border-radius:var(--u-r-s);box-shadow:0 0 0 1px var(--line);padding:7px 11px;outline:none;transition:box-shadow .18s,background-color .18s}
+  .u-qin:focus{box-shadow:0 0 0 1.5px var(--acc)}
+  .u-qin:disabled{cursor:default}
+  .u-qin.ok{background:var(--acc-soft);box-shadow:0 0 0 1.5px var(--acc)}
+  .u-qin.no{background:color-mix(in srgb,var(--u-bad) 12%,var(--bg));box-shadow:0 0 0 1.5px var(--u-bad)}
+  .u-qprompt:has(.u-qblank){line-height:2.65}
+  .u-qblank{display:inline-block;width:8em;max-width:100%;margin:0 3px;padding:3px 9px;text-align:center;font-weight:500}
+  .u-qfix{display:inline-block;margin:0 3px;font-size:12.5px;font-weight:600;color:var(--acc-ink,var(--acc))}
+  .u-qshort{width:100%;min-height:76px;resize:vertical;line-height:1.6;display:block}
+  .u-qsent{font-size:12.5px;color:var(--fg-3)}
+  .u-qmatch{display:flex;flex-direction:column;gap:8px}
+  .u-qpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px 12px;padding:7px 8px 7px 14px;border-radius:var(--u-r-s);background:var(--bg);box-shadow:0 0 0 1px var(--line);font-size:calc(var(--para-fs,15px) * 0.94);line-height:1.48;transition:background-color .18s,box-shadow .18s}
+  .u-qpair.ok{background:var(--acc-soft);box-shadow:0 0 0 1.5px var(--acc)}
+  .u-qpair.no{background:color-mix(in srgb,var(--u-bad) 12%,var(--bg));box-shadow:0 0 0 1.5px var(--u-bad)}
+  .u-qpair .u-qfix{grid-column:2;margin:0;font-weight:500}
+  .u-qslot{font:inherit;min-height:36px;padding:6px 12px;border:0;border-radius:var(--u-r-s);background:transparent;color:var(--fg-3);box-shadow:inset 0 0 0 1.5px var(--line-2,var(--line));text-align:left;cursor:pointer;transition:box-shadow .16s,background-color .16s,color .16s}
+  .u-qslot:not(:disabled):hover{box-shadow:inset 0 0 0 1.5px var(--fg-4,var(--line-2))}
+  .u-qslot.on{box-shadow:inset 0 0 0 2px var(--acc);color:var(--acc-ink,var(--acc))}
+  .u-qslot.full{background:var(--raise,var(--bg));color:var(--fg);box-shadow:0 0 0 1px var(--line),0 1px 2px rgb(16 32 40 / .06)}
+  .u-qslot:disabled{cursor:default;background:transparent;box-shadow:none;padding-left:0}
+  .u-qbank{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
+  .u-qchip{font:inherit;font-size:calc(var(--para-fs,15px) * 0.92);padding:6px 13px;border:0;border-radius:999px;background:var(--sub);color:var(--fg);cursor:pointer;transition:transform .16s cubic-bezier(.2,.7,.2,1),background-color .16s,opacity .2s}
+  .u-qchip:hover{background:var(--hover);transform:translateY(-1px)}
+  .u-qchip.used{opacity:.4}
+  .u-qtab.sent::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--fg-3)}
+  @media (max-width:520px){.u-qpair{grid-template-columns:1fr}.u-qpair .u-qfix{grid-column:1}}
   .u-qexp b{display:block;font-size:12.5px;margin-bottom:3px;color:var(--acc-ink,var(--acc))}
   .u-qexp.bad b{color:var(--u-bad)}
   `;
@@ -403,31 +643,38 @@
   function stepper(reg, steps, after) {
     const firstAt = {};
     (steps || []).forEach((s, i) => (s && s.reveal || []).forEach((id) => { if (!(id in firstAt)) firstAt[id] = i; }));
+    // an element may answer to several ids (a compare cell: its row, its column and itself), so its
+    // state comes from all of them: shown once every id it has is revealed, focused when any is
+    const ownersOf = () => {
+      const owners = new Map();
+      for (const id in reg) for (const n of reg[id]) (owners.get(n) || owners.set(n, []).get(n)).push(id);
+      return owners;
+    };
     const apply = (i) => {
       const focus = new Set((steps && steps[i] && steps[i].focus) || []);
       const any = [...focus].some((id) => reg[id]);
-      for (const id in reg) {
-        const shown = !(id in firstAt) || i >= firstAt[id];
-        for (const n of reg[id]) {
-          const wasHid = n.classList.contains('u-hid');
-          n.classList.toggle('u-hid', !shown);
-          n.classList.toggle('u-focus', focus.has(id));
-          if (n.dataset.dim !== 'no') n.classList.toggle('u-dim', any && shown && !focus.has(id) && !n.dataset.keep);
-          if (wasHid && shown && n.dataset.drawLen) {
-            const len = n.dataset.drawLen;
-            const sh = n.querySelector('.u-shaft') || n;
-            if (sh && !sh.classList.contains('u-dash')) {
-              const instant = document.documentElement.classList.contains('u-instant');
-              sh.style.transition = 'none';
-              sh.style.strokeDasharray = len;
-              sh.style.strokeDashoffset = instant ? '0' : len;
-              if (!instant) {
-                sh.getBoundingClientRect();
-                sh.style.transition = '';
-                sh.style.strokeDashoffset = '0';
-              } else {
-                sh.style.transition = '';
-              }
+      for (const [n, ids] of ownersOf()) {
+        const shown = ids.every((id) => !(id in firstAt) || i >= firstAt[id]);
+        const focused = ids.some((id) => focus.has(id));
+        const wasHid = n.classList.contains('u-hid');
+        n.classList.toggle('u-hid', !shown);
+        n.classList.toggle('u-focus', focused);
+        if (n.dataset.dim !== 'no') n.classList.toggle('u-dim', any && shown && !focused && !n.dataset.keep);
+        n.classList.toggle('u-new', wasHid && shown && !document.documentElement.classList.contains('u-instant'));
+        if (wasHid && shown && n.dataset.drawLen) {
+          const len = n.dataset.drawLen;
+          const sh = n.querySelector('.u-shaft') || n;
+          if (sh && !sh.classList.contains('u-dash')) {
+            const instant = document.documentElement.classList.contains('u-instant');
+            sh.style.transition = 'none';
+            sh.style.strokeDasharray = len;
+            sh.style.strokeDashoffset = instant ? '0' : len;
+            if (!instant) {
+              sh.getBoundingClientRect();
+              sh.style.transition = '';
+              sh.style.strokeDashoffset = '0';
+            } else {
+              sh.style.transition = '';
             }
           }
         }
@@ -459,6 +706,7 @@
     }
     let out = esc(raw)
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[^*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)/g, '$1<em>$2</em>')
       .replace(/`([^`]+)`/g, '<code class="u-code-inline">$1</code>');
     if (slots.length) {
       out = out.replace(/\uE000(\d+)\uE001/g, (_, n) => slots[Number(n)] || '');
@@ -497,13 +745,13 @@
     const series = spec.series || [];
     const labels = spec.labels || [];
     const type = spec.type || 'bar';
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-ch');
     root.appendChild(box);
     const palette = (k) => (k === 0 ? 'var(--acc)' : ['var(--fg-2)', 'var(--fg-3)', 'color-mix(in srgb,var(--acc) 45%,var(--bg))', 'var(--line-2,var(--line))'][(k - 1) % 4]);
     if (type !== 'pie' && series.length > 1) {
       const lg = h('div', 'u-legend');
-      series.forEach((s, k) => { const it = h('span', null, `<i style="background:${palette(k)}"></i>${esc(s.name || s.id)}`); lg.appendChild(it); });
+      series.forEach((s, k) => { const it = h('span', null, `<i style="background:${palette(k)}"></i>${md(s.name || s.id)}`); lg.appendChild(it); });
       root.appendChild(lg);
     }
     let apply = () => {};
@@ -607,7 +855,7 @@
               d.addEventListener('mouseenter', () => tip.show(p[0], p[1] - 6, tipHtml));
               d.addEventListener('mouseleave', () => tip.hide());
               put(reg, labels[i], d);
-              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = p;
+              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = [p[0], p[1] - (series.length === 1 ? 26 : 8)];
             });
             put(reg, se.id, g);
           });
@@ -631,7 +879,8 @@
               if (stacked) base[i] = v1;
               put(reg, labels[i], g); put(reg, se.id, g);
               animBars.push(g);
-              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = [x + w / 2, top];
+              // a mark sits above the bar's value label, not on it
+              (anchors[labels[i]] = anchors[labels[i]] || {})[se.id] = [x + w / 2, top - (!stacked && n === 1 ? 22 : 2)];
             });
           });
         }
@@ -730,7 +979,9 @@
     edges.forEach((e) => {
       if (!els[e.from] || !els[e.to]) return;
       let a = geo(e.from), b = geo(e.to);
-      let bend = bendOf(e, a, b);
+      // the length the arrow is drawn over, between the two outlines, which is what a bend scales by
+      const [sx1, sy1] = clip(a, b.x, b.y), [sx2, sy2] = clip(b, a.x, a.y);
+      let bend = bendOf(e, a, b, Math.hypot(sx2 - sx1, sy2 - sy1));
       // a two-way pair: shift each edge off the line between the centres, to opposite sides
       let side = null;
       if (bend == null && edges.some((o) => o.from === e.to && o.to === e.from)) {
@@ -810,7 +1061,7 @@
   function diagram(root, spec, steps) {
     const nodes = spec.nodes || [], edges = (spec.edges || []).map((e) => ({ ...e, id: e.id || `${e.from}>${e.to}` }));
     const layout = spec.layout || 'flow';
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-dg');
     root.appendChild(box);
     const byId = {};
@@ -840,9 +1091,30 @@
         put(reg, n.id, d);
       });
       clampNodes(box, els, W, H);
-      edgeEls = drawEdges(svg, box, edges, els, shapes, reg, (e) => {
+      // an edge whose straight line would run through another node (a flowchart's "no" branch that
+      // skips a step) curves around it instead of hiding behind it
+      const b0 = box.getBoundingClientRect();
+      const rects = {};
+      for (const id in els) { const r = els[id].getBoundingClientRect(); rects[id] = { l: r.left - b0.left - 4, r: r.right - b0.left + 4, t: r.top - b0.top - 4, b: r.bottom - b0.top + 4 }; }
+      /** how far sideways the edge's middle must move to clear the nodes on its line (0: none there) */
+      const clearance = (e, a, b) => {
+        let need = 0;
+        for (const id in rects) {
+          if (id === e.from || id === e.to) continue;
+          const q = rects[id];
+          for (let k = 1; k < 24; k++) {
+            const x = a.x + ((b.x - a.x) * k) / 24, y = a.y + ((b.y - a.y) * k) / 24;
+            if (x > q.l && x < q.r && y > q.t && y < q.b) { need = Math.max(need, Math.max(q.r - q.l, q.b - q.t) / 2 + 18); break; }
+          }
+        }
+        return need;
+      };
+      edgeEls = drawEdges(svg, box, edges, els, shapes, reg, (e, a, b, len) => {
         if (e.bend != null) return e.bend;
-        return layout === 'cycle' ? 0.18 : null;
+        if (layout === 'cycle') return 0.18;
+        const need = clearance(e, a, b);
+        // a quadratic curve's middle travels half as far as its control point
+        return need ? Math.min(2, (2 * need) / (len || 1)) : null;
       });
       hoverLinks(els, edgeEls);
       missing(reg, steps);
@@ -869,7 +1141,7 @@
     const nodes = (spec.nodes || []).map((n) => ({ ...n, icon: n.icon || ARCH_ICON[n.kind], shape: n.shape || (n.kind === 'db' ? 'store' : undefined) }));
     const edges = (spec.edges || []).map((e) => ({ ...e, id: e.id || `${e.from}>${e.to}` }));
     const across = spec.direction === 'right';
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-dg u-arch');
     root.appendChild(box);
     const byId = {};
@@ -1251,7 +1523,7 @@
   // ---------- timeline ----------
   function timeline(root, spec, steps) {
     const evs = spec.events || [];
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const box = h('div', 'u-tl');
     root.appendChild(box);
     let apply = () => {};
@@ -1259,10 +1531,11 @@
       box.innerHTML = '<div class="axis"></div><div class="u-axis-fill"></div>';
       const fill = box.querySelector('.u-axis-fill');
       const reg = {};
-      const n = evs.length, pad = Math.min(90, W / (n * 2));
+      const n = evs.length;
+      // the widest cards that leave a gap between neighbours on the same side, with the end cards inside the frame
+      const cardW = Math.min(176, Math.max(96, (2 * W - 12 * (n - 1)) / (n + 1))), pad = cardW / 2;
       const nums = evs.map((e) => (typeof e.at === 'number' ? e.at : null));
       const even = (k) => (n === 1 ? 0.5 : k / (n - 1));
-      const cardW = Math.min(176, Math.max(96, ((W - 2 * pad) / Math.max(1, n - 1)) * 2 - 16));
       let scaled = nums.every((v) => v != null) && n > 1 && nums[n - 1] > nums[0];
       if (scaled) for (let k = 2; k < n; k++) if (((nums[k] - nums[k - 2]) / (nums[n - 1] - nums[0])) * (W - 2 * pad) < cardW + 8) scaled = false;
       const xOf = (k) => pad + (scaled ? (nums[k] - nums[0]) / (nums[n - 1] - nums[0]) : even(k)) * (W - 2 * pad);
@@ -1271,7 +1544,7 @@
       (spec.spans || []).forEach((sp) => {
         if (!(sp.from in idx) || !(sp.to in idx)) { report(`span ${sp.id} names an event that does not exist`); return; }
         const a = xOf(idx[sp.from]), b = xOf(idx[sp.to]);
-        const d = h('div', 'u-span', sp.label ? `<em>${esc(sp.label)}</em>` : '');
+        const d = h('div', 'u-span', sp.label ? `<em>${md(sp.label)}</em>` : '');
         d.style.left = `${Math.min(a, b)}px`; d.style.width = `${Math.abs(b - a)}px`;
         box.appendChild(d);
         put(reg, sp.id, d);
@@ -1307,7 +1580,7 @@
   // ---------- compare ----------
   function compare(root, spec, steps) {
     const cols = spec.columns || [], rows = spec.rows || [];
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const reg = {};
     const g = h('div', 'u-cmp');
     g.style.gridTemplateColumns = `minmax(64px,auto) repeat(${cols.length}, minmax(0,1fr))`;
@@ -1320,7 +1593,7 @@
       put(reg, c.id, bg); bg.dataset.dim = 'no';
     });
     cols.forEach((c, k) => {
-      const hd = h('div', 'h', `${c.icon ? U.iconHTML(c.icon, 20) : ''}${esc(c.title)}`);
+      const hd = h('div', 'h', `${c.icon ? U.iconHTML(c.icon, 20) : ''}${md(c.title)}`);
       hd.style.gridColumn = `${k + 2}`; hd.style.gridRow = '1';
       g.appendChild(hd);
       put(reg, c.id, hd);
@@ -1356,10 +1629,11 @@
   function points(root, spec, steps) {
     const items = spec.items || [];
     const reg = {};
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
     const g = h('div', 'u-pts');
     const cols = items.length <= 3 ? 1 : items.length === 4 ? 2 : items.length <= 6 ? 2 : 3;
     g.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
+    if (cols === 1) g.classList.add('one');
     if (spec.center) g.appendChild(Object.assign(h('div', 'u-center', md(spec.center)), { style: `grid-column:1/-1` }));
     items.forEach((it, idx) => {
       const c = h('div', 'u-pt u-card', `${it.icon ? `<span class="ib">${U.iconHTML(it.icon, 20)}</span>` : ''}<span><b>${md(it.title)}</b>${it.text ? `<small>${md(it.text)}</small>` : ''}</span>`);
@@ -1373,21 +1647,39 @@
   }
 
   // ---------- passage ----------
+  function formatPassageHTML(raw, withSpans) {
+    const clean = String(raw || '').replace(/\r\n/g, '\n').trim();
+    if (!clean) return '';
+    const paras = clean.split(/\n{2,}/);
+    const strip = (s) => s.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
+    const firstPlain = strip(paras[0]).trim();
+    const isHeadline = paras.length >= 2 && !firstPlain.includes('\n') && firstPlain.length <= 120 && !/[。！？.!?]$/.test(firstPlain);
+    return paras.map((p, idx) => {
+      const inner = (withSpans
+        ? esc(p).replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, id, t) => `<span class="u-hl" data-id="${id.trim()}">${t}</span>`)
+        : esc(strip(p))
+      ).replace(/\n/g, '<br>');
+      return `<p${idx === 0 && isHeadline ? ' class="u-ps-hd"' : ''}>${inner}</p>`;
+    }).join('');
+  }
   function passage(root, spec, steps) {
     const reg = {};
     const notes = {};
     (spec.notes || []).forEach((n) => (notes[n.id] = n.text));
     const plain = String(spec.text || '').replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
-    const wrap = h('div', `u-ps${plain.length > 120 && (spec.notes || []).length ? ' side' : ''}`);
+    const hasActiveNotes = (steps || []).some((s) => [...((s && s.focus) || []), ...((s && s.reveal) || [])].some((id) => notes[id]));
+    const side = plain.length > 120 && hasActiveNotes;
+    const wrap = h('div', `u-ps${side ? ' side' : ''}`);
+    const body = h('div', 'u-ps-body');
     const txt = h('div', `txt${plain.length > 90 ? ' long' : ''}`);
-    if (plain.length > 240) txt.style.fontSize = '14.5px';
     const spans = {};
-    txt.innerHTML = esc(spec.text || '').replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, id, t) => `<span class="u-hl" data-id="${id.trim()}">${t}</span>`).replace(/\n/g, '<br>');
+    txt.innerHTML = formatPassageHTML(spec.text || '', true);
     txt.querySelectorAll('.u-hl').forEach((s) => { const id = s.dataset.id; spans[id] = s; put(reg, id, s); s.dataset.dim = 'no'; });
-    wrap.appendChild(txt);
-    if (spec.source) wrap.appendChild(h('div', 'src', esc(spec.source)));
-    const nb = h('div', 'u-notes');
-    wrap.appendChild(nb);
+    body.appendChild(txt);
+    if (spec.source) body.appendChild(h('div', 'src', md(spec.source)));
+    wrap.appendChild(body);
+    const nb = hasActiveNotes ? h('div', 'u-notes') : null;
+    if (nb) wrap.appendChild(nb);
     root.appendChild(wrap);
     for (const id in notes) if (!spans[id]) report(`note "${id}" has no [[${id}|...]] span in the text`);
     const firstAt = {};
@@ -1395,13 +1687,21 @@
     let pinned = null;
     let curStep = 0;
     const renderNotes = (ids) => {
+      if (!nb) return;
       nb.innerHTML = '';
-      ids.filter((id) => notes[id]).forEach((id) => {
-        nb.appendChild(h('div', 'u-note u-card', `<q>${spans[id] ? spans[id].textContent : ''}</q><span>${md(notes[id])}</span>`));
-      });
+      const active = ids.filter((id) => notes[id]);
+      if (active.length) {
+        active.forEach((id) => {
+          nb.appendChild(h('div', 'u-note u-card', `<q>${spans[id] ? spans[id].textContent : ''}</q><span>${md(notes[id])}</span>`));
+        });
+      } else if (Object.keys(spans).some((id) => spans[id].classList.contains('on'))) {
+        nb.appendChild(h('div', 'u-note-hint', '點擊文章裡畫線的詞句可重看註解'));
+      }
     };
+    const paras = [...txt.querySelectorAll('p')];
     const render = () => {
       const focus = (steps && steps[curStep] && steps[curStep].focus) || [];
+      const activeIds = pinned ? [pinned] : focus;
       for (const id in spans) {
         const revealed = id in firstAt && curStep >= firstAt[id];
         spans[id].classList.toggle('on', revealed);
@@ -1409,7 +1709,22 @@
         spans[id].classList.toggle('u-pin', pinned === id);
         if (revealed && notes[id]) spans[id].setAttribute('tabindex', '0'); else spans[id].removeAttribute('tabindex');
       }
-      renderNotes(pinned ? [pinned] : focus);
+      const activeParas = new Set();
+      activeIds.forEach((id) => {
+        const p = spans[id] && spans[id].closest('p');
+        if (p) activeParas.add(p);
+      });
+      const dimOthers = paras.length > 1 && activeParas.size > 0;
+      let firstActive = null;
+      paras.forEach((p) => {
+        const dim = dimOthers && !activeParas.has(p);
+        p.classList.toggle('u-p-dim', dim);
+        if (!dim && activeParas.has(p) && !firstActive) firstActive = p;
+      });
+      if (firstActive && firstActive.scrollIntoView) {
+        firstActive.scrollIntoView({ block: 'nearest', behavior: document.documentElement.classList.contains('u-instant') ? 'auto' : 'smooth' });
+      }
+      renderNotes(activeIds);
     };
     for (const id in spans) {
       const toggle = () => {
@@ -1457,7 +1772,7 @@
 
     const wrap = h('div', 'u-code-wrap');
     const left = h('div', 'u-code-pane');
-    const hd = h('div', 'u-pane-hd', `<b>${esc(spec.title || '程式追蹤')}</b>${spec.language ? `<span class="u-lang">${esc(spec.language)}</span>` : ''}`);
+    const hd = h('div', 'u-pane-hd', `<b>${md(spec.title || '程式追蹤')}</b>${spec.language ? `<span class="u-lang">${esc(spec.language)}</span>` : ''}`);
     const src = h('div', 'u-code-src');
     const lineEls = lines.map((ln, idx) => {
       const row = h('div', 'u-cline', `<span class="no">${idx + 1}</span><span>${highlightCode(ln)}</span>`);
@@ -1568,23 +1883,116 @@
     (steps || []).forEach((s) => [...(s.reveal || []), ...(s.focus || [])].forEach((id) => { if (!(id in byId)) bad.add(id); }));
     if (bad.size) report(`steps name quiz questions that do not exist: ${[...bad].join(', ')}`);
 
-    if (spec.title) root.appendChild(h('div', 'u-title', esc(spec.title)));
-    const wrap = h('div', 'u-quiz');
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
+    const ref = spec.reference || window.__UNFOLD_QUIZ_REF;
+    const hasRef = !!(ref && ref.text);
+    let refOpen = hasRef;
+    const wrap = h('div', `u-quiz${hasRef ? ' split' : ''}`);
+    let refPane = null;
+    let expandBtn = null;
+    const syncRef = () => {
+      if (!hasRef) return;
+      wrap.classList.toggle('collapsed', !refOpen);
+      if (refPane) refPane.style.display = refOpen ? '' : 'none';
+      if (expandBtn) expandBtn.style.display = refOpen ? 'none' : '';
+    };
+    if (hasRef) {
+      refPane = h('div', 'u-qref');
+      const rhd = h('div', 'u-qref-hd', '<b>原文對照</b>');
+      const hideBtn = h('button', 'u-qref-tog', '收合原文');
+      hideBtn.type = 'button';
+      hideBtn.addEventListener('click', () => { refOpen = false; syncRef(); });
+      rhd.appendChild(hideBtn);
+      refPane.appendChild(rhd);
+      const rbody = h('div', 'u-qref-body');
+      rbody.innerHTML = formatPassageHTML(ref.text, false);
+      refPane.appendChild(rbody);
+      if (ref.source) refPane.appendChild(h('div', 'u-qref-src', md(ref.source)));
+      wrap.appendChild(refPane);
+    }
+    const col = hasRef ? h('div', 'u-quiz-col') : wrap;
+    if (hasRef) {
+      expandBtn = h('button', 'u-qref-tog u-qref-pill', '展開原文對照');
+      expandBtn.type = 'button';
+      expandBtn.style.display = 'none';
+      expandBtn.addEventListener('click', () => { refOpen = true; syncRef(); });
+      col.appendChild(expandBtn);
+      wrap.appendChild(col);
+    }
     const box = h('div', 'u-qbox');
-    wrap.appendChild(box);
+    col.appendChild(box);
     root.appendChild(wrap);
+    syncRef();
 
-    const state = qs.map(() => ({ picked: new Set(), checked: false, ok: false, hint: false }));
+    const typeOf = (q) => (q.type === 'blank' || q.type === 'short' || q.type === 'match' ? q.type : 'choice');
+    /** blank: the prompt around its ___ gaps */
+    const partsOf = (q) => String(q.prompt || '').split(/_{3,}/);
+    const accepts = (given, accepted, q) => {
+      try { return typeof unfoldAnswerMatches === 'function' && unfoldAnswerMatches(given, accepted, q.tolerance); } catch (_) { return false; }
+    };
+    /** match: the right items in a shuffled order that stays the same for this question */
+    const orderOf = (q) => {
+      const n = (q.pairs || []).length;
+      let seed = 7;
+      for (const ch of String(q.id)) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+      const idx = [...Array(n).keys()];
+      for (let i = n - 1; i > 0; i--) {
+        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+        const j = seed % (i + 1);
+        [idx[i], idx[j]] = [idx[j], idx[i]];
+      }
+      if (n > 1 && idx.every((v, i) => v === i)) idx.push(idx.shift());
+      return idx;
+    };
+    /** short without accepted answers: Claude grades it */
+    // the web demo has no Claude behind it: an open answer is compared with the explanation instead
+    const alone = !!window.__UNFOLD_ALONE;
+    const byClaude = (q) => typeOf(q) === 'short' && !(q.accept || []).length;
+    const fresh = (q) => ({ picked: new Set(), typed: [], matched: (q.pairs || []).map(() => -1), active: -1, checked: false, ok: false, graded: false, hint: false, at: 0, tries: 0 });
+    const state = qs.map(fresh);
     let cur = 0;
     const LETTERS = 'ABCDEFGH';
+
+    const answered = (q, st) => {
+      const t = typeOf(q);
+      if (t === 'choice') return st.picked.size > 0;
+      if (t === 'blank') {
+        const n = partsOf(q).length - 1;
+        return n > 0 && [...Array(n).keys()].every((i) => String(st.typed[i] || '').trim());
+      }
+      if (t === 'short') return !!String(st.typed[0] || '').trim();
+      return st.matched.length > 0 && st.matched.every((m) => m >= 0);
+    };
+    const pairRight = (q, st, i) => {
+      const m = st.matched[i];
+      return m >= 0 && q.pairs[m] && q.pairs[m].right === q.pairs[i].right;
+    };
+    const correct = (q, st) => {
+      const t = typeOf(q);
+      if (t === 'choice') {
+        const ans = new Set(q.answer || []);
+        return st.picked.size === ans.size && [...ans].every((x) => st.picked.has(x));
+      }
+      if (t === 'blank') return (q.blanks || []).every((acc, i) => accepts(st.typed[i], acc, q));
+      if (t === 'short') return accepts(st.typed[0], q.accept, q);
+      return st.matched.every((_, i) => pairRight(q, st, i));
+    };
 
     const serialize = () => {
       const out = {};
       qs.forEach((q, k) => {
         const st = state[k];
-        if (st.picked.size || st.checked) {
-          out[q.id] = { picked: [...st.picked].sort((a, b) => a - b), checked: st.checked, ok: st.ok };
-        }
+        const t = typeOf(q);
+        const touched = st.checked || st.graded || st.tries || st.picked.size || st.typed.some((x) => x) || st.matched.some((m) => m >= 0);
+        if (!touched) return;
+        const e = { checked: st.checked, ok: st.ok };
+        if (t === 'choice') e.picked = [...st.picked].sort((a, b) => a - b);
+        else if (t === 'match') e.matched = st.matched.slice();
+        else e.typed = st.typed.map((x) => String(x || ''));
+        if (st.graded) e.graded = true;
+        if (st.at) e.at = st.at;
+        if (st.tries) e.tries = st.tries;
+        out[q.id] = e;
       });
       return out;
     };
@@ -1592,7 +2000,7 @@
       try { parent.postMessage({ type: 'quiz-update', state: serialize() }, '*'); } catch (_) {}
     };
     const emitAsk = (questionIds) => {
-      try { parent.postMessage({ type: 'quiz-ask', questionIds }, '*'); } catch (_) {}
+      try { parent.postMessage({ type: 'quiz-ask', questionIds, state: serialize() }, '*'); } catch (_) {}
     };
     const hydrate = (saved) => {
       if (!saved || typeof saved !== 'object') return;
@@ -1600,63 +2008,35 @@
       qs.forEach((q, k) => {
         const entry = saved[q.id];
         if (!entry) return;
-        state[k].picked = new Set(Array.isArray(entry.picked) ? entry.picked : []);
-        state[k].checked = !!entry.checked;
-        state[k].ok = !!entry.ok;
+        const st = state[k];
+        st.picked = new Set(Array.isArray(entry.picked) ? entry.picked : []);
+        st.typed = Array.isArray(entry.typed) ? entry.typed.map((x) => String(x == null ? '' : x)) : [];
+        st.matched = (q.pairs || []).map((_, i) => (Array.isArray(entry.matched) && Number.isInteger(entry.matched[i]) ? entry.matched[i] : -1));
+        st.checked = !!entry.checked;
+        st.ok = !!entry.ok;
+        st.graded = !!entry.graded;
+        st.at = Number(entry.at) || 0;
+        st.tries = Number(entry.tries) || 0;
         changed = true;
       });
       if (changed) render();
     };
     quizHydrators.push(hydrate);
 
-    const render = () => {
-      box.innerHTML = '';
-      if (!qs.length) return;
-      const q = qs[cur];
-      const st = state[cur];
+    /** choice: the option buttons */
+    const choiceBody = (q, st) => {
       const multi = (q.answer || []).length > 1;
       const ansSet = new Set(q.answer || []);
-      const wrongIds = qs.filter((_, k) => state[k].checked && !state[k].ok).map((x) => x.id);
-
-      if (qs.length > 1) {
-        const nav = h('div', 'u-qnav');
-        const tabs = h('div', 'u-qtabs');
-        qs.forEach((_, k) => {
-          const s = state[k];
-          const cls = `u-qtab${k === cur ? ' on' : ''}${s.checked ? (s.ok ? ' ok' : ' no') : ''}`;
-          const b = h('button', cls, `第 ${k + 1} 題`);
-          b.type = 'button';
-          b.addEventListener('click', () => { cur = k; render(); });
-          tabs.appendChild(b);
-        });
-        const done = state.filter((s) => s.checked).length;
-        const rightCount = state.filter((s) => s.checked && s.ok).length;
-        const rightBox = h('div', 'u-qnav-r');
-        rightBox.appendChild(h('span', 'u-qscore', done ? `已答對 ${rightCount} / ${qs.length}` : `共 ${qs.length} 題`));
-        if (wrongIds.length > 0) {
-          const askWrong = h('button', 'u-qwrong', `針對答錯的 ${wrongIds.length} 題再講一次`);
-          askWrong.type = 'button';
-          askWrong.addEventListener('click', () => emitAsk(wrongIds));
-          rightBox.appendChild(askWrong);
-        }
-        nav.appendChild(tabs);
-        nav.appendChild(rightBox);
-        box.appendChild(nav);
-      }
-
-      const card = h('div', 'u-card u-qcard');
-      card.appendChild(h('div', 'u-qprompt', `${md(q.prompt)}${multi ? '<span class="u-qmulti">可複選</span>' : ''}`));
-
       const list = h('div', 'u-qlist');
       (q.options || []).forEach((opt, oi) => {
         const picked = st.picked.has(oi);
-        const correct = ansSet.has(oi);
+        const right = ansSet.has(oi);
         let cls = 'u-qopt';
         let tag = '';
         if (st.checked) {
-          if (picked && correct) { cls += ' ok'; tag = '正確'; }
-          else if (picked && !correct) { cls += ' no'; tag = '不對'; }
-          else if (!picked && correct) { cls += ' missed'; tag = '正解'; }
+          if (picked && right) { cls += ' ok'; tag = '正確'; }
+          else if (picked && !right) { cls += ' no'; tag = '不對'; }
+          else if (!picked && right) { cls += ' missed'; tag = '正解'; }
         } else if (picked) {
           cls += ' sel';
         }
@@ -1671,24 +2051,162 @@
         });
         list.appendChild(btn);
       });
-      card.appendChild(list);
+      return list;
+    };
+    /** a text field that keeps the learner's typing without redrawing the card */
+    const field = (tag, cls, value, st, i, onChange) => {
+      const el = document.createElement(tag);
+      el.className = cls;
+      el.value = value || '';
+      el.disabled = st.checked || st.graded;
+      el.spellcheck = false;
+      el.setAttribute('autocomplete', 'off');
+      el.addEventListener('input', () => { st.typed[i] = el.value; onChange(); });
+      el.addEventListener('change', emitUpdate);
+      return el;
+    };
+
+    const render = () => {
+      box.innerHTML = '';
+      if (!qs.length) return;
+      const q = qs[cur];
+      const st = state[cur];
+      const t = typeOf(q);
+      const wrongIds = qs.filter((_, k) => state[k].checked && !state[k].ok).map((x) => x.id);
+
+      if (qs.length > 1) {
+        const nav = h('div', 'u-qnav');
+        const tabs = h('div', 'u-qtabs');
+        qs.forEach((_, k) => {
+          const s = state[k];
+          const cls = `u-qtab${k === cur ? ' on' : ''}${s.checked ? (s.ok ? ' ok' : ' no') : s.graded ? ' sent' : ''}`;
+          const b = h('button', cls, `第 ${k + 1} 題`);
+          b.type = 'button';
+          b.addEventListener('click', () => { cur = k; render(); });
+          tabs.appendChild(b);
+        });
+        const done = state.filter((s) => s.checked).length;
+        const rightCount = state.filter((s) => s.checked && s.ok).length;
+        const rightBox = h('div', 'u-qnav-r');
+        rightBox.appendChild(h('span', 'u-qscore', done ? `已答對 ${rightCount} / ${qs.length}` : `共 ${qs.length} 題`));
+        if (wrongIds.length > 0 && !alone) {
+          const askWrong = h('button', 'u-qwrong', `針對答錯的 ${wrongIds.length} 題再講一次`);
+          askWrong.type = 'button';
+          askWrong.addEventListener('click', () => emitAsk(wrongIds));
+          rightBox.appendChild(askWrong);
+        }
+        nav.appendChild(tabs);
+        nav.appendChild(rightBox);
+        box.appendChild(nav);
+      }
+
+      const card = h('div', 'u-card u-qcard');
+      let checkBtn = null;
+      const sync = () => { if (checkBtn) checkBtn.disabled = !answered(q, st); };
+
+      if (t === 'blank') {
+        const p = h('div', 'u-qprompt');
+        const parts = partsOf(q);
+        parts.forEach((part, i) => {
+          if (part) p.appendChild(h('span', '', md(part)));
+          if (i === parts.length - 1) return;
+          const acc = (q.blanks || [])[i] || [];
+          const ok = st.checked && accepts(st.typed[i], acc, q);
+          const inp = field('input', `u-qin u-qblank${st.checked ? (ok ? ' ok' : ' no') : ''}`, st.typed[i], st, i, sync);
+          inp.setAttribute('aria-label', `第 ${i + 1} 格`);
+          inp.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || e.isComposing) return;
+            e.preventDefault();
+            const empty = [...p.querySelectorAll('input')].find((x) => !x.value.trim());
+            if (empty) empty.focus(); else checkBtn.click();
+          });
+          p.appendChild(inp);
+          if (st.checked && !ok && acc.length) p.appendChild(h('span', 'u-qfix', esc(acc[0])));
+        });
+        card.appendChild(p);
+      } else {
+        const multi = t === 'choice' && (q.answer || []).length > 1;
+        card.appendChild(h('div', 'u-qprompt', `${md(q.prompt)}${multi ? '<span class="u-qmulti">可複選</span>' : ''}`));
+      }
+
+      if (t === 'choice') card.appendChild(choiceBody(q, st));
+      if (t === 'short') {
+        const ok = st.checked && st.ok;
+        const ta = field('textarea', `u-qin u-qshort${st.checked ? (ok ? ' ok' : ' no') : ''}`, st.typed[0], st, 0, sync);
+        ta.placeholder = '寫下你的答案';
+        card.appendChild(ta);
+        if (st.checked && !ok && (q.accept || []).length) card.appendChild(h('div', 'u-qsent', `參考答案：${md(q.accept[0])}`));
+        if (st.graded && !alone) card.appendChild(h('div', 'u-qsent', '已交給 Claude 批改，回覆會出現在左邊。'));
+      }
+      if (t === 'match') {
+        // pick a slot (the first empty one is picked for you), then tap the answer that goes there
+        const pairs = q.pairs || [];
+        if (!(st.active >= 0 && st.matched[st.active] < 0)) st.active = st.matched.findIndex((m) => m < 0);
+        const list = h('div', 'u-qmatch');
+        pairs.forEach((pair, i) => {
+          const ok = st.checked && pairRight(q, st, i);
+          const row = h('div', `u-qpair${st.checked ? (ok ? ' ok' : ' no') : ''}`);
+          row.appendChild(h('div', 'u-qleft', md(pair.left)));
+          const m = st.matched[i];
+          const slot = h('button', `u-qslot${m >= 0 ? ' full' : ''}${!st.checked && st.active === i ? ' on' : ''}`, m >= 0 ? md(pairs[m].right) : '選一個');
+          slot.type = 'button';
+          slot.disabled = st.checked;
+          slot.addEventListener('click', () => {
+            if (st.matched[i] >= 0) { st.matched[i] = -1; emitUpdate(); }
+            st.active = i;
+            render();
+          });
+          row.appendChild(slot);
+          if (st.checked && !ok) row.appendChild(h('span', 'u-qfix', `正解：${md(pair.right)}`));
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+        if (!st.checked) {
+          const bank = h('div', 'u-qbank');
+          orderOf(q).forEach((m) => {
+            const chip = h('button', `u-qchip${st.matched.includes(m) ? ' used' : ''}`, md(pairs[m].right));
+            chip.type = 'button';
+            chip.addEventListener('click', () => {
+              const at = st.active >= 0 ? st.active : st.matched.findIndex((x) => x < 0);
+              if (at < 0) return;
+              const was = st.matched.indexOf(m);
+              if (was >= 0) st.matched[was] = -1;
+              st.matched[at] = m;
+              st.active = st.matched.findIndex((x) => x < 0);
+              emitUpdate();
+              render();
+            });
+            bank.appendChild(chip);
+          });
+          card.appendChild(bank);
+        }
+      }
 
       if (st.hint && q.hint && !st.checked) {
         card.appendChild(h('div', 'u-qhint', `提示：${md(q.hint)}`));
       }
 
       const act = h('div', 'u-qact');
-      if (!st.checked) {
-        const checkBtn = h('button', 'u-qbtn pri', '檢查答案');
+      if (!st.checked && !st.graded) {
+        checkBtn = h('button', 'u-qbtn pri', !byClaude(q) ? '檢查答案' : alone ? '對照參考說明' : '請 Claude 批改');
         checkBtn.type = 'button';
-        checkBtn.disabled = st.picked.size === 0;
         checkBtn.addEventListener('click', () => {
+          st.at = Date.now();
+          st.tries += 1;
+          if (byClaude(q)) {
+            st.graded = true;
+            emitUpdate();
+            render();
+            if (!alone) emitAsk([q.id]);
+            return;
+          }
           st.checked = true;
-          st.ok = st.picked.size === ansSet.size && [...ansSet].every((x) => st.picked.has(x));
+          st.ok = correct(q, st);
           emitUpdate();
           render();
         });
         act.appendChild(checkBtn);
+        sync();
         if (q.hint && !st.hint) {
           const hintBtn = h('button', 'u-qbtn ghost', '看提示');
           hintBtn.type = 'button';
@@ -1699,12 +2217,13 @@
         const retryBtn = h('button', 'u-qbtn ghost', '再試一次');
         retryBtn.type = 'button';
         retryBtn.addEventListener('click', () => {
-          st.picked.clear(); st.checked = false; st.ok = false;
+          const keep = { at: st.at, tries: st.tries };
+          state[cur] = Object.assign(fresh(q), keep);
           emitUpdate();
           render();
         });
-        act.appendChild(retryBtn);
-        if (!st.ok) {
+        if (!spec.once) act.appendChild(retryBtn);
+        if (st.checked && !st.ok && !spec.once && !alone) {
           const askBtn = h('button', 'u-qbtn ask', '請 Claude 解說這題');
           askBtn.type = 'button';
           askBtn.addEventListener('click', () => emitAsk([q.id]));
@@ -1717,11 +2236,12 @@
           act.appendChild(nextBtn);
         }
       }
-      card.appendChild(act);
+      if (act.childElementCount) card.appendChild(act);
 
       if (st.checked && q.explanation) {
         card.appendChild(h('div', `u-qexp${st.ok ? '' : ' bad'}`, `<b>${st.ok ? '答對了' : '再看一眼'}</b>${md(q.explanation)}`));
       }
+      if (st.graded && alone && q.explanation) card.appendChild(h('div', 'u-qexp', `<b>參考說明</b>${md(q.explanation)}`));
       box.appendChild(card);
     };
 
@@ -1739,7 +2259,146 @@
     return apply;
   }
 
-  const KINDS = { chart, diagram, architecture, timeline, compare, points, passage, code, quiz };
+  // ---------- sketch ----------
+  /** The scene steps an element is on show for: "2" from 2 on, "2-3" from 2 to 3. */
+  const span = (v) => {
+    const m = /^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$/.exec(v || '');
+    return m ? [Number(m[1]), m[2] == null ? Infinity : Number(m[2])] : [0, Infinity];
+  };
+  /** Arrowheads are drawn from the line's own end, so they take its colour in every browser. */
+  function arrowhead(line, atStart) {
+    const len = line.getTotalLength();
+    if (!(len > 1)) return;
+    const tip = line.getPointAtLength(atStart ? 0 : len), back = line.getPointAtLength(atStart ? Math.min(6, len) : Math.max(0, len - 6));
+    const d = Math.hypot(tip.x - back.x, tip.y - back.y) || 1, ux = (tip.x - back.x) / d, uy = (tip.y - back.y) / d, s = 9;
+    const p = (a, b) => `${tip.x + ux * a - uy * b} ${tip.y + uy * a + ux * b}`;
+    const head = document.createElementNS(NS, 'path');
+    head.setAttribute('d', `M${p(2, 0)}L${p(-s, s * 0.52)}L${p(-s, -s * 0.52)}z`);
+    head.setAttribute('class', `solid${['hot', 'wrong', 'missing'].filter((c) => line.classList.contains(c)).map((c) => ` ${c}`).join('')}`);
+    for (const k of ['data-step', 'transform']) if (line.hasAttribute(k)) head.setAttribute(k, line.getAttribute(k));
+    line.after(head);
+    return head;
+  }
+  /** Strips unsafe elements, normalizes sizing and unstyled shapes, and places kit icons in a sketch SVG. */
+  function cleanSketch(host, svg, alt) {
+    host.querySelectorAll('script,style,foreignObject,image,a').forEach((n) => n.remove());
+    svg.removeAttribute('width'); svg.removeAttribute('height');
+    svg.setAttribute('role', 'img');
+    if (alt) svg.setAttribute('aria-label', alt);
+    svg.querySelectorAll('rect,circle,ellipse,polygon,path,line,polyline').forEach((n) => {
+      // a shape nothing styles would be invisible: it gets a plain outline
+      const styled = n.closest('.card,.soft,.line,.solid,[fill]:not(svg),[stroke]:not(svg),[style]:not(svg)');
+      if (!styled || !svg.contains(styled)) n.classList.add('bare');
+    });
+    svg.querySelectorAll('[data-icon]').forEach((g) => {
+      const num = (k, d) => Number(g.getAttribute(k) || d);
+      U.icon(g, g.getAttribute('data-icon'), num('data-x', 0), num('data-y', 0), num('data-size', 28), { color: g.classList.contains('hot') ? 'var(--acc)' : 'var(--fg-2)' });
+    });
+  }
+  /** Adds arrowheads drawn from each `.arrow` / `.arrows` line's end so they share its colour. */
+  function addArrowheads(svg, reg) {
+    svg.querySelectorAll('.arrow,.arrows').forEach((n) => {
+      if (!n.getTotalLength) return;
+      // a head dims and lights up with its line
+      for (const atStart of n.classList.contains('arrows') ? [false, true] : [false]) {
+        const head = arrowhead(n, atStart);
+        if (head && reg && n.id) put(reg, n.id, head);
+      }
+    });
+  }
+  const DRAFT_SEL = 'rect,circle,ellipse,polygon,path,line,polyline,text,use,[data-icon]';
+  let draftHost = null, draftBox = '', draftSeen = 0;
+  /** Redraws a streaming sketch preview in place using its own viewBox so the view never jumps. */
+  function drawSketchDraft(markup) {
+    if (!draftHost) {
+      const root = h('div', 'u-root');
+      draftHost = h('div', 'u-sk');
+      root.appendChild(draftHost);
+      document.body.innerHTML = '';
+      document.body.appendChild(root);
+    }
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(markup || '');
+    const svg = tmp.querySelector('svg');
+    if (!svg) return;
+    cleanSketch(tmp, svg);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    const vb = (svg.getAttribute('viewBox') || '').trim();
+    const parts = vb.split(/[\s,]+/).map(Number);
+    if (parts[2] > 0) { svg.style.maxWidth = `${parts[2] * 1.5}px`; svg.style.margin = '0 auto'; }
+    if (vb !== draftBox) { draftBox = vb; draftSeen = 0; }
+    const els = [...svg.querySelectorAll(DRAFT_SEL)];
+    const fresh = els.slice(draftSeen);
+    draftSeen = els.length;
+    draftHost.replaceChildren(svg);
+    addArrowheads(svg);
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if (!calm && fresh.length) {
+      fresh.forEach((n) => {
+        if (n.animate) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        const next = n.nextElementSibling;
+        if (next && next.matches('.solid') && n.matches('.arrow,.arrows') && next.animate) {
+          next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+        }
+      });
+    }
+  }
+  function sketch(root, spec, steps) {
+    if (spec.title) root.appendChild(h('div', 'u-title', md(spec.title)));
+    const host = h('div', 'u-sk', String(spec.svg || ''));
+    root.appendChild(host);
+    const svg = host.querySelector('svg');
+    if (!svg) { report('the sketch has no <svg>'); return; }
+    cleanSketch(host, svg, spec.alt);
+    const reg = {};
+    addArrowheads(svg, reg);
+    // the view is what was drawn: nothing past the canvas is cut off, and empty margins do not shrink it
+    const fit = () => {
+      const box = svg.getBBox(), m = 12;
+      if (!box.width || !box.height) return;
+      const w = box.width + m * 2, tall = box.height + m * 2;
+      svg.setAttribute('viewBox', `${box.x - m} ${box.y - m} ${w} ${tall}`);
+      svg.style.maxWidth = `${w * 1.5}px`; svg.style.margin = '0 auto';
+      // whoever frames a finished sketch sizes the frame to it
+      try { parent.postMessage({ type: 'widget-ratio', ratio: w / tall }, '*'); } catch (_) {}
+    };
+    fit();
+    // a new frame has no size yet, and nothing in it can be measured until it does; fonts come later still
+    if (typeof ResizeObserver !== 'undefined') {
+      const wait = new ResizeObserver(() => { if (svg.clientWidth) { wait.disconnect(); fit(); } });
+      wait.observe(host);
+    }
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
+    svg.querySelectorAll('[id]').forEach((n) => { put(reg, n.id, n); });
+    missing(reg, steps);
+    const focusStep = stepper(reg, steps);
+    const timed = [...svg.querySelectorAll('[data-step]')].map((n) => ({ n, on: span(n.getAttribute('data-step')) }));
+    const notes = [...svg.querySelectorAll('.note')].map((n) => ({ n, from: Math.max(...[n, n.closest('[data-step]')].map((x) => (x ? span(x.getAttribute('data-step'))[0] : 0))) }));
+    const still = !(steps || []).length;
+    /** a line that has just appeared is drawn from its start */
+    const draw = (n) => {
+      if (n.matches('.dash,.flow,.missing') || !n.getTotalLength || !n.animate) return;
+      const len = n.getTotalLength();
+      n.animate([{ strokeDasharray: `${len} ${len}`, strokeDashoffset: len }, { strokeDasharray: `${len} ${len}`, strokeDashoffset: 0 }], { duration: 620, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    };
+    return (i) => {
+      const calm = document.documentElement.classList.contains('u-instant') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+      focusStep(i);
+      svg.querySelectorAll('.u-new').forEach((n) => n.classList.remove('u-new'));
+      for (const { n, on } of timed) {
+        const show = still || (i >= on[0] && i <= on[1]);
+        const fresh = show && n.classList.contains('u-off');
+        n.classList.toggle('u-off', !show);
+        if (!fresh || calm) continue;
+        n.animate([{ opacity: 0 }, { opacity: n.classList.contains('u-dim') ? 0.42 : 1 }], { duration: 420, easing: 'ease-out' });
+        const inside = [n, ...n.querySelectorAll('*')];
+        inside.forEach((x) => { if (x.matches('.card')) x.classList.add('u-new'); if (x.matches('.line')) draw(x); });
+      }
+      notes.forEach(({ n, from }) => n.classList.toggle('u-said', !still && i > from));
+    };
+  }
+
+  const KINDS = { sketch, chart, diagram, architecture, timeline, compare, points, passage, code, quiz };
   /** Mounts a declarative visual into `parent` (default: the whole frame) and drives it by the steps. */
   U.mount = (kind, spec, steps, parent) => {
     const make = KINDS[kind];

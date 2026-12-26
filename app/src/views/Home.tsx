@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, type Ref } from '../api';
+import { api, inDesktop, type Ref } from '../api';
 import { Composer } from '../components/Composer';
+import { DEMO_NOTE, demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { RefChip } from '../components/RefChips';
 import { Icon, subjectIcon } from '../icons';
-import type { LessonMeta } from '../lesson';
-import type { Settings } from '../settings';
+import { readingOf } from '../chapters';
+import type { LessonMeta, MentalModel } from '../lesson';
+import { dueItems } from '../review';
+import { BACKEND_LABEL, type Settings } from '../settings';
+import { StillSketch } from '../widgets/StillSketch';
 
 const TRY_SETS = [
-  ['泡泡排序是怎麼運作的？', '用動畫證明畢氏定理', '導數到底在算什麼', '為什麼斜著丟會畫出拋物線'],
+  ['為什麼月亮有時圓有時缺？', '用動畫證明畢氏定理', '疫苗怎麼讓身體記住病毒？', '泡泡排序怎麼運作？'],
   ['二分搜尋的程式碼怎麼一步步跑？', '光合作用的光反應與碳反應', '工業革命為什麼從英國開始？', '通膨和升息之間是什麼關係？'],
   ['用隨堂測驗考考我導數觀念', '為什麼冰塊會浮在水上？', '《論語・學而》首章在講什麼？', '整課：從頭學懂二次函數'],
 ];
@@ -17,21 +21,94 @@ const REF_TRY = ['這個專案的架構長怎樣？', '從啟動到畫面出來�
 /** With an image/screenshot attached. */
 const IMG_TRY = ['一步步教我解這張圖裡的題目', '解釋這張圖在講什麼觀念', '整理這張圖的重點並出題考我'];
 
-const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
+/** How many questions are due for review; counted again when the window comes back, as days pass. */
+function useDueCount(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let dead = false;
+    const count = () => {
+      if (document.visibilityState === 'hidden') return;
+      api.reviewLessons().then((rs) => { if (!dead) setN(dueItems(rs, Date.now()).length); }, (e) => console.error('count due reviews failed', e));
+    };
+    count();
+    document.addEventListener('visibilitychange', count);
+    addEventListener('focus', count);
+    return () => { dead = true; document.removeEventListener('visibilitychange', count); removeEventListener('focus', count); };
+  }, []);
+  return n;
+}
 
-export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, dueCount = 0, onReview, onSamples }: {
+/** How many mental models show before the rest are asked for: each is a live drawing. */
+const MODELS_SHOWN = 3;
+
+/** The retellings the learner kept, across every lesson. */
+function Models({ open, lessons }: { open: (id: string, retell: string) => void; /** how many there are: a change means models may have come or gone */ lessons: number }) {
+  const [list, setList] = useState<MentalModel[]>([]);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let dead = false;
+    api.listModels().then((m) => { if (!dead) setList(m); }, (e) => console.error('list mental models failed', e));
+    return () => { dead = true; };
+  }, [lessons]);
+  if (!list.length) return null;
+  const rest = list.length - MODELS_SHOWN;
+  return (
+    <div className="cont">
+      <h2>思維模型</h2>
+      <div className="cont-list">
+        {(all ? list : list.slice(0, MODELS_SHOWN)).map((m) => (
+          <button key={m.retell} type="button" className="rowl model" onClick={() => open(m.lesson, m.retell)}>
+            <StillSketch sketch={m.sketch} />
+            <b>{m.title}</b>
+          </button>
+        ))}
+      </div>
+      {!all && rest > 0 && <button type="button" className="go muted" onClick={() => setAll(true)}>還有 {rest} 個<Icon.down /></button>}
+    </div>
+  );
+}
+
+const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
+const RELEASES = 'https://github.com/tavricccc/unfold/releases/latest';
+
+export function Home({ lessons, settings, update, onAsk, open, onError, onNotify, claude, onRecheck, onSamples, onReview }: {
   lessons: LessonMeta[]; settings: Settings; update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string }; onRecheck: () => void;
-  /** missed quiz questions due for review today */
-  dueCount?: number; onReview?: () => void;
   /** adds the lessons that ship with the app and opens the first (desktop only) */
   onSamples?: () => void;
+  onReview: () => void;
   /** refs: folders, files or pasted images attached to the new lesson */
-  onAsk: (q: string, refs?: string[]) => void; open: (id: string) => void; onError: (msg: string) => void;
+  onAsk: (q: string, refs?: string[]) => void; open: (id: string, retell?: string) => void; onError: (msg: string) => void;
+  onNotify?: (text: string, tone: 'ok' | 'err') => void;
 }) {
+  const due = useDueCount();
   const [setIdx, setSetIdx] = useState(0);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [installing, setInstalling] = useState(false);
+
+  const installBackend = async () => {
+    if (installing) return;
+    setInstalling(true);
+    try {
+      await api.installBackend(settings.backend);
+      onNotify?.(`${BACKEND_LABEL[settings.backend]} 已安裝，接著可點「登入」`, 'ok');
+      onRecheck();
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  const loginBackend = async () => {
+    try {
+      await api.loginBackend(settings.backend);
+      onNotify?.('已開啟登入終端機，完成後可點「重新檢查」', 'ok');
+    } catch (e) {
+      onError(String(e));
+    }
+  };
 
   const pushRefs = useCallback((got: Ref[]) => {
     setRefs((cur) => [...cur, ...got.filter((g) => !cur.some((c) => c.path.toLowerCase() === g.path.toLowerCase()))].slice(0, 16));
@@ -67,10 +144,10 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
   const tries = refs.length ? (hasImage && !hasDir ? IMG_TRY : REF_TRY) : TRY_SETS[setIdx];
 
   const active = lessons
-    .filter((l) => l.status === 'asking' || l.status === 'generating' || (l.status === 'ready' && l.total && l.step < l.total - 1))
+    .filter((l) => l.status === 'asking' || l.status === 'generating' || (l.status === 'ready' && l.total && !readingOf(l).done))
     .slice(0, 3);
-  const recent = active.length > 0 ? active : lessons.filter((l) => l.status === 'ready').slice(0, 3);
-  const sectionLabel = active.length > 0 ? '接著學' : '最近學過';
+  const recent = demoMode ? lessons : active.length > 0 ? active : lessons.filter((l) => l.status === 'ready').slice(0, 3);
+  const sectionLabel = demoMode ? '示範課程' : active.length > 0 ? '接著學' : '最近學過';
 
   return (
     <main className={`panel plain view-in${dragging ? ' dropping' : ''}`}>
@@ -99,24 +176,58 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           </svg>
           <h1>今天想<em>弄懂</em>什麼？</h1>
           <p className="lead">問一個問題、貼一張截圖或丟進檔案，它會一步一步展開成一堂可以動手玩的課。</p>
+          {demoMode && (
+            <div className="setup">
+              <div className="setup-t"><span>{DEMO_NOTE}</span></div>
+              <div className="setup-act">
+                <button type="button" className="btn" onClick={() => api.openLink(RELEASES)}>下載 Unfold<Icon.out /></button>
+              </div>
+            </div>
+          )}
           {!claude.ok && (
-            <div className="setup" role="alert">
+            <div className="setup" role="status">
               <div className="setup-t">
-                <b>先裝好 Claude Code</b>
-                <span>在 PowerShell 執行下面這行，裝好後跑一次 <code>claude</code> 登入（需要 Claude 付費方案或 API 帳號）</span>
-                <code className="setup-cmd">{INSTALL}</code>
+                {settings.backend === 'agy' ? (
+                  <>
+                    <b>要問自己的問題，先裝好 Antigravity CLI (agy)</b>
+                    <span>點右側「安裝」讓 Unfold 自動安裝，裝好後點「登入」完成 Google 帳號授權。</span>
+                    <code className="setup-cmd">irm https://antigravity.google/cli/install.ps1 | iex</code>
+                  </>
+                ) : settings.backend === 'codex' ? (
+                  <>
+                    <b>要問自己的問題，先裝好 Codex ACP (codex-acp)</b>
+                    <span>點右側「安裝」讓 Unfold 自動安裝 <code>@agentclientprotocol/codex-acp</code>，再點「登入」完成授權。</span>
+                    <code className="setup-cmd">npm i -g @agentclientprotocol/codex-acp</code>
+                  </>
+                ) : (
+                  <>
+                    <b>要問自己的問題，先裝好 Claude Code</b>
+                    <span>點右側「安裝」讓 Unfold 自動安裝，裝好後點「登入」（需要 Claude 付費方案或 API 帳號）。</span>
+                    <code className="setup-cmd">{INSTALL}</code>
+                  </>
+                )}
                 {onSamples && <span>還沒裝好也沒關係，可以先看做好的範例課程。</span>}
               </div>
               <div className="setup-act">
-                <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
-                <button type="button" className="btn" onClick={onRecheck}><Icon.retry />重新檢查</button>
+                {inDesktop ? (
+                  <>
+                    <button type="button" className="btn pri" onClick={installBackend} disabled={installing}>
+                      {installing ? '安裝中…' : '安裝'}
+                    </button>
+                    <button type="button" className="btn" onClick={loginBackend} disabled={installing}>登入</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(settings.backend === 'agy' ? 'irm https://antigravity.google/cli/install.ps1 | iex' : settings.backend === 'codex' ? 'npm i -g @agentclientprotocol/codex-acp' : INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
+                )}
+                <button type="button" className="btn" onClick={onRecheck} disabled={installing}><Icon.retry />重新檢查</button>
                 {onSamples && <button type="button" className="btn" onClick={onSamples}><Icon.book />看範例課程</button>}
               </div>
             </div>
           )}
+          {!demoMode && <>
           <Composer
             big autoFocus focusOnSlash onSubmit={ask} onPasteImage={pasteImage}
-            placeholder={refs.length ? (hasImage && !hasDir ? '問這張圖：解題、觀念、哪裡看不懂…' : '問這些資料：架構、原理、某份文件在講什麼…') : '一個問題、一個好奇、或直接 Ctrl+V 貼上題目截圖…'}
+            placeholder={refs.length ? (hasImage && !hasDir ? '問這張圖：解題、觀念、哪裡看不懂…' : '問這些資料：架構、原理、某份文件在講什麼…') : '問一個問題，或貼上題目截圖…'}
             head={refs.length > 0 && (
               <div className="refs">
                 {refs.map((r) => (
@@ -142,7 +253,6 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
           />
           <div className="try">
             <span className="lbl">試試</span>
-            {tries.map((t) => <button key={t} type="button" className="sg" onClick={() => ask(t)}>{t}</button>)}
             {!refs.length && (
               <button
                 type="button" className="try-next" onClick={() => setSetIdx((i) => (i + 1) % TRY_SETS.length)}
@@ -151,19 +261,21 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                 <Icon.shuffle />
               </button>
             )}
+            {tries.map((t) => <button key={t} type="button" className="sg" onClick={() => ask(t)}>{t}</button>)}
           </div>
-          {dueCount > 0 && onReview && (
-            <button type="button" className="rv-card" onClick={onReview}>
-              <span className="ic"><Icon.cards /></span>
-              <span><b>今天有 {dueCount} 題要複習</b><br /><span>之前測驗答錯的題目，現在再考一次最容易記住</span></span>
-              <span className="go">開始<Icon.right /></span>
-            </button>
-          )}
+          </>}
           {claude.ok && lessons.length === 0 && onSamples && (
             <button type="button" className="sample-card" onClick={onSamples}>
               <span className="ic"><Icon.book /></span>
-              <span><b>第一次用？先看五堂做好的範例課</b><br /><span>導數、畢氏定理、泡泡排序、二分搜尋和一份隨堂測驗，不用等生成</span></span>
+              <span><b>第一次用？先看九堂做好的範例課</b><br /><span>月相、斜拋、疫苗、二分搜尋、工業革命，還有一整套二次函數，不用等生成</span></span>
               <span className="go">打開<Icon.right /></span>
+            </button>
+          )}
+          {due > 0 && (
+            <button type="button" className="sample-card" onClick={onReview}>
+              <span className="ic"><Icon.restart /></span>
+              <b>有 {due} 題該複習了</b>
+              <span className="go">開始<Icon.right /></span>
             </button>
           )}
           {recent.length > 0 && (
@@ -173,8 +285,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                 {recent.map((l) => {
                   const waiting = l.status === 'asking';
                   const live = l.status === 'generating';
-                  const done = l.status === 'ready' && !!l.total && l.step >= l.total - 1;
-                  const pct = l.total ? ((l.step + 1) / l.total) * 100 : 0;
+                  const { done, pct } = readingOf(l);
                   return (
                     <button key={l.id} type="button" className={`rowl${waiting ? ' ask-card' : ''}`} onClick={() => open(l.id)}>
                       <span className="rowl-top">
@@ -202,6 +313,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
               </div>
             </div>
           )}
+          <Models lessons={lessons.length} open={open} />
         </div>
       </section>
     </main>

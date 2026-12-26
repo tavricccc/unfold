@@ -1,6 +1,6 @@
 // How a stored lesson reads as chapters. Shared by the app (what it shows) and the sidecar (what it
 // tells Claude about earlier chapters), so both see the same numbering and the same current visuals.
-import type { Board, Draft, Lesson, LessonRecord, Part, Step, Widget } from './lesson';
+import type { Board, Cost, Draft, Lesson, LessonMeta, LessonRecord, Note, Part, Step, Widget } from './lesson';
 
 /** One thing the learner reads in order: a step that drives the visual, or a text-only reply. */
 export interface Item {
@@ -70,17 +70,37 @@ export function sceneAt(ch: Chapter, k: number): { scene: number; index: number;
   return { scene, index: k - starts[scene], from: starts[scene] };
 }
 
+/** The passage a quiz is about: the last one shown before it in the chapter, without its annotations. */
+export function passageBefore(ch: Chapter, version: number): { text: string; source?: string } | undefined {
+  for (let v = version - 1; v >= 0; v--) {
+    const w = ch.versions[v];
+    if (w.kind === 'passage' && w.passage?.text) {
+      const text = w.passage.text.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2');
+      return { text, ...(w.passage.source ? { source: w.passage.source } : {}) };
+    }
+  }
+  return undefined;
+}
+
 /** Follow-ups saved before reply modes existed are whole chapters. */
 export const modeOf = (p: Part) => p.mode ?? 'chapter';
 
 const isEmpty = (b?: Board) => !b || (!b.lines?.length && !b.values?.length);
 
-/** Adds steps to a chapter: a step with a scene starts a new version, and tasks and boards carry on. */
+/** Latest widget of an earlier 0-based scene in this chapter, for `reuseScene`. */
+function sceneWidgetAt(ch: Chapter, sceneIndex: number): Widget | undefined {
+  const starts = [...new Set(ch.from)].sort((a, b) => a - b);
+  if (sceneIndex < 0 || sceneIndex >= starts.length) return undefined;
+  return ch.versions[ch.from.lastIndexOf(starts[sceneIndex])];
+}
+
+/** Adds steps to a chapter: a step with a scene (or reuseScene) starts a new version, and tasks and boards carry on. */
 function addSteps(ch: Chapter, steps: Step[], make: (st: Step, local: number, version: number) => Item) {
   for (const st of steps) {
     const k = ch.steps.length;
-    const opens = !!st.scene;
-    if (st.scene) { ch.versions.push(st.scene); ch.from.push(k); }
+    const opened = st.scene ?? (st.reuseScene != null ? sceneWidgetAt(ch, st.reuseScene) : undefined);
+    const opens = !!opened;
+    if (opened) { ch.versions.push(opened); ch.from.push(k); }
     const version = ch.versions.length - 1;
     const prevTask = k > 0 ? ch.tasks[k - 1] : '';
     ch.tasks.push(st.task?.trim() || prevTask);
@@ -102,7 +122,7 @@ export function chaptersOf(r: LessonRecord, live = false): Chapter[] {
     : undefined;
   const first = r.lesson ?? (live && r.status === 'generating' ? playable(r.draft) : undefined);
   if (!first) return [];
-  const parts: (Part & { live?: boolean })[] = [{ question: r.question, mode: 'chapter', lesson: first, live: !r.lesson }, ...(r.more ?? [])];
+  const parts: (Part & { live?: boolean })[] = [{ question: r.course?.outline[0]?.goal ?? r.question, course: !!r.course, mode: 'chapter', lesson: first, live: !r.lesson }, ...(r.more ?? [])];
   const pend = live && r.lesson && r.pending?.status === 'generating' && r.pending.replacePart == null ? playable(r.pending.draft) : undefined;
   if (pend) parts.push({ question: r.pending!.question, mode: 'chapter', lesson: pend, course: r.pending!.course, quote: r.pending!.quote, refs: r.pending!.refs, live: true });
   parts.forEach((p, part) => {
@@ -159,12 +179,33 @@ export function chaptersOf(r: LessonRecord, live = false): Chapter[] {
 /** Every item of every chapter, in reading order. */
 export const itemsOf = (chs: Chapter[]) => chs.flatMap((c) => c.items);
 
-/** The last suggestions written, for the composer. */
-export function lastSuggestions(r: LessonRecord): string[] {
-  const more = r.more ?? [];
-  const p = more[more.length - 1];
+/** The item a note was made on; undefined when that part is no longer there. */
+export const noteItem = (chs: Chapter[], n: Pick<Note, 'part' | 'k'>): Item | undefined =>
+  itemsOf(chs).filter((it) => it.part === n.part)[n.k];
+
+/** Where an item sits within the part that wrote it, as notes file it. */
+export const placeOf = (chs: Chapter[], it: Item): { part: number; k: number } =>
+  ({ part: it.part, k: itemsOf(chs).filter((x) => x.part === it.part).findIndex((x) => x.i === it.i) });
+
+/** Every answer's cost: the lesson and its chapters, follow-ups, side notes and retellings. */
+export const costsOf = (r: LessonRecord): Cost[] => [
+  r.cost, ...(r.more ?? []).map((p) => p.cost),
+  ...(r.notes ?? []).flatMap((n) => (n.talk ?? []).map((t) => t.cost)),
+  ...(r.retells ?? []).map((x) => x.cost),
+].filter((c) => !!c);
+
+/** The suggestions that came with the chapter's latest answer, for the composer. */
+export function suggestionsFor(r: LessonRecord, ch: Chapter): string[] {
+  const p = r.more?.[ch.items[ch.items.length - 1].part - 1];
   return (p ? p.suggestions ?? p.lesson?.suggestions : r.lesson?.suggestions) ?? [];
 }
 
 /** How many of the course's planned chapters are written (the lesson's first chapter is one). */
 export const courseWritten = (r: LessonRecord) => (r.lesson ? 1 : 0) + (r.more ?? []).filter((p) => p.course).length;
+
+/** How far the learner is through a lesson; chapters a course still has to write count as unread. */
+export function readingOf(l: LessonMeta): { done: boolean; pct: number } {
+  if (l.status !== 'ready' || !l.total) return { done: false, pct: 0 };
+  const share = l.course ? Math.min(1, l.course.written / l.course.planned) : 1;
+  return { done: share === 1 && l.step >= l.total - 1, pct: ((l.step + 1) / l.total) * share * 100 };
+}

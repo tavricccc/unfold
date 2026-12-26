@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent a
 import { api } from '../api';
 import { Icon, Mark, subjectIcon } from '../icons';
 import { stripRich } from '../rich';
+import { readingOf } from '../chapters';
 import type { Folder, LessonMeta, SearchHit } from '../lesson';
 import type { View } from '../App';
 import { useContextMenu, type MenuItem } from './ContextMenu';
@@ -24,7 +25,7 @@ function loadCollapsed(): Record<string, boolean> {
 
 export function Sidebar({
   lessons, folders = [], view, go, claude, onDelete, onSearch, collapsed,
-  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport, dueCount = 0,
+  onCreateFolder, onRenameFolder, onDeleteFolder, onUpdateLesson, onExport,
 }: {
   lessons: LessonMeta[];
   folders?: Folder[];
@@ -39,8 +40,6 @@ export function Sidebar({
   onDeleteFolder?: (id: string) => Promise<void>;
   onUpdateLesson?: (id: string, patch: { pinned?: boolean; folderId?: string; title?: string }) => Promise<void>;
   onExport?: (l: LessonMeta) => void;
-  /** missed quiz questions due for review today */
-  dueCount?: number;
 }) {
   const ctx = useContextMenu();
   const [filter, setFilter] = useState('');
@@ -211,9 +210,9 @@ export function Sidebar({
   };
 
   const renderLessonRow = (l: LessonMeta, keyPrefix = '', snippet?: string, hitStep?: number) => {
-    const done = l.status === 'ready' && !!l.total && l.step >= l.total - 1;
-    const pct = l.status === 'ready' && l.total && l.step > 0 && !done
-      ? Math.round(((l.step + 1) / l.total) * 100) : 0;
+    const reading = readingOf(l);
+    const done = reading.done;
+    const pct = l.step > 0 && !done ? Math.round(reading.pct) : 0;
     const confirming = confirmId === l.id;
     const renaming = renamingLessonId === l.id;
     return (
@@ -296,12 +295,6 @@ export function Sidebar({
           <Icon.folderPlus />
         </button>
       </div>
-      <button
-        type="button" className={`newb side-rv${view.name === 'review' ? ' on' : ''}`} onClick={() => go({ name: 'review' })}
-        aria-label={dueCount ? `複習，今天 ${dueCount} 題` : '複習'}
-      >
-        <Icon.cards />複習{dueCount > 0 && <span className="n tnum">{dueCount}</span>}
-      </button>
       {(lessons.length > 3 || folders.length > 0) && (
         <div className="side-find">
           <Icon.search />
@@ -430,6 +423,9 @@ export function Sidebar({
           </>
         )}
       </nav>
+      <button type="button" className={`me${view.name === 'review' && view.missedOnly ? ' on' : ''}`} onClick={() => go({ name: 'review', missedOnly: true })}>
+        <span className="av"><Icon.restart /></span>錯題複習
+      </button>
       <button type="button" className={`me${view.name === 'settings' ? ' on' : ''}`} onClick={() => go({ name: 'settings' })}>
         <span className="av"><Icon.gear /></span>
         <span className="me-t"><span>設定</span><span className={`st${claude.ok ? '' : ' bad'}`}><i />{claude.text}</span></span>

@@ -1,6 +1,8 @@
 // The sample lessons that ship with the app: a bundle the backend will take, lessons that play.
-import { lessonProblems } from '../sidecar/check.ts';
-import { chaptersOf, itemsOf } from '../src/chapters.ts';
+import { lessonProblems, sketchProblems } from '../sidecar/check.ts';
+import { chaptersOf, courseWritten, itemsOf, noteItem } from '../src/chapters.ts';
+import { QUESTION_TYPES } from '../src/lesson.ts';
+import { stripRich } from '../src/rich.tsx';
 import { FIRST_SAMPLE, SAMPLE_FOLDER, sampleBundle } from '../src/samples.ts';
 
 let bad = 0;
@@ -26,7 +28,32 @@ for (const r of b.lessons) {
   const p = r.lesson ? lessonProblems(r.lesson) : ['no lesson'];
   assert(p.length === 0, `${r.id}: plays without problems (${p.join('; ')})`);
 }
-assert(b.lessons.some((r) => chaptersOf(r).some((c) => c.versions.some((w) => w.kind === 'quiz'))), 'one sample has a quiz');
+// Together they show what the app can do, so none of it goes missing when a sample is replaced.
+const chapters = b.lessons.flatMap(chaptersOf);
+const visuals = new Set(chapters.flatMap((c) => c.versions.map((w) => w.kind)));
+for (const kind of ['sketch', 'plot', 'html', 'chart', 'diagram', 'timeline', 'compare', 'passage', 'code', 'quiz'] as const) assert(visuals.has(kind), `a sample shows "${kind}"`);
+const types = new Set(chapters.flatMap((c) => c.versions.flatMap((w) => w.quiz?.questions.map((q) => q.type ?? 'choice') ?? [])));
+for (const type of QUESTION_TYPES) assert(types.has(type), `a sample asks a "${type}" question`);
+for (const mode of ['chapter', 'extend', 'text'] as const) assert(b.lessons.some((r) => r.more?.some((p) => p.mode === mode)), `a sample has a follow-up answered as "${mode}"`);
+assert(b.lessons.some((r) => (r.course?.outline.length ?? 0) > 3 && courseWritten(r) === r.course!.outline.length), 'one sample is a whole course, written to the end');
+for (const r of b.lessons) {
+  const chs = chaptersOf(r);
+  for (const n of r.notes ?? []) {
+    const it = noteItem(chs, n);
+    assert(!!it, `${r.id}: note "${n.quote}" has its step`);
+    if (it && n.start != null && !it.text.includes('$')) assert(stripRich(it.text).slice(n.start, n.end) === n.quote, `${r.id}: note "${n.quote}" sits on its words`);
+  }
+  for (const t of r.retells ?? []) {
+    assert(chs.some((c) => c.part === t.part) && t.sketches.length > 0, `${r.id}: retelling ${t.id} belongs to a chapter and has its drawing`);
+    for (const s of t.sketches) assert(sketchProblems(s).length === 0, `${r.id}: retelling ${t.id} draws cleanly (${sketchProblems(s).join('; ')})`);
+  }
+}
+const talks = b.lessons.flatMap((r) => r.notes ?? []);
+assert(talks.some((n) => n.talk?.length) && talks.some((n) => !n.talk), 'the samples have side notes and plain marks');
+const tries = b.lessons.flatMap((r) => r.retells ?? []);
+assert(tries.some((t) => t.sketches.length === 2) && tries.some((t) => t.sketches.length === 1) && tries.some((t) => t.kept), 'the samples have retellings, corrected and right, some kept');
+const left = JSON.stringify(b.lessons).match(/"(session|cost|refs|quiz_state)":|[A-Z]:\\/g);
+assert(!left, `nothing of the author's machine is left (${left?.join(' ')})`);
 
 if (bad) {
   console.log(`${bad} sample checks failed`);

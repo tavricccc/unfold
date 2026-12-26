@@ -1,0 +1,25 @@
+appId: app.unfold.desktop
+directories:
+  output: artifacts
+files:
+  - dist/**/*
+  - out/main.cjs
+  - out/preload.cjs
+extraResources:
+  - from: out/agent.cjs
+    to: agent.cjs
+win:
+  target: nsis
+  artifactName: Unfold-${version}-${arch}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  installerLanguages: [zh_TW, en_US]
+mac:
+  target: dir
+  category: public.app-category.education
+publish:
+  provider: github
+  owner: tavricccc
+  repo: unfold

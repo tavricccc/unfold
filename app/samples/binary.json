@@ -1,0 +1,825 @@
+{
+ "id": "binary",
+ "question": "二分搜尋的程式碼怎麼一步步跑？最後考考我",
+ "status": "ready",
+ "createdAt": 1798043527785,
+ "step": 0,
+ "lesson": {
+  "title": "二分搜尋：每看一眼，丟掉一半",
+  "subject": "algorithm",
+  "crumbs": [
+   "演算法",
+   "搜尋"
+  ],
+  "steps": [
+   {
+    "text": "翻紙本字典時，你不會從第一頁一頁頁找，而是先翻到中間，看要找的字在前面還是後面。**二分搜尋**（binary search）就是把這個動作寫成程式。\n\n這裡有 9 個**由小到大排好**的數字，格子下方是它們的位置，從 0 開始編號。我們要找 31 在哪個位置。",
+    "scene": {
+     "kind": "sketch",
+     "sketch": {
+      "title": "在排好的數字裡找 31",
+      "alt": "九個由小到大的格子，看過中間的 23 之後左邊五格下方被打叉，lo 和 hi 標出剩下的範圍",
+      "svg": "<svg viewBox=\"0 0 800 400\"><text class=\"term\" x=\"76\" y=\"50\">要找的數 target：31</text><rect class=\"card\" x=\"76\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"148\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"220\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"292\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"364\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"436\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"508\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"580\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"652\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"soft hot\" data-step=\"3\" x=\"440\" y=\"174\" width=\"280\" height=\"52\" rx=\"6\"/><text class=\"term\" x=\"112\" y=\"206\" text-anchor=\"middle\">3</text><text class=\"term\" x=\"184\" y=\"206\" text-anchor=\"middle\">8</text><text class=\"term\" x=\"256\" y=\"206\" text-anchor=\"middle\">12</text><text class=\"term\" x=\"328\" y=\"206\" text-anchor=\"middle\">17</text><text class=\"term\" x=\"400\" y=\"206\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"472\" y=\"206\" text-anchor=\"middle\">31</text><text class=\"term\" x=\"544\" y=\"206\" text-anchor=\"middle\">42</text><text class=\"term\" x=\"616\" y=\"206\" text-anchor=\"middle\">56</text><text class=\"term\" x=\"688\" y=\"206\" text-anchor=\"middle\">70</text><text class=\"gloss\" x=\"40\" y=\"252\" text-anchor=\"middle\">位置</text><text class=\"gloss\" x=\"112\" y=\"252\" text-anchor=\"middle\">0</text><text class=\"gloss\" x=\"184\" y=\"252\" text-anchor=\"middle\">1</text><text class=\"gloss\" x=\"256\" y=\"252\" text-anchor=\"middle\">2</text><text class=\"gloss\" x=\"328\" y=\"252\" text-anchor=\"middle\">3</text><text class=\"gloss\" x=\"400\" y=\"252\" text-anchor=\"middle\">4</text><text class=\"gloss\" x=\"472\" y=\"252\" text-anchor=\"middle\">5</text><text class=\"gloss\" x=\"544\" y=\"252\" text-anchor=\"middle\">6</text><text class=\"gloss\" x=\"616\" y=\"252\" text-anchor=\"middle\">7</text><text class=\"gloss\" x=\"688\" y=\"252\" text-anchor=\"middle\">8</text><g data-step=\"1\"><path class=\"line arrow\" d=\"M400 116V164\"/><text class=\"term\" x=\"400\" y=\"106\" text-anchor=\"middle\">mid</text><text class=\"note\" x=\"400\" y=\"80\" text-anchor=\"middle\">23 比 31 小</text></g><g data-step=\"2\"><g data-icon=\"x\" data-x=\"112\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"184\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"256\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"328\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"400\" data-y=\"274\" data-size=\"18\"></g><path class=\"line\" d=\"M80 290V300H432V290\"/><text class=\"note\" x=\"256\" y=\"326\" text-anchor=\"middle\">一次排除 5 個</text></g><g data-step=\"3\"><path class=\"line arrow hot\" d=\"M472 318V264\"/><text class=\"term\" x=\"472\" y=\"340\" text-anchor=\"middle\">lo</text><text class=\"gloss\" x=\"472\" y=\"362\" text-anchor=\"middle\">範圍的最左邊</text><path class=\"line arrow hot\" d=\"M688 318V264\"/><text class=\"term\" x=\"688\" y=\"340\" text-anchor=\"middle\">hi</text><text class=\"gloss\" x=\"688\" y=\"362\" text-anchor=\"middle\">範圍的最右邊</text><text class=\"note\" x=\"580\" y=\"146\" text-anchor=\"middle\">只剩這 4 個要找</text></g></svg>"
+     }
+    },
+    "task": "先想想：如果只能看一格，看哪一格最划算？"
+   },
+   {
+    "text": "看正中間那格最划算，因為不管結果偏大還是偏小，都能排除大約一半。中間的位置叫 **mid**（middle 的縮寫），這裡是位置 4，放著 23。\n\n23 不是我們要的 31，而且太小了。",
+    "task": "看指著中間的那一格，再跟 31 比大小。"
+   },
+   {
+    "text": "數字是排好的，所以 23 左邊的每一個都**不會比 23 大**，當然也不可能是 31。連同 23 自己，5 個數字不必逐一檢查就能丟掉。\n\n這也是二分搜尋的前提：**資料必須先排序**。沒排好的話，「左邊都更小」就不成立，也就沒有理由丟掉它們。",
+    "task": "數一數，這一眼丟掉了幾格？"
+   },
+   {
+    "text": "程式不會真的刪掉數字，只用兩個變數記住「還有可能的範圍」：**lo**（low）是最左邊的位置，**hi**（high）是最右邊的位置。\n\n整個演算法只有一條規則：**看 lo 到 hi 的中間，太小就把 lo 移到 mid 右邊，太大就把 hi 移到 mid 左邊。** 接下來看程式怎麼照著做。",
+    "task": "找出 lo 和 hi 各指著哪一格。"
+   },
+   {
+    "text": "這是完整的 Python 程式，還是在同一排數字裡找 31。\n\n一開始什麼都還沒看，任何位置都有可能，所以範圍是全部：`lo` 是第一個位置 0，`hi` 是最後一個位置。共有 9 個數字，但位置從 0 編號，最後一個是 9 − 1 = 8，所以要寫 `len(a) - 1`。",
+    "scene": {
+     "kind": "code",
+     "code": {
+      "title": "binary_search.py",
+      "language": "python",
+      "lines": [
+       "def binary_search(a, target):",
+       "    lo = 0",
+       "    hi = len(a) - 1",
+       "    while lo <= hi:",
+       "        mid = (lo + hi) // 2",
+       "        if a[mid] == target:",
+       "            return mid",
+       "        elif a[mid] < target:",
+       "            lo = mid + 1",
+       "        else:",
+       "            hi = mid - 1",
+       "    return -1"
+      ],
+      "states": [
+       {
+        "id": "init",
+        "lines": [
+         1,
+         2,
+         3
+        ],
+        "vars": {
+         "target": "31",
+         "lo": "0",
+         "hi": "8"
+        },
+        "note": "範圍是整排數字"
+       },
+       {
+        "id": "r1mid",
+        "lines": [
+         4,
+         5
+        ],
+        "vars": {
+         "target": "31",
+         "lo": "0",
+         "hi": "8",
+         "mid": "4",
+         "a[mid]": "23"
+        },
+        "note": "第 1 輪：算出中間位置"
+       },
+       {
+        "id": "r1cmp",
+        "lines": [
+         6,
+         8,
+         9
+        ],
+        "vars": {
+         "target": "31",
+         "lo": "5",
+         "hi": "8",
+         "mid": "4",
+         "a[mid]": "23"
+        },
+        "note": "23 < 31，lo 從 0 移到 5"
+       },
+       {
+        "id": "r2",
+        "lines": [
+         4,
+         5,
+         6,
+         8,
+         10,
+         11
+        ],
+        "vars": {
+         "target": "31",
+         "lo": "5",
+         "hi": "5",
+         "mid": "6",
+         "a[mid]": "42"
+        },
+        "note": "第 2 輪：42 > 31，hi 從 8 移到 5"
+       },
+       {
+        "id": "r3",
+        "lines": [
+         4,
+         5,
+         6,
+         7
+        ],
+        "vars": {
+         "target": "31",
+         "lo": "5",
+         "hi": "5",
+         "mid": "5",
+         "a[mid]": "31"
+        },
+        "output": "5",
+        "note": "第 3 輪：找到了"
+       },
+       {
+        "id": "m1",
+        "lines": [
+         4,
+         5,
+         6,
+         8,
+         10,
+         11
+        ],
+        "vars": {
+         "target": "35",
+         "lo": "5",
+         "hi": "5",
+         "mid": "6",
+         "a[mid]": "42"
+        },
+        "note": "改找 35，跑完前 2 輪"
+       },
+       {
+        "id": "m2",
+        "lines": [
+         4,
+         5,
+         6,
+         8,
+         9
+        ],
+        "vars": {
+         "target": "35",
+         "lo": "6",
+         "hi": "5",
+         "mid": "5",
+         "a[mid]": "31"
+        },
+        "note": "第 3 輪：31 < 35，lo 從 5 移到 6"
+       },
+       {
+        "id": "m3",
+        "lines": [
+         4,
+         12
+        ],
+        "vars": {
+         "target": "35",
+         "lo": "6",
+         "hi": "5"
+        },
+        "output": "-1",
+        "note": "lo > hi，範圍空了"
+       },
+       {
+        "id": "trap",
+        "lines": [
+         9,
+         11
+        ],
+        "vars": {
+         "target": "42",
+         "lo": "5",
+         "hi": "6",
+         "mid": "5",
+         "a[mid]": "31"
+        },
+        "note": "假設寫成 lo = mid，lo 就停在 5"
+       },
+       {
+        "id": "last",
+        "lines": [
+         4,
+         5,
+         6,
+         7
+        ],
+        "vars": {
+         "target": "70",
+         "lo": "8",
+         "hi": "8",
+         "mid": "8",
+         "a[mid]": "70"
+        },
+        "output": "8",
+        "note": "找 70：第 4 輪找到"
+       }
+      ]
+     }
+    },
+    "focus": [
+     "init"
+    ],
+    "board": {
+     "lines": [
+      "還可能的數字：3  8  12  17  23  31  42  56  70"
+     ]
+    },
+    "task": "每一步先看高亮的那幾行，再看變數怎麼變。"
+   },
+   {
+    "text": "**第 1 輪。** `while lo <= hi` 是在問：範圍裡還有東西嗎？0 ≤ 8，有，所以進入迴圈。\n\n接著算中間：(0 + 8) // 2 = 4。`//` 是**整數除法**，除完捨去小數，因為位置一定要是整數。位置 4 放的是 23，跟剛才圖上看的是同一格。",
+    "task": "看 mid 怎麼從 lo 和 hi 算出來。",
+    "focus": [
+     "r1mid"
+    ]
+   },
+   {
+    "text": "程式先問「相等嗎？」23 不是 31，跳過。再問「太小嗎？」是，於是執行 `lo = mid + 1`，也就是 4 + 1 = 5。\n\n這一行就是圖上把左邊 5 格打叉的動作。**+1** 是因為 mid 這格已經看過了，不需要留在範圍裡。",
+    "task": "盯著 lo：它從 0 跳到哪裡？",
+    "focus": [
+     "r1cmp"
+    ],
+    "board": {
+     "lines": [
+      "還可能的數字：31  42  56  70"
+     ]
+    }
+   },
+   {
+    "text": "**第 2 輪。** 5 ≤ 8，繼續。中間是 (5 + 8) // 2 = 13 // 2 = 6，那裡放著 42。\n\n這次不相等，也不是太小，那就只剩**太大**，所以走 `else`，把右邊界拉到 mid 左邊：`hi` = 6 − 1 = 5。",
+    "task": "這次換 hi 動，看它停在哪裡。",
+    "focus": [
+     "r2"
+    ],
+    "board": {
+     "lines": [
+      "還可能的數字：31"
+     ]
+    }
+   },
+   {
+    "text": "**第 3 輪。** 現在 `lo` 和 `hi` 都是 5，範圍只剩一格，但這一格**還沒檢查過**。條件寫的是 `<=`，5 ≤ 5 成立，所以會再看它一眼。\n\nmid = (5 + 5) // 2 = 5，那裡正是 31，`return mid` 回傳 5。注意回傳的是**位置**，不是數字本身。",
+    "task": "lo 和 hi 相等時，迴圈還會再跑一次嗎？",
+    "focus": [
+     "r3"
+    ]
+   },
+   {
+    "text": "如果要找的數根本不存在呢？改找 **35**。\n\n前兩輪和剛才完全一樣：23 太小，42 太大，範圍同樣縮到位置 5。",
+    "task": "要找的數換成 35，前兩輪有沒有不同？",
+    "focus": [
+     "m1"
+    ],
+    "board": {
+     "lines": [
+      "還可能的數字：31"
+     ]
+    }
+   },
+   {
+    "text": "第 3 輪看位置 5，是 31，比 35 小，所以 `lo` = 5 + 1 = 6。\n\n看看變數：`lo` 是 6，`hi` 是 5，**左邊界跑到右邊界的右邊了**。這代表最後一個候選也被排除。",
+    "task": "比較 lo 和 hi，現在誰在右邊？",
+    "focus": [
+     "m2"
+    ],
+    "board": {
+     "lines": [
+      "還可能的數字：（沒有了）"
+     ]
+    }
+   },
+   {
+    "text": "回到 `while`：6 ≤ 5 不成立，迴圈結束，走到最後一行 `return -1`。\n\n用 −1 是因為位置最小是 0，−1 不會是這裡算出的位置，正好拿來表示「找不到」。所以迴圈只有兩種結束方式：**找到了，或範圍空了**。",
+    "task": "看程式跳到哪一行，回傳什麼。",
+    "focus": [
+     "m3"
+    ]
+   },
+   {
+    "text": "最常見的錯，是把 `lo = mid + 1` 寫成 `lo = mid`。假設要找 42，範圍剩位置 5 和 6：mid 是 5，31 太小，`lo` 卻被設回 5。\n\n範圍沒有縮小，下一輪算出一模一樣的 mid，程式就**永遠跑不完**。`+1` 和 `-1` 保證每一輪至少少一格。",
+    "task": "看 lo 有沒有前進。",
+    "focus": [
+     "trap"
+    ],
+    "board": {
+     "lines": [
+      "lo = 5，hi = 6",
+      "mid = (5 + 6) // 2 = 5",
+      "寫成 lo = mid → lo = 5，跟原本一樣"
+     ]
+    }
+   },
+   {
+    "text": "用規則預測一次：**所以，如果要找最右邊的 70，就會**一路太小，`lo` 一直往右跳，依序看 23、42、56、70，第 4 輪找到。這也是 9 個數字最多要跑的輪數；從頭逐一找則要看 9 次。\n\n那麼資料加倍到 18 個呢？第一輪就丟掉至少一半，最多剩 9 個，所以**只多一輪**，最多 5 輪。",
+    "task": "只有 lo 在動，數一數跑了幾輪。",
+    "focus": [
+     "last"
+    ],
+    "board": {
+     "lines": [
+      "每輪開始時還剩幾個：9 → 4 → 2 → 1"
+     ]
+    }
+   },
+   {
+    "text": "換你當電腦。建議拿張紙，每一輪都寫下 lo、hi、mid，不要只憑感覺猜。卡住時可以先看提示。",
+    "scene": {
+     "kind": "quiz",
+     "quiz": {
+      "title": "二分搜尋小考",
+      "questions": [
+       {
+        "id": "q1",
+        "type": "blank",
+        "prompt": "在 a = [2, 5, 9, 14, 20, 27, 33] 用二分搜尋找 27。一開始 lo = 0、hi = 6，mid = (lo + hi) // 2；太小就 lo = mid + 1，太大就 hi = mid - 1。\n\n第 1 輪 mid = ___，比較後 lo 變成 ___；第 2 輪 mid = ___。",
+        "blanks": [
+         [
+          "3"
+         ],
+         [
+          "4"
+         ],
+         [
+          "5"
+         ]
+        ],
+        "hint": "位置從 0 開始數。mid 是位置，不是那格的數字。",
+        "explanation": "第 1 輪 mid = (0 + 6) // 2 = 3，a[3] = 14 比 27 小，所以 lo = 3 + 1 = 4。第 2 輪 mid = (4 + 6) // 2 = 5，a[5] = 27，找到。若你填了 14 或 27，那是格子裡的數字，不是位置。"
+       },
+       {
+        "id": "q2",
+        "type": "blank",
+        "prompt": "在 a = [2, 5, 9, 14, 20, 27, 33] 用二分搜尋找 6（不存在）。一開始 lo = 0、hi = 6，只要 lo <= hi 就繼續；mid = (lo + hi) // 2，太小就 lo = mid + 1，太大就 hi = mid - 1。\n\n迴圈結束時 lo = ___，hi = ___。",
+        "blanks": [
+         [
+          "2"
+         ],
+         [
+          "1"
+         ]
+        ],
+        "hint": "總共會跑 3 輪。結束時 lo 會比 hi 大。",
+        "explanation": "第 1 輪 mid = 3，14 太大，hi = 2。第 2 輪 mid = 1，5 太小，lo = 2。第 3 輪 mid = 2，9 太大，hi = 1。這時 lo = 2 > hi = 1，範圍空了，迴圈結束，回傳 -1。"
+       },
+       {
+        "id": "q3",
+        "type": "choice",
+        "prompt": "有人把二分搜尋的 while lo <= hi 誤寫成 while lo < hi，其他都正確（太小 lo = mid + 1，太大 hi = mid - 1，迴圈結束後回傳 -1）。用它在 [4, 7, 9] 找 9，會發生什麼事？",
+        "options": [
+         "照常回傳 2",
+         "進入無窮迴圈",
+         "回傳 -1，漏掉了 9",
+         "讀到超出範圍的位置而出錯"
+        ],
+        "answer": [
+         2
+        ],
+        "hint": "跑完第 1 輪，lo 和 hi 各是多少？",
+        "explanation": "第 1 輪 lo = 0、hi = 2、mid = 1，7 比 9 小，所以 lo = 2。此時 lo = hi = 2，範圍還有一格沒看，但 2 < 2 不成立，迴圈提早結束並回傳 -1。它不會無窮迴圈，因為範圍每輪仍在縮小。"
+       },
+       {
+        "id": "q4",
+        "type": "choice",
+        "prompt": "對沒有排序的 a = [8, 3, 5, 1, 9] 執行標準二分搜尋找 8（lo = 0、hi = 4，while lo <= hi，mid = (lo + hi) // 2，太小 lo = mid + 1，太大 hi = mid - 1，找不到回傳 -1）。結果是什麼？",
+        "options": [
+         "回傳 -1，雖然 8 就在裡面",
+         "回傳 0，只是多花幾輪",
+         "程式會自動先排序再找",
+         "進入無窮迴圈"
+        ],
+        "answer": [
+         0
+        ],
+        "hint": "第 1 輪看到的是 5。它會丟掉哪一邊？",
+        "explanation": "第 1 輪 mid = 2，5 比 8 小，程式就丟掉左半邊，但 8 正好在左邊。之後看 1（太小）、9（太大），範圍空了，回傳 -1。程式不會檢查有沒有排序，也不會報錯，只會安靜地給出錯的答案。"
+       },
+       {
+        "id": "q5",
+        "type": "short",
+        "prompt": "一個排好的陣列有 1000 個數字。用二分搜尋（每輪看中間一個，不中就排除那一半，連同中間那個），最多要看幾個數字才能確定有沒有？",
+        "accept": [
+         "10",
+         "10個",
+         "10 個",
+         "10輪",
+         "10次",
+         "十",
+         "十個"
+        ],
+        "hint": "第 1 輪之後最多剩 500 個。一直減半，直到剩 1 個也看完。",
+        "explanation": "每輪開始時最多剩下：1000 → 500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1，共 10 輪。答 9 的話，通常是忘了最後剩下的 1 個也要看。逐一找則最多要看 1000 個。"
+       }
+      ]
+     }
+    },
+    "task": "完成 5 題，每題作答後看一下解析。"
+   }
+  ],
+  "suggestions": [
+   "如果有重複的數字，怎麼找到第一個？",
+   "為什麼說二分搜尋是 O(log n)？",
+   "再出幾題更難的追蹤題給我"
+  ]
+ },
+ "model": "claude-opus-5-6",
+ "cost": {
+  "usd": 0.5364785999999999,
+  "input": 6,
+  "output": 17812,
+  "cacheRead": 114816,
+  "cacheWrite": 19640
+ },
+ "more": [
+  {
+   "question": "如果裡面有好幾個一樣的數字，要怎麼找到最左邊那一個？",
+   "mode": "chapter",
+   "suggestions": [
+    "怎麼算出某個數字總共出現幾次？",
+    "如果找不到，怎麼知道它該插在哪個位置？",
+    "Python 內建的 bisect 也是這樣做的嗎？"
+   ],
+   "lesson": {
+    "title": "有重複時，找最左邊那一個",
+    "subject": "algorithm",
+    "crumbs": [
+     "演算法",
+     "搜尋"
+    ],
+    "steps": [
+     {
+      "text": "把剛才那排數字換一下，這次 **23 有 4 個**，在位置 2 到 5。資料一樣由小到大排好，所以相同的數字一定連在一起。\n\n我們要的是最左邊的 23，答案應該是位置 2。原本的程式會回傳什麼？",
+      "scene": {
+       "kind": "sketch",
+       "sketch": {
+        "title": "找最左邊的 23",
+        "alt": "九個格子裡有四個 23，中間命中後排除右邊四格，記下位置 4，再到左邊四格繼續找",
+        "svg": "<svg viewBox=\"0 0 800 400\"><text class=\"term\" x=\"76\" y=\"50\">要找的數 target：23</text><rect class=\"card\" x=\"76\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"148\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"220\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"292\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"364\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"436\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"508\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"580\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"card\" x=\"652\" y=\"170\" width=\"72\" height=\"60\"/><rect class=\"soft hot\" data-step=\"3\" x=\"80\" y=\"174\" width=\"280\" height=\"52\" rx=\"6\"/><text class=\"term\" x=\"112\" y=\"206\" text-anchor=\"middle\">3</text><text class=\"term\" x=\"184\" y=\"206\" text-anchor=\"middle\">8</text><text class=\"term\" x=\"256\" y=\"206\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"328\" y=\"206\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"400\" y=\"206\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"472\" y=\"206\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"544\" y=\"206\" text-anchor=\"middle\">42</text><text class=\"term\" x=\"616\" y=\"206\" text-anchor=\"middle\">56</text><text class=\"term\" x=\"688\" y=\"206\" text-anchor=\"middle\">70</text><text class=\"gloss\" x=\"40\" y=\"252\" text-anchor=\"middle\">位置</text><text class=\"gloss\" x=\"112\" y=\"252\" text-anchor=\"middle\">0</text><text class=\"gloss\" x=\"184\" y=\"252\" text-anchor=\"middle\">1</text><text class=\"gloss\" x=\"256\" y=\"252\" text-anchor=\"middle\">2</text><text class=\"gloss\" x=\"328\" y=\"252\" text-anchor=\"middle\">3</text><text class=\"gloss\" x=\"400\" y=\"252\" text-anchor=\"middle\">4</text><text class=\"gloss\" x=\"472\" y=\"252\" text-anchor=\"middle\">5</text><text class=\"gloss\" x=\"544\" y=\"252\" text-anchor=\"middle\">6</text><text class=\"gloss\" x=\"616\" y=\"252\" text-anchor=\"middle\">7</text><text class=\"gloss\" x=\"688\" y=\"252\" text-anchor=\"middle\">8</text><g data-step=\"1\"><path class=\"line arrow\" d=\"M400 116V164\"/><text class=\"term\" x=\"400\" y=\"106\" text-anchor=\"middle\">mid</text><text class=\"note\" x=\"400\" y=\"80\" text-anchor=\"middle\">是 23，但不是最左邊的</text></g><g data-step=\"2\"><g data-icon=\"x\" data-x=\"472\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"544\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"616\" data-y=\"274\" data-size=\"18\"></g><g data-icon=\"x\" data-x=\"688\" data-y=\"274\" data-size=\"18\"></g><path class=\"line\" d=\"M444 290V300H720V290\"/><text class=\"note\" x=\"582\" y=\"326\" text-anchor=\"middle\">排除 mid 右邊的 4 格</text></g><g data-step=\"3\"><path class=\"line arrow hot\" d=\"M400 318V264\"/><text class=\"term\" x=\"400\" y=\"340\" text-anchor=\"middle\">ans</text><text class=\"gloss\" x=\"400\" y=\"362\" text-anchor=\"middle\">目前最左的答案</text><text class=\"note\" x=\"220\" y=\"146\" text-anchor=\"middle\">接著只找這 4 格</text></g></svg>"
+       }
+      },
+      "task": "先猜猜：原本的程式會停在哪一個 23？"
+     },
+     {
+      "text": "第一輪 mid = 4，那裡正好是 23，原本的程式立刻 `return 4`。\n\n4 確實是一個 23 的位置，卻不是最左邊的。問題出在它**一找到就停**，沒有確認左邊還有沒有。",
+      "task": "看 mid 落在哪一個 23 上。"
+     },
+     {
+      "text": "命中之後，其實還是能丟掉一半。我們已經有位置 4 的 23 了，所以右邊就算還有 23，也**一定不是最左邊的**，不必再看。",
+      "task": "看命中之後，哪一半可以放心丟掉。"
+     },
+     {
+      "text": "位置 4 自己呢？它可能就是答案，也可能左邊還有更好的。所以先把它記在變數 **ans**（answer，目前找到的最佳答案），再去左邊找。\n\n規則只改一句：**命中時不要停，先記下位置，再當成「太大」往左找。**",
+      "task": "找出 ans 記下的位置。"
+     },
+     {
+      "text": "換成程式，和原本只差幾行：\n\n- 第 4 行：`ans` 先設成 -1，代表「還沒找到」。\n- 第 8、9 行：原本的 `return mid`，換成記下位置，再把 `hi` 移到 mid 左邊。\n- 第 14 行：範圍空了，才回傳 `ans`。",
+      "scene": {
+       "kind": "code",
+       "code": {
+        "title": "find_first.py",
+        "language": "python",
+        "lines": [
+         "def find_first(a, target):",
+         "    lo = 0",
+         "    hi = len(a) - 1",
+         "    ans = -1",
+         "    while lo <= hi:",
+         "        mid = (lo + hi) // 2",
+         "        if a[mid] == target:",
+         "            ans = mid",
+         "            hi = mid - 1",
+         "        elif a[mid] < target:",
+         "            lo = mid + 1",
+         "        else:",
+         "            hi = mid - 1",
+         "    return ans"
+        ],
+        "states": [
+         {
+          "id": "diff",
+          "lines": [
+           4,
+           8,
+           9,
+           14
+          ],
+          "vars": {
+           "target": "23"
+          },
+          "note": "和原本程式不同的地方"
+         },
+         {
+          "id": "r1",
+          "lines": [
+           5,
+           6,
+           7,
+           8,
+           9
+          ],
+          "vars": {
+           "target": "23",
+           "lo": "0",
+           "hi": "3",
+           "mid": "4",
+           "a[mid]": "23",
+           "ans": "4"
+          },
+          "note": "第 1 輪：命中，hi 從 8 移到 3"
+         },
+         {
+          "id": "r2",
+          "lines": [
+           5,
+           6,
+           7,
+           10,
+           11
+          ],
+          "vars": {
+           "target": "23",
+           "lo": "2",
+           "hi": "3",
+           "mid": "1",
+           "a[mid]": "8",
+           "ans": "4"
+          },
+          "note": "第 2 輪：8 < 23，lo 從 0 移到 2"
+         },
+         {
+          "id": "r3",
+          "lines": [
+           5,
+           6,
+           7,
+           8,
+           9
+          ],
+          "vars": {
+           "target": "23",
+           "lo": "2",
+           "hi": "1",
+           "mid": "2",
+           "a[mid]": "23",
+           "ans": "2"
+          },
+          "note": "第 3 輪：又命中，ans 從 4 改成 2"
+         },
+         {
+          "id": "end",
+          "lines": [
+           5,
+           14
+          ],
+          "vars": {
+           "target": "23",
+           "lo": "2",
+           "hi": "1",
+           "ans": "2"
+          },
+          "output": "2",
+          "note": "範圍空了，回傳 ans"
+         },
+         {
+          "id": "right",
+          "lines": [
+           8,
+           9
+          ],
+          "vars": {
+           "target": "23",
+           "lo": "6",
+           "hi": "5",
+           "mid": "5",
+           "a[mid]": "23",
+           "ans": "5"
+          },
+          "output": "5",
+          "note": "假設第 9 行改成 lo = mid + 1"
+         }
+        ]
+       }
+      },
+      "focus": [
+       "diff"
+      ],
+      "board": {
+       "lines": [
+        "a = [3, 8, 23, 23, 23, 23, 42, 56, 70]"
+       ]
+      },
+      "task": "特別留意 ans 什麼時候會改變。"
+     },
+     {
+      "text": "**第 1 輪。** mid = (0 + 8) // 2 = 4，命中。`ans` 記下 4，接著 `hi` = 4 − 1 = 3。\n\n位置 4 雖然離開了搜尋範圍，但已經存在 `ans` 裡，不會弄丟。",
+      "task": "看 ans 和 hi 各變成多少。",
+      "focus": [
+       "r1"
+      ],
+      "board": {
+       "lines": [
+        "接下來要找的範圍：位置 0 到 3",
+        "3  8  23  23"
+       ]
+      }
+     },
+     {
+      "text": "**第 2 輪。** mid = (0 + 3) // 2 = 1，那裡是 8，太小，所以 `lo` = 2。\n\n這一輪沒有命中，`ans` 就維持 4。",
+      "task": "這一輪 ans 有沒有變？",
+      "focus": [
+       "r2"
+      ],
+      "board": {
+       "lines": [
+        "接下來要找的範圍：位置 2 到 3",
+        "23  23"
+       ]
+      }
+     },
+     {
+      "text": "**第 3 輪。** mid = (2 + 3) // 2 = 2，又是 23。`ans` 直接改成 2，不用和舊的 4 比大小，因為我們每次命中後都只往左找，**新的命中一定更靠左**。\n\n接著 `hi` = 1，範圍空了。",
+      "task": "看 ans 從 4 變成多少。",
+      "focus": [
+       "r3"
+      ],
+      "board": {
+       "lines": [
+        "接下來要找的範圍：（沒有了）"
+       ]
+      }
+     },
+     {
+      "text": "2 ≤ 1 不成立，迴圈結束，回傳 `ans`，也就是 2，正是最左邊的 23。\n\n如果 23 根本不存在，第 8 行一次都不會執行，`ans` 還是 -1，「找不到」也順便處理好了。",
+      "task": "看迴圈結束後回傳哪個變數。",
+      "focus": [
+       "end"
+      ],
+      "board": {}
+     },
+     {
+      "text": "常見的另一種寫法，是先用原本的程式找到一個，再**一格一格往左走**。答案沒錯，但重複很多時會變慢。\n\n假設 1000 個數字全是 23：第一次命中在位置 499，得往左走 499 格才到開頭。繼續用減半的方式，最多 10 輪就結束。",
+      "task": "想想一格一格走要走多遠。",
+      "focus": [
+       "end"
+      ],
+      "board": {
+       "values": [
+        {
+         "label": "一格一格往左走",
+         "value": "499 格"
+        },
+        {
+         "label": "繼續減半",
+         "value": "最多 10 輪"
+        }
+       ]
+      }
+     },
+     {
+      "text": "用同一條規則預測：**所以，如果要找最右邊的 23，就會**在命中後記下位置，再改往右找。只要把第 9 行換成 `lo = mid + 1`。\n\n跑一次看看：位置 4 命中，`ans` = 4；位置 6 是 42，太大；位置 5 命中，`ans` = 5。範圍空了，回傳 5，正是最右邊的 23。",
+      "task": "比較第 9 行改掉前後，搜尋往哪邊走。",
+      "focus": [
+       "right"
+      ],
+      "board": {
+       "lines": [
+        "最左邊：命中後 hi = mid - 1",
+        "最右邊：命中後 lo = mid + 1"
+       ]
+      }
+     },
+     {
+      "text": "用兩題確認一下。第二題藏了一個很容易寫錯的地方，記得實際跑幾輪再選。",
+      "scene": {
+       "kind": "quiz",
+       "quiz": {
+        "title": "找最左邊的那一個",
+        "questions": [
+         {
+          "id": "f1",
+          "type": "blank",
+          "prompt": "在 a = [4, 6, 6, 6, 6, 9, 12] 找最左邊的 6。一開始 lo = 0、hi = 6、ans = -1，只要 lo <= hi 就繼續，mid = (lo + hi) // 2。命中時 ans = mid 且 hi = mid - 1；太小 lo = mid + 1；太大 hi = mid - 1。\n\nans 第一次被設成 ___，第二次被設成 ___，迴圈總共跑 ___ 輪。",
+          "blanks": [
+           [
+            "3"
+           ],
+           [
+            "1"
+           ],
+           [
+            "3"
+           ]
+          ],
+          "hint": "最後一次命中之後，範圍裡還有一格要檢查。",
+          "explanation": "第 1 輪 mid = 3，命中，ans = 3、hi = 2。第 2 輪 mid = 1，命中，ans = 1、hi = 0。第 3 輪 mid = 0，4 太小，lo = 1。此時 1 > 0，迴圈結束，回傳 1。答 2 輪的話，是漏了位置 0：程式要看過它，才能確定左邊沒有更多 6。"
+         },
+         {
+          "id": "f2",
+          "type": "choice",
+          "prompt": "找最左邊的目標時，有人把命中後的動作寫成 ans = mid、hi = mid（少了 - 1），迴圈條件仍是 while lo <= hi，mid = (lo + hi) // 2。用它在 [6, 6] 找 6，會發生什麼事？",
+          "options": [
+           "回傳 0，結果正確",
+           "回傳 1，找到右邊那個",
+           "回傳 -1",
+           "迴圈永遠跑不完"
+          ],
+          "answer": [
+           3
+          ],
+          "hint": "從 lo = 0、hi = 1 開始，連續跑 3 輪，看看 hi 有沒有變。",
+          "explanation": "第 1 輪 mid = 0，命中，hi = 0。第 2 輪 lo = hi = 0，mid 還是 0，hi 又被設成 0。範圍不再縮小，0 <= 0 永遠成立，所以停不下來。ans 雖然早就是正確的 0，程式卻走不到 return。"
+         }
+        ]
+       }
+      },
+      "task": "完成 2 題，答完看一下解析。"
+     }
+    ],
+    "suggestions": [
+     "怎麼算出某個數字總共出現幾次？",
+     "如果找不到，怎麼知道它該插在哪個位置？",
+     "Python 內建的 bisect 也是這樣做的嗎？"
+    ]
+   },
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.28015480000000004,
+    "input": 2,
+    "output": 7020,
+    "cacheRead": 76014,
+    "cacheWrite": 15568
+   }
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "part": 0,
+   "k": 5,
+   "start": 79,
+   "end": 83,
+   "quote": "整數除法",
+   "at": 1798043761754,
+   "talk": [
+    {
+     "q": "為什麼不四捨五入？取大一點的那格不行嗎？",
+     "a": "可以，取大一點的那格也找得到。例如 lo = 5、hi = 8，正中間是 6.5，看位置 6 或 7 都行：兩格都在範圍內，而且看完後 `mid + 1` 或 `mid - 1` 都會把這格排除，範圍一定會縮小。用 `//` 只是因為它最簡單，直接得到整數；重點是**每一輪都用同一種取法**，追蹤時才不會算亂。",
+     "model": "claude-opus-5-6",
+     "cost": {
+      "usd": 0.1234284,
+      "input": 2,
+      "output": 354,
+      "cacheRead": 91582,
+      "cacheWrite": 12253
+     },
+     "at": 1798043761754
+    }
+   ]
+  }
+ ],
+ "retells": [
+  {
+   "id": "r1",
+   "part": 0,
+   "said": "每次都看最中間的數字，太大就去左邊找，太小就去右邊找，每次都丟掉一半所以很快。數字沒有排好也沒關係，因為反正一直切一半總會找到",
+   "text": "核心動作你講對了：看最中間，太大往左、太小往右，每次丟掉一半，所以很快。\n\n要修正的是「沒排好也沒關係」：**數字一定要先排好**。看到 23 比 31 小，就敢把左邊整半丟掉，唯一的理由是「排好了，所以左邊都不會比 23 大」。照你的版本，左圖的 31 正好在左半邊，第一輪就被丟掉了；之後切再多次，也只是在沒有 31 的那一半裡找，最後會回報「找不到」。",
+   "sketches": [
+    {
+     "title": "看中間，丟掉一半",
+     "alt": "學生的模型：在沒排好的七個數字裡看中間的 23，往右找，結果把左邊的 31 丟掉了",
+     "svg": "<svg viewBox=\"0 0 560 400\"><text class=\"term\" x=\"42\" y=\"40\">要找 31</text><rect class=\"card\" x=\"42\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"110\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"178\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"246\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"314\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"382\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"450\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"soft\" x=\"318\" y=\"154\" width=\"196\" height=\"48\" rx=\"6\"/><rect class=\"card wrong\" x=\"182\" y=\"154\" width=\"60\" height=\"48\" rx=\"6\"/><text class=\"term\" x=\"76\" y=\"184\" text-anchor=\"middle\">42</text><text class=\"term\" x=\"144\" y=\"184\" text-anchor=\"middle\">8</text><text class=\"term\" x=\"212\" y=\"184\" text-anchor=\"middle\">31</text><text class=\"term\" x=\"280\" y=\"184\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"348\" y=\"184\" text-anchor=\"middle\">3</text><text class=\"term\" x=\"416\" y=\"184\" text-anchor=\"middle\">56</text><text class=\"term\" x=\"484\" y=\"184\" text-anchor=\"middle\">12</text><path class=\"line arrow\" d=\"M280 98V144\"/><text class=\"note\" x=\"280\" y=\"84\" text-anchor=\"middle\">看最中間：23，太小</text><text class=\"note wrong\" x=\"212\" y=\"134\" text-anchor=\"middle\">31 在這邊</text><path class=\"line\" d=\"M46 218V228H310V218\"/><text class=\"term\" x=\"178\" y=\"254\" text-anchor=\"middle\">丟掉這一半</text><text class=\"term\" x=\"416\" y=\"254\" text-anchor=\"middle\">去右邊找</text><text class=\"term\" x=\"280\" y=\"306\" text-anchor=\"middle\">每次都丟掉一半，所以很快</text><text class=\"term wrong\" x=\"280\" y=\"342\" text-anchor=\"middle\">沒排好也沒關係，一直切總會找到</text></svg>"
+    },
+    {
+     "title": "看中間，丟掉一半",
+     "alt": "修正後的模型：同樣七個數字先由小到大排好，看中間的 23 後往右找，31 留在剩下的那一半",
+     "svg": "<svg viewBox=\"0 0 560 400\"><text class=\"term\" x=\"42\" y=\"40\">要找 31</text><rect class=\"card\" x=\"42\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"110\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"178\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"246\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"314\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"382\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"card\" x=\"450\" y=\"150\" width=\"68\" height=\"56\"/><rect class=\"soft\" x=\"318\" y=\"154\" width=\"196\" height=\"48\" rx=\"6\"/><rect class=\"card hot\" x=\"318\" y=\"154\" width=\"60\" height=\"48\" rx=\"6\"/><text class=\"term\" x=\"76\" y=\"184\" text-anchor=\"middle\">3</text><text class=\"term\" x=\"144\" y=\"184\" text-anchor=\"middle\">8</text><text class=\"term\" x=\"212\" y=\"184\" text-anchor=\"middle\">12</text><text class=\"term\" x=\"280\" y=\"184\" text-anchor=\"middle\">23</text><text class=\"term\" x=\"348\" y=\"184\" text-anchor=\"middle\">31</text><text class=\"term\" x=\"416\" y=\"184\" text-anchor=\"middle\">42</text><text class=\"term\" x=\"484\" y=\"184\" text-anchor=\"middle\">56</text><path class=\"line arrow\" d=\"M280 98V144\"/><text class=\"note\" x=\"280\" y=\"84\" text-anchor=\"middle\">看最中間：23，太小</text><text class=\"note\" x=\"348\" y=\"134\" text-anchor=\"middle\">31 留下來了</text><path class=\"line\" d=\"M46 218V228H310V218\"/><text class=\"term\" x=\"178\" y=\"254\" text-anchor=\"middle\">丟掉這一半</text><text class=\"term\" x=\"416\" y=\"254\" text-anchor=\"middle\">去右邊找</text><text class=\"term\" x=\"280\" y=\"306\" text-anchor=\"middle\">每次都丟掉一半，所以很快</text><text class=\"term hot\" x=\"280\" y=\"342\" text-anchor=\"middle\">一定要先由小到大排好</text><text class=\"gloss\" x=\"280\" y=\"366\" text-anchor=\"middle\">左邊都不會比 23 大，才能放心丟</text></svg>"
+    }
+   ],
+   "suggestions": [
+    "數字沒排好，該先排序還是直接一個一個找？",
+    "沒排好的時候，有些數字還是找得到嗎？",
+    "出一題讓我判斷能不能用二分搜尋"
+   ],
+   "kept": true,
+   "model": "claude-opus-5-6",
+   "cost": {
+    "usd": 0.10088700000000006,
+    "input": 2,
+    "output": 3592,
+    "cacheRead": 103835,
+    "cacheWrite": 1034
+   },
+   "at": 1798043768797
+  }
+ ]
+}

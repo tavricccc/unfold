@@ -1,11 +1,11 @@
 import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
-import { api, inTauri, remoteMode } from '../api';
+import { api, inDesktop, isMacApp, remoteMode } from '../api';
 import { LibrarySettings } from '../components/LibrarySettings';
 import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
-import { Icon } from '../icons';
+import { Icon, providerIcon } from '../icons';
 import {
-  EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, LEARNER_LEVELS, LEVEL_LABEL, MODEL_LABEL, STYLE_LABEL, TEACH_STYLES,
+  BACKENDS, BACKEND_LABEL, EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, LEARNER_LEVELS, LEVEL_LABEL, MODEL_LABEL, STYLE_LABEL, TEACH_STYLES,
   type Accent, type FontSize, type Model, type Settings, type Theme,
 } from '../settings';
 
@@ -24,6 +24,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
   onShowShortcuts?: () => void;
 }) {
   const [checking, setChecking] = useState(false);
+  const [installingBackend, setInstallingBackend] = useState(false);
   const [version, setVersion] = useState('');
   type Upd = { s: 'idle' | 'checking' | 'latest' | 'installing' } | { s: 'found'; version: string; install: () => Promise<void> } | { s: 'error'; msg: string };
   const [upd, setUpd] = useState<Upd>({ s: 'idle' });
@@ -45,6 +46,29 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
     if (!onRecheck || checking) return;
     setChecking(true);
     try { await onRecheck(); } finally { setChecking(false); }
+  };
+
+  const installBackend = async () => {
+    if (installingBackend) return;
+    setInstallingBackend(true);
+    try {
+      await api.installBackend(settings.backend);
+      onNotify(`${BACKEND_LABEL[settings.backend]} 已安裝`, 'ok');
+      await onRecheck?.();
+    } catch (e) {
+      onNotify(String(e), 'err');
+    } finally {
+      setInstallingBackend(false);
+    }
+  };
+
+  const loginBackend = async () => {
+    try {
+      await api.loginBackend(settings.backend);
+      onNotify('已開啟登入終端機，完成後可點「重新檢查」', 'ok');
+    } catch (e) {
+      onNotify(String(e), 'err');
+    }
   };
 
   return (
@@ -137,31 +161,102 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
         </section>
 
         <section className="sec">
-          <h2>Claude Code</h2>
+          <h2>AI 引擎</h2>
           <div className="card">
+            <div className="row">
+              <div className="k">引擎</div>
+              <div className="v">
+                <div className="seg">
+                  {BACKENDS.map((b) => (
+                    <button key={b} type="button" className={settings.backend === b ? 'on' : ''} onClick={() => update({ backend: b })}>
+                      {providerIcon(b)}{BACKEND_LABEL[b]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
             <div className="row one">
               <div className={`conn${claude.ok ? '' : ' bad'}`}>
                 <span className="ok">{claude.ok ? <Icon.check /> : '!'}</span>
-                <div className="conn-t"><div className="t">{claude.text}</div><div className="d">{claude.ok ? '透過 Agent SDK 使用你電腦上的 Claude Code' : '先安裝並登入 Claude Code，再點右側重新檢查'}</div></div>
-                {onRecheck && (
-                  <button type="button" className={`btn conn-re${checking ? ' spin' : ''}`} onClick={recheck} disabled={checking}>
-                    <Icon.retry />{checking ? '檢查中…' : '重新檢查'}
-                  </button>
-                )}
+                <div className="conn-t">
+                  <div className="t">{claude.text}</div>
+                  <div className="d">
+                    {settings.backend === 'agy'
+                      ? (claude.ok ? '透過 ACP (agy acp) 使用你電腦上的 Antigravity CLI' : '先安裝 agy 並執行 agy login，再點右側重新檢查')
+                      : settings.backend === 'codex'
+                        ? (claude.ok ? '透過 ACP (codex-acp) 使用你電腦上的 Codex' : '先安裝 @agentclientprotocol/codex-acp 並登入 Codex，再點右側重新檢查')
+                        : (claude.ok ? '透過 Agent SDK 使用你電腦上的 Claude Code' : '先安裝並登入 Claude Code，再點右側重新檢查')}
+                  </div>
+                </div>
+                <div className="conn-act">
+                  {inDesktop && !claude.ok && (
+                    <button type="button" className="btn pri conn-re" onClick={installBackend} disabled={installingBackend}>
+                      {installingBackend ? '安裝中…' : '安裝'}
+                    </button>
+                  )}
+                  {inDesktop && (
+                    <button type="button" className="btn conn-re" onClick={loginBackend} disabled={installingBackend}>
+                      登入
+                    </button>
+                  )}
+                  {onRecheck && (
+                    <button type="button" className={`btn conn-re${checking ? ' spin' : ''}`} onClick={recheck} disabled={checking || installingBackend}>
+                      <Icon.retry />{checking ? '檢查中…' : '重新檢查'}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="row top">
-              <div className="k">出課模型</div>
-              <div className="v"><div className="mlist">{MODELS.map(([m, d]) => (
-                <button key={m} type="button" className={`mopt${settings.model === m ? ' on' : ''}`} onClick={() => update({ model: m })}>
-                  <b>{MODEL_LABEL[m]}</b><span>{d}</span>
-                </button>
-              ))}</div></div>
-            </div>
-            <div className="row">
-              <div className="k">思考深度</div>
-              <div className="v"><div className="seg">{EFFORTS.map((e) => <button key={e} type="button" className={settings.effort === e ? 'on' : ''} onClick={() => update({ effort: e })} aria-pressed={settings.effort === e}>{EFFORT_LABEL[e]}</button>)}</div></div>
-            </div>
+            {settings.backend === 'agy' ? (
+              <div className="row">
+                <div className="k">指定模型<span className="kd">留白使用 agy 預設模型</span></div>
+                <div className="v v-col">
+                  <input
+                    type="text"
+                    className="prof-ta"
+                    value={settings.agyModel}
+                    placeholder="例如：gemini-2.5-pro（留白使用預設）"
+                    maxLength={120}
+                    onChange={(e) => update({ agyModel: e.target.value })}
+                  />
+                </div>
+              </div>
+            ) : settings.backend === 'codex' ? (
+              <>
+                <div className="row">
+                  <div className="k">指定模型<span className="kd">留白使用 Codex 預設模型</span></div>
+                  <div className="v v-col">
+                    <input
+                      type="text"
+                      className="prof-ta"
+                      value={settings.codexModel}
+                      placeholder="例如：gpt-5.4（留白使用預設）"
+                      maxLength={120}
+                      onChange={(e) => update({ codexModel: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="row">
+                  <div className="k">思考深度</div>
+                  <div className="v"><div className="seg">{EFFORTS.map((e) => <button key={e} type="button" className={settings.effort === e ? 'on' : ''} onClick={() => update({ effort: e })} aria-pressed={settings.effort === e}>{EFFORT_LABEL[e]}</button>)}</div></div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="row top">
+                  <div className="k">出課模型</div>
+                  <div className="v"><div className="mlist">{MODELS.map(([m, d]) => (
+                    <button key={m} type="button" className={`mopt${settings.model === m ? ' on' : ''}`} onClick={() => update({ model: m })}>
+                      <b>{MODEL_LABEL[m]}</b><span>{d}</span>
+                    </button>
+                  ))}</div></div>
+                </div>
+                <div className="row">
+                  <div className="k">思考深度</div>
+                  <div className="v"><div className="seg">{EFFORTS.map((e) => <button key={e} type="button" className={settings.effort === e ? 'on' : ''} onClick={() => update({ effort: e })} aria-pressed={settings.effort === e}>{EFFORT_LABEL[e]}</button>)}</div></div>
+                </div>
+              </>
+            )}
             <div className="row">
               <div className="k">開始前先問我</div>
               <div className="v">
@@ -174,8 +269,8 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
-        {inTauri && <LibrarySettings onNotify={onNotify} />}
-        {inTauri && <RemoteHostSettings onNotify={onNotify} />}
+        {inDesktop && <LibrarySettings onNotify={onNotify} />}
+        {inDesktop && <RemoteHostSettings onNotify={onNotify} />}
         <section className="sec">
           <h2>其他</h2>
           <div className="card">
@@ -188,10 +283,10 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
               </div>
             )}
             <div className="row">
-              <div className="k">版本<span className="kd">{upd.s === 'latest' ? '已是最新版' : upd.s === 'error' ? `檢查失敗：${upd.msg}` : upd.s === 'found' ? `有新版本 ${upd.version}` : ''}</span></div>
+              <div className="k">版本{!isMacApp && <span className="kd">{upd.s === 'latest' ? '已是最新版' : upd.s === 'error' ? `檢查失敗：${upd.msg}` : upd.s === 'found' ? `有新版本 ${upd.version}` : ''}</span>}</div>
               <div className="v">
                 <span className="ver tnum">{version}</span>
-                {remoteMode ? null : upd.s === 'found' ? (
+                {remoteMode || isMacApp ? null : upd.s === 'found' ? (
                   <button type="button" className="btn" onClick={() => install(upd.install)}><Icon.retry />更新並重新啟動</button>
                 ) : (
                   <button type="button" className={`btn conn-re${upd.s === 'checking' || upd.s === 'installing' ? ' spin' : ''}`} onClick={checkUpdate} disabled={upd.s === 'checking' || upd.s === 'installing'}>

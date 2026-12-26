@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { Icon, subjectIcon } from '../icons';
 import { stripRich } from '../rich';
+import { readingOf } from '../chapters';
 import type { Folder, LessonMeta, SearchHit } from '../lesson';
 import type { Accent, Settings } from '../settings';
 import type { View } from '../App';
@@ -67,7 +68,7 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
         l.status === 'generating' ? '生成中'
         : l.status === 'asking' ? '等你回答'
         : l.status === 'error' ? '未完成'
-        : l.total && l.step >= l.total - 1 ? '已學完'
+        : readingOf(l).done ? '已學完'
         : l.total ? `${l.step + 1} / ${l.total}` : undefined;
       const fname = l.folderId ? folderName.get(l.folderId) : undefined;
       return {
@@ -90,8 +91,13 @@ export function CommandPalette({ open, onClose, lessons, folders, settings, upda
         run: () => { go({ name: 'home' }); onClose(); },
       },
       {
-        id: 'a:review', group: '動作', label: '複習答錯的題目', icon: <Icon.cards />,
-        keywords: 'review 複習 錯題 測驗 quiz 記憶',
+        id: 'a:missed', group: '動作', label: '錯題複習', icon: <Icon.restart />,
+        keywords: 'review mistakes 錯題 測驗',
+        run: () => { go({ name: 'review', missedOnly: true }); onClose(); },
+      },
+      {
+        id: 'a:review', group: '動作', label: '複習答過的題目', icon: <Icon.restart />,
+        keywords: 'review quiz 複習 測驗 題目',
         run: () => { go({ name: 'review' }); onClose(); },
       },
       {

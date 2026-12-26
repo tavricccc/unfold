@@ -5,7 +5,8 @@ export type RichToken =
   | { type: 'text'; text: string }
   | { type: 'code'; text: string }
   | { type: 'math'; tex: string; raw: string; display: boolean }
-  | { type: 'bold'; children: RichToken[] };
+  | { type: 'bold'; children: RichToken[] }
+  | { type: 'italic'; children: RichToken[] };
 
 const isEscaped = (s: string, i: number) => {
   let k = i - 1, slashes = 0;
@@ -99,6 +100,27 @@ export function parseRich(text: string): RichToken[] {
       }
     }
 
+    // Italic: *...* (single-line, non-whitespace boundaries so "2 * 3 * 4" stays plain text)
+    if (ch === '*' && text[i + 1] !== '*' && !isEscaped(text, i)) {
+      const next = text[i + 1];
+      if (next && !/\s/.test(next)) {
+        let end = i + 1;
+        while (end < n && text[end] !== '\n') {
+          if (text[end] === '*' && text[end - 1] !== '*' && text[end + 1] !== '*' && !isEscaped(text, end)) break;
+          end++;
+        }
+        if (end < n && text[end] === '*' && end > i + 1) {
+          const inner = text.slice(i + 1, end);
+          if (!/^\s|\s$/.test(inner)) {
+            flush();
+            out.push({ type: 'italic', children: parseRich(inner) });
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+    }
+
     buf += ch;
     i++;
   }
@@ -106,12 +128,19 @@ export function parseRich(text: string): RichToken[] {
   return out;
 }
 
+/** List lines get a real bullet, as long as the dash it stands for so notes keep their place. */
+const bullets = (text: string) => text.replace(/(^|\n)- /g, '$1• ');
+/** A blank line between paragraphs is drawn as a small gap; the text keeps its own characters, which notes count. */
+const paragraphs = (text: string, key: string): ReactNode =>
+  /\n\s*\n/.test(text) ? bullets(text).split(/(\n\s*\n)/).map((s, i) => (i % 2 ? <span key={`${key}-${i}`} className="gap">{s}</span> : s)) : bullets(text);
+
 function renderTokens(tokens: RichToken[], prefix: string): ReactNode[] {
   return tokens.map((tok, idx) => {
     const key = `${prefix}${idx}`;
-    if (tok.type === 'text') return tok.text;
+    if (tok.type === 'text') return paragraphs(tok.text, key);
     if (tok.type === 'code') return <code key={key} className="ic">{tok.text}</code>;
     if (tok.type === 'bold') return <b key={key}>{renderTokens(tok.children, `${key}-`)}</b>;
+    if (tok.type === 'italic') return <em key={key}>{renderTokens(tok.children, `${key}-`)}</em>;
     const html = katex.renderToString(tok.tex, {
       displayMode: tok.display,
       throwOnError: false,
@@ -133,7 +162,7 @@ export function rich(text: string): ReactNode[] {
 /** Plain text preview of rich lesson text (for tooltips and snippets). */
 export function stripRich(text: string): string {
   const walk = (tokens: RichToken[]): string =>
-    tokens.map((t) => (t.type === 'bold' ? walk(t.children) : t.type === 'math' ? t.tex : t.text)).join('');
+    tokens.map((t) => (t.type === 'bold' || t.type === 'italic' ? walk(t.children) : t.type === 'math' ? t.tex : t.text)).join('');
   return walk(parseRich(text));
 }
 
@@ -147,7 +176,7 @@ export function extractMathMap(spec: unknown): Record<string, string> {
   const map: Record<string, string> = {};
   const collect = (tokens: RichToken[]) => {
     for (const t of tokens) {
-      if (t.type === 'bold') collect(t.children);
+      if (t.type === 'bold' || t.type === 'italic') collect(t.children);
       else if (t.type === 'math' && !(t.raw in map)) {
         const html = katex.renderToString(t.tex, {
           output: 'mathml',

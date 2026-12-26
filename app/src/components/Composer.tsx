@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../icons';
+import { stripRich } from '../rich';
 import { blobToImageData } from './RefChips';
 
 /** The pill-shaped question box with the travelling glow; transitions gracefully to a rounded card when multi-line. */
@@ -100,7 +101,7 @@ export function Composer({
     <div className={big ? 'ask' : 'composer'}>
       {!big && busy && status && <div className="status"><span className="dots"><i /><i /><i /></span>{status}</div>}
       {!big && !busy && suggestions && suggestions.length > 0 && (
-        <div className="sugg">{suggestions.map((s) => <button key={s} type="button" className="sg" onClick={() => send(s)}>{s}</button>)}</div>
+        <div className="sugg">{suggestions.map(stripRich).map((s) => <button key={s} type="button" className="sg" onClick={() => send(s)}>{s}</button>)}</div>
       )}
       {head && <div className="comp-head">{head}</div>}
       <div className={`glow${busy ? ' live' : text ? '' : ' quiet'}${multi ? ' multi' : ''}`}>

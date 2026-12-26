@@ -2,33 +2,44 @@ import {
   Fragment, useCallback, useEffect, useMemo, useRef, useState,
   type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { api, inferRefKind, type FollowOpts, type Ref } from '../api';
 import { Composer } from '../components/Composer';
 import { useContextMenu, type MenuItem } from '../components/ContextMenu';
+import { demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
+import { NoteCard, NotesMenu } from '../components/Notes';
 import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
-import { Icon, rich, stripRich } from '../icons';
-import { chaptersOf, courseWritten, itemsOf, lastSuggestions, sceneOf, type Chapter, type Item } from '../chapters';
-import { missedNow, reviewKey } from '../review';
+import { Icon, providerIcon, rich, stripRich } from '../icons';
+import { chaptersOf, costsOf, courseWritten, itemsOf, noteItem, passageBefore, placeOf, sceneOf, suggestionsFor, type Chapter, type Item } from '../chapters';
 import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
-  type KitKind, type LessonRecord, type QuizEntry, type Step, type Widget,
+  type KitKind, type LessonRecord, type Note, type QuizEntry, type Step, type Widget,
 } from '../lesson';
-import { kitBody } from '../kit/doc';
+import { kitBody, widgetBody, type QuizRef } from '../kit/doc';
+import { canHighlight, hits, offsetsIn, paint, rangeOf } from '../marks';
+import { answerText, gradedByClaude, responseText } from '../quiz';
 import { DEFAULT_NARR_WIDTH, EFFORT_LABEL, MAX_NARR_WIDTH, MIN_NARR_WIDTH, MODEL_LABEL, type Gen, type Settings } from '../settings';
 import { BubbleSort } from '../widgets/BubbleSort';
 import { HtmlWidget } from '../widgets/HtmlWidget';
 import { PlotWidget } from '../widgets/Plot';
+import { SketchDraft } from '../widgets/SketchDraft';
 import type { WidgetHandle } from '../widgets/types';
+import { RetellView } from './RetellView';
+
+/** Where selected words are: the item, and their offsets in its text when they sit within it. */
+interface Spot { item: number; start?: number; end?: number }
 
 /**
  * A lesson reads as one narration beside its visual: the paragraph being read is bright, the ones
  * before it fade, the next one shows faintly. A follow-up's answer lands where Claude chose: a new
  * chapter, more steps in the chapter being read, or a text reply in it.
  */
-export function LessonView({ id, initialStep, gen, settings, update, onAsk, onProgress, onDelete, onHome, onNotify }: {
+export function LessonView({ id, initialStep, initialRetell, gen, settings, update, onAsk, onProgress, onDelete, onHome, onNotify }: {
   id: string;
   initialStep?: number;
+  /** a retelling to open with, instead of the lesson's text */
+  initialRetell?: string;
   gen: Gen;
   settings?: Settings;
   update?: (p: Partial<Settings>) => void;
@@ -51,11 +62,17 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const [quote, setQuote] = useState('');
   const [followRefs, setFollowRefs] = useState<Ref[]>([]);
   const [focusSignal, setFocusSignal] = useState(0);
-  const [selPop, setSelPop] = useState<{ text: string; left: number; top: number } | null>(null);
+  const [selPop, setSelPop] = useState<{ text: string; left: number; top: number; spot?: Spot } | null>(null);
+  /** the side note that is open, and one just started that is saved with its first question */
+  const [openNote, setOpenNote] = useState<string | null>(null);
+  const [newNote, setNewNote] = useState<Note | null>(null);
+  /** the chapter being told back, by the part that opened it */
+  const [telling, setTelling] = useState<number | null>(null);
   const widget = useRef<WidgetHandle>(null);
   const narr = useRef<HTMLDivElement>(null);
   const stageEl = useRef<HTMLDivElement>(null);
   const appliedInitial = useRef(false);
+  const openedRetell = useRef(false);
   /** the part a follow-up will be written as; the view moves to its first item when it arrives */
   const jump = useRef<number | null>(null);
 
@@ -66,6 +83,11 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const load = useCallback(() => {
     api.getLesson(id).then((r) => {
       setRec(r);
+      if (initialRetell && !openedRetell.current) {
+        openedRetell.current = true;
+        const told = r.retells?.find((x) => x.id === initialRetell);
+        if (told) setTelling(told.part);
+      }
       const j = jump.current;
       const allItems = itemsOf(chaptersOf(r));
       const landed = j == null || r.pending ? undefined : allItems.find((it) => it.part === j);
@@ -84,7 +106,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
         setStep(clamped); setAnimate(false);
       }
     }, (e) => setLoadError(String(e)));
-  }, [id, initialStep, onProgress]);
+  }, [id, initialStep, initialRetell, onProgress]);
 
   useEffect(() => {
     load();
@@ -174,6 +196,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   }, []);
 
   useEffect(() => {
+    if (telling != null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement;
@@ -193,7 +216,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [next, prev, toChapter, replay, cur, chs, rec?.status, stageExpanded, total]);
+  }, [next, prev, toChapter, replay, cur, chs, rec?.status, stageExpanded, total, telling]);
 
   // The narration moves by scrolling: the wheel steps through it.
   const wheel = useRef({ acc: 0, until: 0 });
@@ -201,7 +224,8 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     const el = narr.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return;
+      // an open side note scrolls instead: it can be longer than the column
+      if (e.ctrlKey || (e.target as Element).closest('.note')) return;
       e.preventDefault();
       const w = wheel.current, now = performance.now();
       if (now < w.until) return;
@@ -213,13 +237,29 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [next, prev, rec?.status]);
+  }, [next, prev, rec?.status, telling]);
 
   // Keep the narration column pinned to its bottom when the active step advances.
   useEffect(() => {
     const box = narr.current;
-    box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
-  }, [step, rec]);
+    // an open side note keeps its own place
+    if (!box?.querySelector('.note')) box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  }, [step, rec, telling]);
+
+  // Paint the marked words of the chapter on show.
+  const marked = [...(rec?.notes ?? []), ...(newNote ? [newNote] : [])];
+  const markRanges = useRef<{ note: Note; range: Range }[]>([]);
+  useEffect(() => {
+    markRanges.current = marked.flatMap((note) => {
+      const it = noteItem(chs, note);
+      const p = it && narr.current?.querySelector(`[data-item="${it.i}"]:not(.next)`);
+      const range = p ? rangeOf(p, note) : undefined;
+      return range ? [{ note, range }] : [];
+    });
+    const [asked, plain] = [true, false].map((talk) => markRanges.current.filter((m) => !!m.note.talk?.length === talk).map((m) => m.range));
+    paint(plain, asked);
+  });
+  useEffect(() => () => paint(), []);
 
   // Floating "針對這段追問" button when highlighting text in narration or board
   const updateSelectionPop = useCallback(() => {
@@ -230,12 +270,16 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     const range = sel.getRangeAt(0);
     const anc = range.commonAncestorContainer;
     const el = anc instanceof Element ? anc : anc.parentElement;
-    if (!el || (!narr.current?.contains(el) && !el.closest('.board'))) { setSelPop(null); return; }
+    if (!el || el.closest('.note') || (!narr.current?.contains(el) && !el.closest('.board'))) { setSelPop(null); return; }
     const rect = range.getBoundingClientRect();
     if (rect.width < 2 && rect.height < 2) { setSelPop(null); return; }
     const left = Math.max(110, Math.min(window.innerWidth - 110, rect.left + rect.width / 2));
     const top = Math.max(54, rect.top - 10);
-    setSelPop({ text: txt.slice(0, 280), left, top });
+    const from = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+    const para = from?.closest<HTMLElement>('[data-item]');
+    // words that run past one paragraph are kept as a quote, without a place in the text
+    const spot = para ? { item: Number(para.dataset.item), ...(para.contains(anc) ? offsetsIn(para, range) : {}) } : undefined;
+    setSelPop({ text: txt.slice(0, 280), left, top, spot });
   }, []);
 
   useEffect(() => {
@@ -282,6 +326,12 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     setFocusSignal((n) => n + 1);
   }, []);
 
+  const selectInVisual = useCallback((s: { text: string; clientX: number; clientY: number }) => {
+    const text = s.text.trim();
+    if (text.length < 2) { setSelPop(null); return; }
+    setSelPop({ text: text.slice(0, 280), left: Math.max(110, Math.min(window.innerWidth - 110, s.clientX)), top: Math.max(54, s.clientY - 10) });
+  }, []);
+
   const pickFollowFiles = () => api.pickFiles().then(attachFollowPaths, (e) => reportErr(`沒辦法開啟檔案：${e}`));
   const pasteFollowImage = async (b64: string, ext: string, name?: string) => {
     try {
@@ -314,6 +364,40 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     api.dismissPending(id).then(() => { load(); onProgress(); }, (e) => reportErr(`沒辦法關閉：${e}`));
   };
 
+  /** a note on the selected words: in the item they are in, or the one whose visual or board they are on */
+  const noteFrom = (pop: NonNullable<typeof selPop>): Note => {
+    const { item, start, end } = pop.spot ?? {};
+    const it = flat.find((x) => x.i === item) ?? cur;
+    // the selection may carry spaces its quote does not
+    return { id: `n${Date.now().toString(36)}`, ...placeOf(chs, it), quote: pop.text, ...(start != null ? { start, end } : {}), at: Date.now() };
+  };
+  const dropSelection = () => { setSelPop(null); window.getSelection()?.removeAllRanges(); };
+  const startNote = (n: Note) => { dropSelection(); setStageExpanded(false); setNewNote(n); setOpenNote(n.id); };
+  const saveMark = (n: Note) => {
+    dropSelection();
+    api.saveNote(id, n).then(load, (e) => reportErr(`沒辦法標記：${e}`));
+  };
+  const closeNote = () => { setOpenNote(null); setNewNote(null); };
+  const askInNote = async (n: Note, q: string) => {
+    setStatus('正在看這一段…');
+    try {
+      if (n === newNote) await api.saveNote(id, n);
+      await api.askNote(id, n.id, q, gen);
+      setNewNote(null);
+    } catch (e) {
+      reportErr(`沒辦法問：${e}`);
+    }
+    load();
+  };
+  const removeNote = (n: Note) => {
+    closeNote();
+    api.deleteNote(id, n.id).then(load, (e) => reportErr(`沒辦法刪除：${e}`));
+  };
+  const tellBack = (chapter: number, part: number, said: string) => {
+    setStatus('正在聽你講的…');
+    api.askRetell(id, chapter, part, said, gen).then(load, (e) => { reportErr(`沒辦法送出：${e}`); load(); });
+  };
+
   // Claude asked before teaching: the learner answers (or skips) here.
   if (rec.status === 'asking' && rec.ask) {
     const send = (answers: Answer[]) => {
@@ -339,7 +423,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
       <main className="panel view-in">
         <header className="bar">
           <div className="crumb">
-            {d?.crumbs?.map((c) => <Fragment key={c}>{c}<Icon.chevron /></Fragment>)}
+            {d?.crumbs?.map((c) => <Fragment key={c}><span>{c}</span><Icon.chevron /></Fragment>)}
             <b>{failed ? '沒有生成成功' : '正在準備這一課'}</b>
           </div>
           <Refs refs={rec.refs} onError={reportErr} />
@@ -361,6 +445,11 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
                   {onDelete && <button type="button" className="btn danger" onClick={() => onDelete(id)}><Icon.trash />刪除這堂課</button>}
                 </div>
               </div>
+            ) : d?.sketching ? (
+              <div className="stage-sketch">
+                <SketchDraft svg={d.sketching} />
+                <div className="stage-wait">{status}</div>
+              </div>
             ) : <div className="stage-wait"><span className="dots"><i /><i /><i /></span><span>{status}</span></div>}
           </div>
         </div>
@@ -372,8 +461,11 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const crumbs = rec.lesson?.crumbs ?? rec.draft?.crumbs ?? [];
   const short = (rec.customTitle ?? rec.course?.title ?? chs[0].written).split(/[：:]/)[0];
   const ch = chs[cur.chapter];
-  const pend = rec.pending;
-  const writing = rec.status === 'generating' || pend?.status === 'generating';
+  /** answers that land beside the lesson (a side note, a retelling) are shown there, not in the text */
+  const beside = rec.pending && (rec.pending.note != null || rec.pending.retell != null) ? rec.pending : undefined;
+  const pend = beside ? undefined : rec.pending;
+  const writing = rec.status === 'generating' || rec.pending?.status === 'generating';
+  const writingText = writing && !beside;
   const replacingThis = pend?.replacePart != null && pend.at === cur.chapter;
   /** the chapter being written already plays as the last chapter */
   const liveTail = !!chs[chs.length - 1].live;
@@ -381,40 +473,36 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
   const pendAt = Math.min(pend?.at ?? chs.length - 1, chs.length - 1);
   const atEnd = ch.items[ch.items.length - 1].i <= step + 1;
   const shownPend = !!pend && pend.replacePart == null && !liveTail && pendAt === cur.chapter && atEnd;
-  const drafting = (shownPend || (liveTail && !!rec.lesson)) && !!pend?.course;
-  const writtenCourse = courseWritten(rec);
-  const todo = rec.course ? rec.course.outline.slice(writtenCourse + (drafting ? 1 : 0)) : [];
-  const allUnwritten = rec.course ? rec.course.outline.slice(writtenCourse + (liveTail && pend?.course ? 1 : 0)) : [];
+  const unwritten = rec.course ? rec.course.outline.slice(courseWritten(rec) + (liveTail && pend?.course ? 1 : 0)) : [];
+  const writingCourse = writing && !!pend?.course;
+  /** the step within the chapter: a whole course has too many to count or show at once */
+  const inChapter = step - ch.items[0].i;
+  const following = inChapter === ch.items.length - 1 ? chs[cur.chapter + 1] : undefined;
   const after = flat[step + 1];
   const scene = sceneOf(ch, cur.version);
+  // If a quiz follows a passage in this chapter, carry the clean unannotated text as a side-by-side reference.
+  const quizRef = scene.widget.kind === 'quiz' ? passageBefore(ch, cur.version) : undefined;
   const rename = (name: string) => api.renameChapter(id, cur.chapter, name).then(load, (e) => reportErr(`沒辦法改名：${e}`));
   const showChapterMenu = chs.length > 1 || !!rec.course;
-  const lastPartIdx = rec.more?.length ?? 0;
+  // a course's own chapters are not follow-ups to undo
+  const lastPartIdx = rec.more?.at(-1)?.course ? 0 : rec.more?.length ?? 0;
 
   const handleQuizChange = (state: Record<string, QuizEntry>) => {
-    // A question missed here joins the review deck (once): it comes back on the review screen until learned.
-    const now = Date.now();
-    const missed = Object.entries(state)
-      .filter(([qid, st]) => st.checked && !st.ok && !rec.review?.[reviewKey(widgetKey, qid)])
-      .map(([qid]) => reviewKey(widgetKey, qid));
-    const review = missed.length ? { ...rec.review, ...Object.fromEntries(missed.map((k) => [k, missedNow(now)])) } : rec.review;
-    setRec((prevRec) => prevRec ? { ...prevRec, quiz: { ...prevRec.quiz, [widgetKey]: state }, review } : prevRec);
-    api.saveQuiz(id, widgetKey, state)
-      .then(() => Promise.all(missed.map((k) => api.saveReview(id, k, missedNow(now)))))
-      .catch((e) => console.error('save quiz failed', e));
+    setRec((prevRec) => prevRec ? { ...prevRec, quiz: { ...prevRec.quiz, [widgetKey]: state } } : prevRec);
+    api.saveQuiz(id, widgetKey, state).catch((e) => console.error('save quiz failed', e));
   };
 
-  const handleQuizAsk = (questionIds: string[]) => {
+  const handleQuizAsk = (questionIds: string[], live?: Record<string, QuizEntry>) => {
     if (writing || scene.widget.kind !== 'quiz' || !scene.widget.quiz) return;
-    const saved = rec.quiz?.[widgetKey] ?? {};
-    const lines = scene.widget.quiz.questions
-      .filter((q) => questionIds.includes(q.id))
-      .map((q) => {
-        const st = saved[q.id];
-        const picked = st?.picked?.map((i) => q.options[i]).filter(Boolean).join('、') || '未作答';
-        const ans = q.answer.map((i) => q.options[i]).filter(Boolean).join('、');
-        return `「${q.prompt}」（我選了「${picked}」，正解是「${ans}」）`;
-      });
+    const saved = live ?? rec.quiz?.[widgetKey] ?? {};
+    const asked = scene.widget.quiz.questions.filter((q) => questionIds.includes(q.id));
+    const grade = asked.length === 1 && gradedByClaude(asked[0]) && saved[asked[0].id]?.graded && !saved[asked[0].id]?.checked;
+    if (grade) {
+      const q = asked[0];
+      follow(`請批改我在測驗寫的答案。\n題目：「${q.prompt}」\n我的答案：${responseText(q, saved[q.id])}`, cur.chapter, { step: cur.local });
+      return;
+    }
+    const lines = asked.map((q) => `「${q.prompt}」（我答${responseText(q, saved[q.id])}，正解是${answerText(q)}）`);
     if (!lines.length) return;
     const prompt = lines.length === 1
       ? `我在測驗答錯了這題：${lines[0]}。請再換個方式幫我講清楚關鍵觀念。`
@@ -422,18 +510,38 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     follow(prompt, cur.chapter, { step: cur.local });
   };
 
+  const told = telling == null ? -1 : chs.findIndex((c) => c.part === telling);
+  if (told >= 0) {
+    return (
+      <main className="panel view-in">
+        <RetellView
+          ch={chs[told]} tries={(rec.retells ?? []).filter((r) => r.part === telling)} pending={beside?.retell === telling ? beside : undefined}
+          status={status} busy={writing} foot={foot}
+          onSend={demoMode ? undefined : (said) => tellBack(told, telling!, said)} onStop={stop} onDismiss={dismissPending}
+          onKeep={(r, kept) => api.keepRetell(id, r, kept).then(load, (e) => reportErr(`沒辦法收藏：${e}`))}
+          onDelete={(r) => api.deleteRetell(id, r).then(load, (e) => reportErr(`沒辦法刪除：${e}`))}
+          onFollow={(q) => { setTelling(null); follow(q, told); }}
+          onClose={() => setTelling(null)}
+        />
+      </main>
+    );
+  }
+  // the demo cannot ask, but shows the retellings its lessons came with
+  const canTell = demoMode ? !!rec.retells?.some((r) => r.part === ch.part) : !ch.live;
+  const tell = () => { closeNote(); setStageExpanded(false); setTelling(ch.part); };
+
   const openNarrMenu = (e: ReactMouseEvent, item?: Item) => {
     const sel = window.getSelection()?.toString().trim() ?? '';
     const items: MenuItem[] = [];
     if (sel) {
       items.push(
-        { label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(sel) },
+        ...(demoMode ? [] : [{ label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(sel) }]),
         { label: '複製選取文字', icon: <Icon.copy />, kbd: 'Ctrl C', onClick: () => { navigator.clipboard.writeText(sel).catch(() => {}); } },
         { type: 'sep' },
       );
     } else if (item) {
       items.push(
-        { label: '引用這段來追問', icon: <Icon.quote />, onClick: () => askWithQuote(stripRich(item.text)) },
+        ...(demoMode ? [] : [{ label: '引用這段來追問', icon: <Icon.quote />, onClick: () => askWithQuote(stripRich(item.text)) }]),
         { label: '複製這段文字', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(stripRich(item.text)).catch(() => {}); } },
         { type: 'sep' },
       );
@@ -442,8 +550,9 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
       { label: '上一步', icon: <Icon.left />, kbd: '←', disabled: step === 0, onClick: prev },
       { label: '下一步', icon: <Icon.right />, kbd: '→', disabled: !after, onClick: next },
       { type: 'sep' },
-      { label: '重新生成這一章', icon: <Icon.retry />, disabled: writing || !!ch.live, onClick: () => regenerate(cur.chapter) },
+      ...(demoMode ? [] : [{ label: '重新生成這一章', icon: <Icon.retry />, disabled: writing || !!ch.live, onClick: () => regenerate(cur.chapter) }]),
     );
+    if (demoMode) { ctx.open(e, items); return; }
     if (item && item.part > 0 && !writing) {
       items.push({ label: '刪除此追問回覆', icon: <Icon.undo />, danger: true, onClick: () => removePart(item.part) });
     } else if (lastPartIdx > 0 && !writing) {
@@ -456,7 +565,7 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
     const items: MenuItem[] = [];
     if (selection) {
       items.push(
-        { label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(selection) },
+        ...(demoMode ? [] : [{ label: '針對選取內容追問', icon: <Icon.sparkles />, onClick: () => askWithQuote(selection) }]),
         { label: '複製選取文字', icon: <Icon.copy />, onClick: () => { navigator.clipboard.writeText(selection).catch(() => {}); } },
         { type: 'sep' },
       );
@@ -474,24 +583,25 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
       {draggingFile && <div className="drop-hint" aria-hidden="true"><Icon.paperclip />放開來，附上檔案或圖片一起追問</div>}
       <header className="bar">
         <div className="crumb">
-          {crumbs.filter((c) => c !== short).map((c) => <Fragment key={c}>{c}<Icon.chevron /></Fragment>)}
+          {crumbs.filter((c) => c !== short).map((c) => <Fragment key={c}><span>{c}</span><Icon.chevron /></Fragment>)}
           <b>{short}</b>
         </div>
         <Refs refs={rec.refs} onError={reportErr} />
+        <NotesMenu rec={rec} chs={chs} onPick={(n, item) => { setStageExpanded(false); go(item, false); setOpenNote(n.id); }} />
         {showChapterMenu && (
           <ChapterMenu
             chs={chs} step={step} current={cur.chapter} onPick={toChapter}
-            course={rec.course} unwritten={allUnwritten} writingCourse={writing && !!pend?.course}
-            onResumeCourse={!writing && allUnwritten.length > 0 ? resumeCourse : undefined}
+            course={rec.course} unwritten={unwritten} writingCourse={writingCourse}
+            onResumeCourse={!writing && unwritten.length > 0 ? resumeCourse : undefined}
           />
         )}
         <span className="sp" />
-        <Ticks chs={chs} step={step} go={(n) => go(n, n === step + 1)} />
-        <span className="count tnum">{step + 1} / {total}</span>
+        <Ticks items={ch.items} step={step} go={(n) => go(n, n === step + 1)} />
+        <span className="count tnum">{inChapter + 1} / {ch.items.length}</span>
         <button type="button" className="ib" onClick={prev} disabled={step === 0} aria-label="上一步" title="上一步（←）"><Icon.left /></button>
         {after
           ? <button type="button" className="go" onClick={next} title="繼續（→）">{after.chapter !== cur.chapter ? '下一章' : '繼續'}<Icon.right /></button>
-          : writing ? <span className="fin wait">{ch.live ? '正在寫下一步' : replacingThis ? '正在重寫這章' : pend?.course ? '正在寫下一章' : '正在回答'}</span>
+          : writingText ? <span className="fin wait">{ch.live ? '正在寫下一步' : replacingThis ? '正在重寫這章' : pend?.course ? '正在寫下一章' : '正在回答'}</span>
           : <span className="fin"><Icon.check />學完了</span>}
       </header>
       <div className={`body${stageExpanded ? ' stage-full' : ' split'}${draggingSplit ? ' dragging' : ''}`}>
@@ -508,8 +618,9 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
               )}
               <Title
                 key={cur.chapter} ch={ch} onRename={rename}
-                onRegenerate={!writing && !ch.live ? () => regenerate(cur.chapter) : undefined}
-                onDelete={!writing && !ch.live && ch.part > 0 && !ch.planned ? () => removePart(ch.part) : undefined}
+                onTell={canTell ? tell : undefined}
+                onRegenerate={!demoMode && !writing && !ch.live ? () => regenerate(cur.chapter) : undefined}
+                onDelete={!demoMode && !writing && !ch.live && ch.part > 0 && !ch.planned ? () => removePart(ch.part) : undefined}
               />
               {replacingThis && pend && (
                 pend.status === 'generating' ? (
@@ -532,13 +643,32 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
                     </>
                   )}
                   <p
+                    data-item={it.i}
                     className={`para ${it.kind === 'text' ? 'reply ' : ''}${it.i < step ? 'past' : it.i === step ? 'now' : 'next'}`}
                     onContextMenu={(e) => openNarrMenu(e, it)}
-                    onClick={() => {
+                    onClick={(e) => {
                       if (window.getSelection()?.toString().trim()) return;
+                      const hit = markRanges.current.find((m) => e.currentTarget.contains(m.range.startContainer) && hits(m.range, e.clientX, e.clientY));
+                      if (hit) { setNewNote(null); setOpenNote((n) => (n === hit.note.id ? null : hit.note.id)); return; }
                       if (it.i !== step) go(it.i, it.i === step + 1);
                     }}
                   >{rich(it.text)}</p>
+                  {it.i <= step && marked.filter((n) => noteItem(chs, n)?.i === it.i).map((n) => {
+                    if (n.id === openNote) {
+                      return (
+                        <NoteCard
+                          key={n.id} note={n} pending={beside?.note === n.id ? beside : undefined} status={status} busy={writing}
+                          onAsk={demoMode ? undefined : (q) => void askInNote(n, q)} onStop={stop}
+                          onDelete={n === newNote || beside?.note === n.id && writing ? undefined : () => removeNote(n)}
+                          onFollow={() => { closeNote(); askWithQuote(n.quote); }} onClose={closeNote}
+                        />
+                      );
+                    }
+                    // words marked in the visual have no place in the text to click
+                    return n.start == null || !canHighlight
+                      ? <button key={n.id} type="button" className="note-chip" onClick={() => { setNewNote(null); setOpenNote(n.id); }}><Icon.marker /><span>{n.quote}</span></button>
+                      : null;
+                  })}
                   {it.sources && it.i <= step && <Sources files={it.sources} refs={rec.refs} onError={reportErr} />}
                 </Fragment>
               ))}
@@ -548,14 +678,15 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
                   <div className="skel"><i /><i style={{ width: '70%' }} /></div>
                 </>
               )}
-              {!after && !writing && !shownPend && (
+              {!after && !writingText && !shownPend && (
                 <div className="done-card">
                   <span className="done-ic"><Icon.check /></span>
                   <div className="done-tx">
-                    <b>{allUnwritten.length > 0 ? '這一章看完了' : '這一課學完了'}</b>
+                    <b>{unwritten.length > 0 ? '這一章看完了' : '這一課學完了'}</b>
                   </div>
                   <div className="done-act">
-                    {allUnwritten.length > 0 ? (
+                    {canTell && <button type="button" className="go" onClick={tell} title="不看內容，用自己的話講一遍"><Icon.speak />換我講</button>}
+                    {unwritten.length > 0 ? (
                       <button type="button" className="go" onClick={resumeCourse}>接著寫下一章<Icon.right /></button>
                     ) : (
                       <>
@@ -589,16 +720,8 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
                     )}
                 </div>
               )}
-              {chs.slice(cur.chapter + 1).map((c, n) => <Folded key={n} n={cur.chapter + 1 + n} ch={c} onClick={() => toChapter(cur.chapter + 1 + n)} />)}
-              {todo.map((c, n) => (
-                <div key={n} className="folded todo">
-                  <span className="no tnum">{chs.length + (drafting ? 2 : 1) + n}</span>
-                  <span className="ft">{c.title}</span>
-                  {n === 0 && !writing && !drafting
-                    ? <button type="button" className="go" onClick={resumeCourse}>接著寫<Icon.right /></button>
-                    : <span className="fs">{n === 0 && writing && pend?.course ? '撰寫中' : '還沒寫'}</span>}
-                </div>
-              ))}
+              {following && canTell && <button type="button" className="go tell" onClick={tell} title="不看內容，用自己的話講一遍"><Icon.speak />換我講這一章</button>}
+              {following && <Folded n={cur.chapter + 1} ch={following} onClick={() => toChapter(cur.chapter + 1)} />}
             </div></div>
             <div
               className="resizer" role="separator" aria-orientation="vertical" aria-label="調整講解欄寬度"
@@ -638,7 +761,9 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
               widget={scene.widget} steps={scene.steps} step={cur.local - ch.from[cur.version]} animate={animate}
               handle={widget} onDirtyChange={setStageDirty}
               quizState={rec.quiz?.[widgetKey]}
+              quizRef={quizRef}
               onQuizChange={handleQuizChange}
+              onSelect={selectInVisual}
               onQuizAsk={writing ? undefined : handleQuizAsk}
               onContextMenu={(pos) => openStageMenu({ x: pos.clientX, y: pos.clientY }, pos.selection)}
               onFix={writing ? undefined : (msg) => follow(`（視覺出錯，請修好它並保持原本的內容）錯誤訊息：${msg}`, cur.chapter, { step: cur.local })}
@@ -649,17 +774,23 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
               <p className="dock-txt">{rich(cur.text)}</p>
               <div className="dock-ctrl">
                 <button type="button" className="ib" onClick={prev} disabled={step === 0} aria-label="上一步"><Icon.left /></button>
-                <span className="tnum dock-cnt">{step + 1} / {total}</span>
+                <span className="tnum dock-cnt">{inChapter + 1} / {ch.items.length}</span>
                 <button type="button" className="go" onClick={next} disabled={!after}>{after ? '繼續' : '學完了'}{after && <Icon.right />}</button>
               </div>
             </div>
           )}
         </div>
       </div>
-      {selPop && (
+      {/* in the body: the panel's entrance transform would move anything fixed inside it */}
+      {selPop && createPortal(
         <div className="sel-pop" style={{ left: `${selPop.left}px`, top: `${selPop.top}px` }}>
-          <button type="button" className="sel-ask" onMouseDown={(e) => e.preventDefault()} onClick={() => askWithQuote(selPop.text)}>
-            <Icon.sparkles />針對這段追問
+          {!demoMode && (
+            <button type="button" className="sel-ask" onMouseDown={(e) => e.preventDefault()} onClick={() => startNote(noteFrom(selPop))}>
+              <Icon.ask />問這裡
+            </button>
+          )}
+          <button type="button" className="sel-ask" onMouseDown={(e) => e.preventDefault()} onClick={() => saveMark(noteFrom(selPop))}>
+            <Icon.marker />標記
           </button>
           <button
             type="button" className="sel-cp" aria-label="複製" title="複製"
@@ -668,14 +799,15 @@ export function LessonView({ id, initialStep, gen, settings, update, onAsk, onPr
           >
             <Icon.copy />
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
-      {!stageExpanded && (
+      {!stageExpanded && !demoMode && (
         <Composer
-          busy={writing} status={status} suggestions={lastSuggestions(rec)} focusOnSlash focusSignal={focusSignal}
+          busy={writing} status={status} suggestions={suggestionsFor(rec, ch)} focusOnSlash focusSignal={focusSignal}
           onPasteImage={pasteFollowImage}
           onSubmit={(q) => follow(q, cur.chapter)}
-          placeholder={quote ? '針對上面引用的內容發問…' : chs.length > 1 ? `追問第 ${cur.chapter + 1} 章第 ${cur.local + 1} 步…` : `追問第 ${cur.local + 1} 步…`}
+          placeholder={writingCourse ? '整課寫完就能追問，想現在問請先按停止' : quote ? '針對上面引用的內容發問…' : chs.length > 1 ? `追問第 ${cur.chapter + 1} 章第 ${cur.local + 1} 步…` : `追問第 ${cur.local + 1} 步…`}
           onStop={stop}
           head={(quote || followRefs.length > 0) && (
             <>
@@ -947,8 +1079,9 @@ function Board({ board }: { board?: BoardSpec }) {
 }
 
 /** The chapter title with hover actions: rename, regenerate, and (for follow-up chapters) delete. */
-function Title({ ch, onRename, onRegenerate, onDelete }: {
+function Title({ ch, onRename, onTell, onRegenerate, onDelete }: {
   ch: Chapter;
+  onTell?: () => void;
   onRename: (name: string) => void;
   onRegenerate?: () => void;
   onDelete?: () => void;
@@ -972,6 +1105,7 @@ function Title({ ch, onRename, onRegenerate, onDelete }: {
     <h2 className="chap-t" onDoubleClick={() => { setVal(ch.title); setEdit(true); }}>
       <span className="chap-tx">{ch.title}</span>
       <span className="chap-acts">
+        {onTell && <button type="button" className="ren" onClick={onTell} aria-label="換我講這一章" title="換我講"><Icon.speak /></button>}
         <button type="button" className="ren" onClick={() => { setVal(ch.title); setEdit(true); }} aria-label="重新命名這一章" title="重新命名"><Icon.pencil /></button>
         {onRegenerate && (
           <button type="button" className="ren" onClick={onRegenerate} aria-label="重新生成這一章" title="重新生成這一章"><Icon.retry /></button>
@@ -1057,39 +1191,34 @@ function ChapterMenu({ chs, step, current, onPick, course, unwritten, writingCou
   );
 }
 
-/** Progress ticks, grouped by chapter; hovering previews the step snippet. */
-function Ticks({ chs, step, go }: { chs: Chapter[]; step: number; go: (n: number) => void }) {
-  const [hover, setHover] = useState<{ it: Item; chTitle: string; x: number } | null>(null);
+/** Progress ticks of the chapter being read; hovering previews the step snippet. */
+function Ticks({ items, step, go }: { items: Item[]; step: number; go: (n: number) => void }) {
+  const [hover, setHover] = useState<{ it: Item; x: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   return (
     <div className="prog" ref={box} onMouseLeave={() => setHover(null)}>
-      {chs.map((c, n) => (
-        <span key={n} className="pg">
-          {c.items.map((it) => (
-            <button
-              key={it.i} type="button"
-              className={`${it.i < step ? 'd' : it.i === step ? 'n' : ''}${it.kind === 'text' ? ' t' : ''}`}
-              onClick={() => go(it.i)}
-              onMouseEnter={(e) => {
-                const br = box.current?.getBoundingClientRect();
-                const tr = e.currentTarget.getBoundingClientRect();
-                if (!br) return;
-                const raw = tr.left - br.left + tr.width / 2;
-                const maxRight = Math.max(0, window.innerWidth - br.left - 132);
-                const x = Math.max(120 - br.left, Math.min(maxRight, raw));
-                setHover({ it, chTitle: c.title, x });
-              }}
-              aria-label={`第 ${it.i + 1} 段`}
-            />
-          ))}
-        </span>
+      {items.map((it) => (
+        <button
+          key={it.i} type="button"
+          className={`${it.i < step ? 'd' : it.i === step ? 'n' : ''}${it.kind === 'text' ? ' t' : ''}`}
+          onClick={() => go(it.i)}
+          onMouseEnter={(e) => {
+            const br = box.current?.getBoundingClientRect();
+            const tr = e.currentTarget.getBoundingClientRect();
+            if (!br) return;
+            const raw = tr.left - br.left + tr.width / 2;
+            const maxRight = Math.max(0, window.innerWidth - br.left - 132);
+            const x = Math.max(120 - br.left, Math.min(maxRight, raw));
+            setHover({ it, x });
+          }}
+          aria-label={`第 ${it.i - items[0].i + 1} 段`}
+        />
       ))}
       {hover && (
         <div className="tick-pop" style={{ left: `${hover.x}px` }} role="tooltip">
           <div className="tp-hd">
-            <span className="tnum">第 {hover.it.i + 1} 段</span>
-            {chs.length > 1 && <span>· {hover.chTitle}</span>}
+            <span className="tnum">第 {hover.it.i - items[0].i + 1} 段</span>
           </div>
           <p>{stripRich(hover.it.text)}</p>
         </div>
@@ -1106,7 +1235,7 @@ function GenFoot({ gen, settings, update, cost, children }: {
     <>
       {settings && update
         ? <GenPicker settings={settings} update={update} showAskFirst={false} up />
-        : <span className="chip"><i />{MODEL_LABEL[gen.model]}{` · ${EFFORT_LABEL[gen.effort]}`}</span>}
+        : <span className="chip">{providerIcon(gen.backend)}{gen.backend === 'agy' ? (gen.agyModel || 'Antigravity') : gen.backend === 'codex' ? `${gen.codexModel || 'Codex'} · ${EFFORT_LABEL[gen.effort]}` : `${MODEL_LABEL[gen.model]} · ${EFFORT_LABEL[gen.effort]}`}</span>}
       {children}
       {cost && <CostTag cost={cost} />}
     </>
@@ -1147,9 +1276,9 @@ export function CostTag({ cost }: { cost: Cost }): ReactNode {
 
 const usd = (v: number) => `$${v < 1 ? v.toFixed(3) : v.toFixed(2)}`;
 
-/** The lesson's cost plus every follow-up's, or nothing when none was recorded. */
+/** Everything the lesson has cost so far, or nothing when none was recorded. */
 function costOf(r: LessonRecord): Cost | undefined {
-  const all = [r.cost, ...(r.more ?? []).map((p) => p.cost)].filter((c): c is Cost => !!c);
+  const all = costsOf(r);
   if (!all.length) return undefined;
   return all.reduce((a, c) => ({
     usd: a.usd + c.usd, input: a.input + c.input, output: a.output + c.output,
@@ -1159,7 +1288,7 @@ function costOf(r: LessonRecord): Cost | undefined {
 
 function WidgetFor({
   widget: w, steps, step, animate, handle, onDirtyChange, onFix,
-  quizState, onQuizChange, onQuizAsk, onContextMenu,
+  quizState, quizRef, onQuizChange, onQuizAsk, onContextMenu, onSelect,
 }: {
   widget: Widget;
   steps: Step[];
@@ -1169,19 +1298,29 @@ function WidgetFor({
   onDirtyChange?: (dirty: boolean) => void;
   onFix?: (message: string) => void;
   quizState?: Record<string, QuizEntry>;
+  quizRef?: QuizRef;
   onQuizChange?: (state: Record<string, QuizEntry>) => void;
-  onQuizAsk?: (questionIds: string[]) => void;
+  onQuizAsk?: (questionIds: string[], state?: Record<string, QuizEntry>) => void;
   onContextMenu?: (pos: { clientX: number; clientY: number; selection: string }) => void;
+  onSelect?: (sel: { text: string; clientX: number; clientY: number }) => void;
 }) {
   const [err, setErr] = useState('');
   const isKit = (KIT_KINDS as readonly string[]).includes(w.kind) && !!(w as unknown as Record<string, unknown>)[w.kind as KitKind];
-  const kitHtml = useMemo(() => (isKit ? kitBody(w, steps) : ''), [isKit, w, steps]);
+  const quizRefText = quizRef?.text;
+  const quizRefSource = quizRef?.source;
+  const kitHtml = useMemo(
+    () => (isKit ? kitBody(w, steps, undefined, quizRefText ? { text: quizRefText, ...(quizRefSource ? { source: quizRefSource } : {}) } : undefined) : ''),
+    [isKit, w, steps, quizRefText, quizRefSource],
+  );
+
+  /** the page of a visual Claude wrote as code */
+  const written = useMemo(() => (w.kind === 'jsx' || w.kind === 'html' ? widgetBody(w, []) : undefined), [w]);
 
   const body = (() => {
     if (w.kind === 'bubble-sort' && w.values?.length) return <BubbleSort ref={handle} values={w.values} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
     if (w.kind === 'plot' && w.plot) return <PlotWidget ref={handle} spec={w.plot} steps={steps} step={step} animate={animate} onDirtyChange={onDirtyChange} />;
-    if (w.kind === 'html' && w.html) {
-      return <HtmlWidget ref={handle} html={w.html} step={step} animate={animate} onContextMenu={onContextMenu} onError={(m) => setErr((e) => e || m)} />;
+    if (written) {
+      return <HtmlWidget ref={handle} html={written} step={step} animate={animate} onContextMenu={onContextMenu} onSelect={onSelect} onError={(m) => setErr((e) => e || m)} />;
     }
     if (isKit) {
       return (
@@ -1191,6 +1330,7 @@ function WidgetFor({
           onQuizChange={w.kind === 'quiz' ? onQuizChange : undefined}
           onQuizAsk={w.kind === 'quiz' ? onQuizAsk : undefined}
           onContextMenu={onContextMenu}
+          onSelect={onSelect}
           onError={(m) => setErr((e) => e || m)}
         />
       );

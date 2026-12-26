@@ -6,7 +6,9 @@ import type { Draft, Lesson, LessonEvent, LessonMeta, LessonRecord, Part } from 
 import { chaptersOf, itemsOf } from '@app/chapters';
 import all from '../data/lessons.json';
 
-export const inTauri = false;
+export const inDesktop = false;
+export const isMacApp = false;
+export const remoteMode = false;
 export const inferRefKind = (p: string): 'dir' | 'file' | 'image' => {
   if (/\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i.test(p)) return 'image';
   const last = p.split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -104,6 +106,10 @@ function makeApi(): Api {
     },
     async searchLessons() { return []; },
     async saveQuiz() {},
+    async reviewLessons() { return []; },
+    async saveReview() {},
+    async getSettings() { return null; },
+    async setSettings() {},
     async updateLessonMeta() {},
     async listFolders() { return []; },
     async createFolder(name) { return { id: 'f0', name, createdAt: Date.now() }; },

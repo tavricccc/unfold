@@ -34,7 +34,12 @@ const m1 = parseRich('答案是 $5$ 公尺');
 assert(m1.some((t) => t.type === 'math' && t.tex === '5'), 'single numeric math token parses');
 
 // stripRich removes formatting cleanly
-assert(stripRich('看 **$x^2$** 和 `foo`') === '看 x^2 和 foo', 'stripRich flattens bold, math and code');
+assert(stripRich('看 **$x^2$** 和 *backlash* 與 `foo`') === '看 x^2 和 backlash 與 foo', 'stripRich flattens bold, italic, math and code');
+
+// Italic parsing and multiplication safety
+const it1 = parseRich('常見搭配 *put on hold*，而 2 * 3 * 4 不應變斜體。');
+assert(it1.some((t) => t.type === 'italic' && t.children[0]?.type === 'text' && t.children[0].text === 'put on hold'), 'parses single-asterisk italic');
+assert(it1.filter((t) => t.type === 'italic').length === 1, 'does not turn spaced multiplication into italic');
 
 // extractMathMap extracts MathML and skips code lines
 const map = extractMathMap({

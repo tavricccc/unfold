@@ -27,6 +27,8 @@ export interface Step {
    * chapter always opens one (chapters saved before scenes existed keep theirs in Lesson.widget).
    */
   scene?: Widget;
+  /** re-opens an earlier scene of this chapter (0-based scene index) without repeating its visual */
+  reuseScene?: number;
   /** what to look at or try now, shown above the visual until a later step changes it */
   task?: string;
   /** words beside the visual for this step; kept on later steps of the scene until one gives its own */
@@ -117,20 +119,51 @@ export interface CodeSpec {
     note?: string;
   }[];
 }
-/** Interactive formative check: single or multiple-choice questions with instant feedback and explanations. */
+/**
+ * How a question is answered: choice picks options, blank fills the ___ gaps in the prompt, short
+ * types a free answer, match pairs each left item with its right item.
+ */
+export const QUESTION_TYPES = ['choice', 'blank', 'short', 'match'] as const;
+export type QuestionType = typeof QUESTION_TYPES[number];
+export interface QuizQuestion {
+  id: string;
+  /** missing on questions saved before other types existed: choice */
+  type?: QuestionType;
+  prompt: string;
+  /** choice: the options */
+  options?: string[];
+  /** choice: 0-based indices of correct option(s) */
+  answer?: number[];
+  /** blank: accepted answers for each ___ in the prompt, in order */
+  blanks?: string[][];
+  /** short: accepted answers; none means Claude grades what the learner wrote */
+  accept?: string[];
+  /** blank and short: how far a numeric answer may be from an accepted one */
+  tolerance?: number;
+  /** match: the pairs, each left item shown with the right items shuffled */
+  pairs?: { left: string; right: string }[];
+  explanation: string;
+  hint?: string;
+}
+/** Interactive formative check: questions of any type with instant feedback and explanations. */
 export interface QuizSpec {
   title?: string;
-  questions: {
-    id: string;
-    prompt: string;
-    options: string[];
-    /** 0-based indices of correct option(s) */
-    answer: number[];
-    explanation: string;
-    hint?: string;
-  }[];
+  questions: QuizQuestion[];
+  /** set by the review, never written by Claude: each question is answered once, with nothing after it */
+  once?: boolean;
 }
-export const KIT_KINDS = ['chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz'] as const;
+/**
+ * A picture Claude draws as one SVG, built up over the scene's steps: `data-step="2"` appears at the
+ * scene's step 2 and stays, `data-step="2-3"` shows only from 2 to 3. Its look comes from the kit's
+ * classes (card, soft, line, term, note, …), so every sketch matches the app and its theme.
+ */
+export interface SketchSpec {
+  title?: string;
+  /** what the picture shows and the image or metaphor it uses, for later answers and screen readers */
+  alt: string;
+  svg: string;
+}
+export const KIT_KINDS = ['sketch', 'chart', 'diagram', 'architecture', 'timeline', 'compare', 'points', 'passage', 'code', 'quiz'] as const;
 export type KitKind = typeof KIT_KINDS[number];
 
 export type Expr = string | number;
@@ -166,10 +199,15 @@ export interface PlotSpec {
 }
 
 export interface Widget {
-  kind: 'bubble-sort' | 'plot' | 'html' | KitKind;
+  kind: 'bubble-sort' | 'plot' | 'jsx' | 'html' | KitKind;
   values?: number[];
   plot?: PlotSpec;
+  /** a visual Claude wrote from the kit's parts: its source, and the source compiled (sidecar/jsx.ts) for the frame to run */
+  jsx?: string;
+  js?: string;
+  /** lessons saved before jsx visuals existed: a hand-written page */
   html?: string;
+  sketch?: SketchSpec;
   chart?: ChartSpec;
   diagram?: DiagramSpec;
   architecture?: ArchitectureSpec;
@@ -205,6 +243,9 @@ export interface Cost {
   output: number;
   cacheRead: number;
   cacheWrite: number;
+  /** the session it ran in and that session's running total after it, which the next answer starts from */
+  session?: string;
+  total?: number;
 }
 
 /**
@@ -214,6 +255,54 @@ export interface Cost {
  * - text:    a reply in words only; the visual stays as it is
  */
 export type Mode = 'chapter' | 'extend' | 'text';
+
+/** One question asked in a side note, and Claude's short answer. */
+export interface NoteTurn {
+  q: string;
+  a: string;
+  sketch?: SketchSpec;
+  sources?: string[];
+  model?: string;
+  cost?: Cost;
+  at: number;
+}
+/**
+ * Words the learner marked in a lesson. With no `talk` it is only a mark; otherwise the questions
+ * asked about those words, answered beside them so the chapter itself is not interrupted.
+ */
+export interface Note {
+  id: string;
+  /** the part whose text was marked (0 = the lesson, then each follow-up) */
+  part: number;
+  /** which of that part's items (steps or reply), counted from 0 */
+  k: number;
+  quote: string;
+  /** where the quote sits in the item's shown text; left out for words marked in the visual */
+  start?: number;
+  end?: number;
+  at: number;
+  talk?: NoteTurn[];
+}
+
+/** A chapter told back in the learner's own words, and how Claude drew what they said. */
+export interface Retell {
+  id: string;
+  /** the part that opened the chapter (0 = the lesson) */
+  part: number;
+  said: string;
+  /** what was right, what to fix and why */
+  text: string;
+  /** the learner's model as they told it, then the corrected one when something had to change */
+  sketches: SketchSpec[];
+  suggestions?: string[];
+  /** kept among the learner's mental models on the home screen */
+  kept?: boolean;
+  model?: string;
+  cost?: Cost;
+  at: number;
+}
+/** A kept retelling as the home screen lists it. */
+export interface MentalModel { lesson: string; retell: string; title: string; at: number; sketch: SketchSpec }
 
 /** A follow-up answered inside a lesson. */
 export interface Part {
@@ -260,26 +349,40 @@ export interface LearnerProfile {
 
 /** Saved attempt for one quiz question. */
 export interface QuizEntry {
-  picked: number[];
+  /** choice: the picked option indices */
+  picked?: number[];
+  /** blank: one answer per gap; short: the one answer */
+  typed?: string[];
+  /** match: for each pair in order, the index of the pair whose right item the learner chose (-1: none) */
+  matched?: number[];
   checked: boolean;
+  /** right on the last check; a short answer sent to Claude to grade stays false */
   ok: boolean;
+  /** short without accepted answers: sent to Claude to grade */
+  graded?: boolean;
+  /** when it was last checked (ms) */
+  at?: number;
+  /** how many times it was checked */
+  tries?: number;
 }
 /** Saved quiz attempts per scene key (`chapter-version`), keyed by question id. */
 export type QuizState = Record<string, Record<string, QuizEntry>>;
 
-/** Where a missed quiz question stands in spaced review (see review.ts). */
+/** How the last review of one question went (see review.ts). */
 export interface ReviewEntry {
-  /** 0 = due today; each right answer moves it up a box and further out */
+  /** Progress in the missed-question deck, independent of the regular interval. */
+  missedBox?: number;
+  /** when it was last reviewed (ms) */
+  at: number;
+  /** how many times in a row it was remembered: the interval it is waiting out */
   box: number;
-  /** when it comes back (ms) */
-  due: number;
-  /** times reviewed */
-  seen: number;
-  /** times answered wrong, the miss in the lesson included */
-  lapses: number;
-  /** last answered (ms) */
-  last?: number;
+  /** remembered on the last review */
+  ok: boolean;
+  /** how many times it was reviewed */
+  count: number;
 }
+/** Reviews filed like QuizState: per scene key, by question id. */
+export type ReviewState = Record<string, Record<string, ReviewEntry>>;
 
 /** A user-created folder for organizing lessons in the sidebar. */
 export interface Folder {
@@ -317,9 +420,10 @@ export interface Course {
 /**
  * What Claude streams before it finishes: enough to show the reply as it is written. A chapter's
  * first `ready` steps are whole and checked, scenes included, and can be played while the rest is
- * still written; the steps after them carry only their text so far.
+ * still written; the steps after them carry only their text so far. While nothing is playable yet
+ * and a sketch SVG is still streaming, `sketching` holds its well-formed preview so far.
  */
-export type Draft = Partial<Lesson> & { mode?: Mode | 'ask' | 'course'; text?: string; ready?: number };
+export type Draft = Partial<Lesson> & { mode?: Mode | 'ask' | 'course' | 'retell'; text?: string; ready?: number; sketching?: string };
 
 /** A follow-up still being written, or one that failed. */
 export interface Pending {
@@ -339,6 +443,10 @@ export interface Pending {
   course?: boolean;
   /** when regenerating an existing part: 0 for lesson, >= 1 for more[replacePart - 1] */
   replacePart?: number;
+  /** a question asked in this side note: it is answered there, not in the chapter */
+  note?: string;
+  /** the part of the chapter being told back; `question` holds what the learner said */
+  retell?: number;
 }
 
 /** A lesson as stored on disk by the backend. */
@@ -358,8 +466,10 @@ export interface LessonRecord {
   pending?: Pending;
   /** the learner's own chapter titles, by chapter index */
   names?: Record<string, string>;
-  /** the Claude Code session the lesson was written in; follow-ups resume it */
+  /** the session the lesson was written in; follow-ups resume it */
   session?: string;
+  /** which CLI backend created this lesson ('claude' by default) */
+  backend?: 'claude' | 'agy' | 'codex';
   /** whether the learner toggled askFirst when starting this lesson */
   askFirst?: boolean;
   /** the questions Claude asked before teaching */
@@ -374,8 +484,10 @@ export interface LessonRecord {
   profile?: LearnerProfile;
   /** persisted quiz answers per scene key (`chapter-version`) */
   quiz?: QuizState;
-  /** spaced review of missed quiz questions, keyed `${sceneKey}/${questionId}` */
-  review?: Record<string, ReviewEntry>;
+  /** when each answered question was last reviewed, filed like `quiz` */
+  review?: ReviewState;
+  notes?: Note[];
+  retells?: Retell[];
   /** user folder id for sidebar organization */
   folderId?: string;
   /** pinned to top of sidebar */
@@ -395,6 +507,8 @@ export interface LessonMeta {
   customTitle?: string;
   subject?: Subject;
   total?: number;
+  /** a course: how many of its planned chapters are written */
+  course?: { written: number; planned: number };
   /** how many reference folders/files it reads from */
   refs?: number;
   folderId?: string;

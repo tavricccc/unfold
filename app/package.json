@@ -7,31 +7,49 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "dev:demo": "vite --mode demo",
+    "build:demo": "tsc --noEmit && vite build --mode demo --base ./ --outDir dist-demo",
+    "build:contest": "bun run typecheck && vite build --mode contest && node tools/desktop.mjs --contest && electron-builder --publish never -c.extraMetadata.version=0.2.0",
     "typecheck": "tsc --noEmit",
-    "tauri": "tauri",
-    "check": "bun tests/expr.check.ts && bun tests/partial.check.ts && bun tests/kit.check.ts && bun tests/refs.check.ts && bun tests/scenes.check.ts && bun tests/rich.check.ts && bun tests/review.check.ts && bun tests/samples.check.ts",
-    "build:agent": "bun build --compile --minify --target=bun-windows-x64 sidecar/agent.ts --outfile src-tauri/binaries/unfold-agent-x86_64-pc-windows-msvc.exe"
+    "check": "bun tests/all.ts",
+    "build:agent": "node tools/desktop.mjs --agent",
+    "desktop": "bun run build:desktop && node tools/launch.mjs",
+    "build:desktop": "bun run build && node tools/desktop.mjs",
+    "pack": "bun run build:desktop && electron-builder --dir --publish never",
+    "dist": "bun run build:desktop && electron-builder --publish never",
+    "test:desktop": "bun test tests/store.test.ts tests/remote.test.ts && node --test tests/agent.test.ts",
+    "smoke:packaged": "node tools/launch.mjs --smoke --asar",
+    "smoke": "bun run build:desktop && node tools/launch.mjs --smoke"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
-    "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-dialog": "^2",
-    "@tauri-apps/plugin-process": "^2.4.0",
-    "@tauri-apps/plugin-updater": "^2.14.1",
-    "katex": "^0.19.1",
-    "mafs": "^0.21.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.6",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
+    "@types/busboy": "^1.5.5",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
+    "busboy": "^1.6.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "katex": "^0.19.1",
+    "mafs": "^0.21.0",
+    "preact": "^11.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sucrase": "^3.35.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
-  }
+    "vite": "^8.3.8",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "main": "out/main.cjs",
+  "description": "Unfold 互動家教",
+  "author": "tavricccc",
+  "productName": "Unfold"
 }

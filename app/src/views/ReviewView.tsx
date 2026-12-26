@@ -1,246 +1,157 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import { Icon, rich } from '../icons';
-import type { LessonMeta, ReviewEntry } from '../lesson';
-import { MASTERED, cardsOf, dueCards, grade, isRight, summarize, whenLabel, type Card } from '../review';
+import { Icon, subjectIcon } from '../icons';
+import { kitBody } from '../kit/doc';
+import type { QuizEntry } from '../lesson';
+import { dueItems, missedDeck, INTERVALS, MISSED_DAYS, MASTERED, reviewed, SITTING, type ReviewItem } from '../review';
+import { rich } from '../rich';
+import { HtmlWidget } from '../widgets/HtmlWidget';
 
-/** Every lesson's review cards; lessons that fail to load are left out. */
-export async function loadDeck(lessons: LessonMeta[]): Promise<Card[]> {
-  const ready = lessons.filter((l) => l.status === 'ready' || l.status === 'asking' || l.status === 'error');
-  const recs = await Promise.all(ready.map((l) => api.getLesson(l.id).catch(() => null)));
-  return recs.flatMap((r) => (r ? cardsOf(r) : []));
-}
-
-/**
- * How many questions are due today, kept fresh as lessons come and go and whenever the learner
- * moves to another screen (`viewKey`), since a quiz just taken or a review just done changes it.
- */
-export function useDueCount(lessons: LessonMeta[], viewKey: string): number {
-  const [n, setN] = useState(0);
-  // Only the list of lessons matters here, not their progress.
-  const sig = lessons.map((l) => `${l.id}:${l.status}`).join(',');
-  const latest = useRef(lessons);
-  latest.current = lessons;
-  useEffect(() => {
-    let dead = false;
-    loadDeck(latest.current).then((cards) => { if (!dead) setN(dueCards(cards, Date.now()).length); }, () => {});
-    return () => { dead = true; };
-  }, [sig, viewKey]);
-  return n;
-}
-
-type Phase = 'pick' | 'checked';
+/** One question to answer now; `again` when it was missed earlier in this sitting. */
+interface Turn { item: ReviewItem; again?: boolean }
 
 /**
- * Today's review: each due question once more, with the explanation right after it is checked.
- * A miss goes back to the end of today's queue, so the session ends with every question answered right once.
+ * A sitting of spaced review: the due questions one at a time, each drawn as it was in its lesson.
+ * A missed one comes back at the end until it is right, with the first answer setting the regular schedule.
+ * The missed deck records each retry so a pending mistake survives leaving the session.
  */
-export function ReviewView({ lessons, onOpen, onHome, onNotify }: {
-  lessons: LessonMeta[];
+export function ReviewView({ onOpen, onHome, onNotify, missedOnly = false }: {
+  missedOnly?: boolean;
   onOpen: (id: string, step: number) => void;
   onHome: () => void;
   onNotify: (text: string, tone?: 'info' | 'ok' | 'err') => void;
 }) {
-  const [cards, setCards] = useState<Card[] | null>(null);
-  const [queue, setQueue] = useState<Card[]>([]);
-  const [picked, setPicked] = useState<number[]>([]);
-  const [phase, setPhase] = useState<Phase>('pick');
-  const [stats, setStats] = useState({ right: 0, wrong: 0, total: 0 });
-  /** one per question shown, so each new question animates in once */
-  const [turn, setTurn] = useState(0);
-  const boxRef = useRef<HTMLDivElement>(null);
+  const [turns, setTurns] = useState<Turn[] | null>(null);
+  const [summary, setSummary] = useState('');
+  const [left, setLeft] = useState(0);
+  const [pos, setPos] = useState(0);
+  const [result, setResult] = useState<{ ok: boolean; days?: number; mastered?: boolean } | null>(null);
+  const [firsts, setFirsts] = useState<{ item: ReviewItem; ok: boolean }[]>([]);
+  const [error, setError] = useState('');
+  /** the turn already recorded: the frame may report its state more than once */
+  const recorded = useRef(-1);
+  const nextBtn = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    let dead = false;
-    // Loaded once per visit: review keeps its own queue while it runs.
-    loadDeck(lessons).then((all) => {
-      if (dead) return;
-      const due = dueCards(all, Date.now());
-      setCards(all);
-      setQueue(due);
-      setStats({ right: 0, wrong: 0, total: due.length });
-    }, (e) => { if (!dead) { setCards([]); onNotify(`讀不到複習題：${e}`, 'err'); } });
-    return () => { dead = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const card = queue[0];
-  const q = card?.question;
-  const multi = (q?.answer.length ?? 0) > 1;
-  const right = q ? isRight(q, picked) : false;
-
-  const toggle = useCallback((k: number) => {
-    if (phase !== 'pick' || !q) return;
-    setPicked((p) => (multi ? (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]) : (p[0] === k ? [] : [k])));
-  }, [phase, q, multi]);
-
-  const check = useCallback(() => {
-    if (!card || !q || !picked.length || phase !== 'pick') return;
-    const ok = isRight(q, picked);
-    const entry = grade(card.entry, ok, Date.now());
-    api.saveReview(card.lessonId, card.key, entry).catch((e) => onNotify(`沒辦法存複習紀錄：${e}`, 'err'));
-    // Keep the new state so a second try today starts from it.
-    const updated = { ...card, entry };
-    setCards((all) => all?.map((c) => (c.key === card.key && c.lessonId === card.lessonId ? updated : c)) ?? all);
-    setQueue((qs) => [updated, ...qs.slice(1)]);
-    setStats((s) => (ok ? { ...s, right: s.right + 1 } : { ...s, wrong: s.wrong + 1 }));
-    setPhase('checked');
-  }, [card, q, picked, phase, onNotify]);
-
-  const next = useCallback(() => {
-    if (phase !== 'checked' || !card) return;
-    const ok = right;
-    setQueue((qs) => (ok ? qs.slice(1) : [...qs.slice(1), qs[0]]));
-    setPicked([]);
-    setPhase('pick');
-    setTurn((n) => n + 1);
-    requestAnimationFrame(() => boxRef.current?.focus());
-  }, [phase, card, right]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target instanceof Element ? e.target : document.body;
-      if (t.closest('textarea, input, select, [contenteditable]')) return;
-      if (e.key === 'Enter') {
-        // Enter checks or moves on, even right after clicking an option; other buttons keep it.
-        if (t.closest('button') && !t.closest('.rv-opt')) return;
-        e.preventDefault();
-        if (phase === 'pick') check(); else next();
-        return;
+  const start = useCallback(() => {
+    setTurns(null); setError('');
+    api.reviewLessons().then((records) => {
+      const now = Date.now();
+      const deck = missedOnly ? missedDeck(records, now) : undefined;
+      const due = deck?.due ?? dueItems(records, now);
+      if (deck) {
+        const next = deck.next ? ' · 下次複習 ' + new Date(deck.next).toLocaleDateString('zh-TW') : '';
+        setSummary(`學習中 ${deck.learning} 題 · 已記牢 ${deck.mastered} 題${next}`);
       }
-      const n = Number(e.key);
-      if (phase === 'pick' && q && Number.isInteger(n) && n >= 1 && n <= q.options.length) {
-        e.preventDefault();
-        toggle(n - 1);
-      }
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [phase, q, check, next, toggle]);
+      recorded.current = -1;
+      setPos(0); setResult(null); setFirsts([]);
+      setLeft(Math.max(0, due.length - SITTING));
+      setTurns(due.slice(0, SITTING).map((item) => ({ item })));
+    }, (e) => setError(String(e)));
+  }, [missedOnly]);
+  useEffect(start, [start]);
 
-  const sum = useMemo(() => (cards ? summarize(cards, Date.now()) : null), [cards]);
+  const turn = turns?.[pos];
 
-  let body;
-  if (!cards) {
-    body = <div className="rv-empty"><div className="skel"><i /><i style={{ width: '60%' }} /></div></div>;
-  } else if (card && q) {
-    const done = stats.right;
-    body = (
-      <div className="qcol rv" key={turn}>
-        <div className="rv-top">
-          <button type="button" className="rv-src" onClick={() => onOpen(card.lessonId, card.item)} title="回到這堂課的這個測驗">
-            <Icon.book />{card.lessonTitle}<Icon.out />
-          </button>
-          <span className="qcount tnum">{Math.min(done + 1, stats.total)} / {stats.total}</span>
+  const onAnswer = (state: Record<string, QuizEntry>) => {
+    const e = turn && state[turn.item.question.id];
+    if (!turn || !e?.checked || recorded.current === pos) return;
+    recorded.current = pos;
+    const { item, again } = turn;
+    if (!e.ok) setTurns((ts) => ts && [...ts, { item: { ...item, count: item.count + 1 }, again: true }]);
+    if (again && !missedOnly) { setResult({ ok: e.ok }); return; }
+    const entry = reviewed(again ? { ...item, box: 0, missedBox: 0 } : item, e.ok, Date.now());
+    const days = missedOnly ? MISSED_DAYS[entry.missedBox ?? 0] : INTERVALS[entry.box];
+    setResult({ ok: e.ok, days, mastered: missedOnly && entry.missedBox === MASTERED });
+    if (!again) setFirsts((l) => [...l, { item, ok: e.ok }]);
+    api.saveReview(item.lessonId, item.sceneKey, item.question.id, entry)
+      .catch((err) => onNotify(`這題的複習結果沒有存起來：${err}`, 'err'));
+  };
+
+  const next = () => { setResult(null); setPos((p) => p + 1); };
+
+  // The answer was given inside the frame; bring the keyboard back so Enter goes on.
+  useEffect(() => { if (result) nextBtn.current?.focus(); }, [result]);
+
+  if (error) {
+    return (
+      <Shell missedOnly={missedOnly}>
+        <div className="empty">
+          <p>讀不到要複習的題目：{error}</p>
+          <button type="button" className="btn" onClick={start}><Icon.retry />再試一次</button>
         </div>
-        <div className="bar2 rv-bar" aria-hidden="true"><i style={{ width: `${stats.total ? (done / stats.total) * 100 : 0}%` }} /></div>
-        <div className="qq rv-q" ref={boxRef} tabIndex={-1} role="group" aria-labelledby="rv-prompt">
-          <p id="rv-prompt" className="rv-prompt">{rich(q.prompt)}{multi && <span className="qm">可複選</span>}</p>
-          <div className="rv-opts">
-            {q.options.map((o, k) => {
-              const on = picked.includes(k);
-              const isAns = q.answer.includes(k);
-              const cls = phase === 'checked' ? (isAns ? ' good' : on ? ' bad' : ' dim') : on ? ' on' : '';
-              return (
-                <button
-                  key={k} type="button" className={`rv-opt${cls}`} aria-pressed={on} disabled={phase === 'checked'}
-                  onClick={() => toggle(k)}
-                >
-                  <span className="rv-k tnum">{k + 1}</span>
-                  <span className="rv-o">{rich(o)}</span>
-                  {phase === 'checked' && isAns && <Icon.check />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {phase === 'pick' && q.hint && card.entry && card.entry.lapses > 1 && (
-          <p className="rv-hint"><b>提示</b>{rich(q.hint)}</p>
-        )}
-        {phase === 'checked' && (
-          <div className={`rv-fb ${right ? 'good' : 'bad'}`} role="status">
-            <b>{right ? '答對了' : '還差一點'}</b>
-            <span>{right ? nextLine(card.entry) : '等一下會再考一次這題。'}</span>
-            {q.explanation && <p>{rich(q.explanation)}</p>}
-          </div>
-        )}
-        <div className="qgo">
-          {phase === 'pick' ? (
-            <button type="button" className="primary" disabled={!picked.length} onClick={check}>檢查<kbd>Enter</kbd></button>
-          ) : (
-            <button type="button" className="primary" onClick={next}>{queue.length > 1 || !right ? '下一題' : '完成'}<kbd>Enter</kbd></button>
-          )}
-          <span className="qcount">數字鍵選答案</span>
-        </div>
-      </div>
+      </Shell>
     );
-  } else {
-    const hadSession = stats.total > 0;
-    body = (
-      <div className="qcol rv-end">
-        <div className="done-ic rv-ic">{hadSession ? <Icon.check /> : <Icon.book />}</div>
-        {hadSession ? (
-          <>
-            <h2>今天的複習完成了</h2>
-            <p className="qlead">
-              {stats.total} 題全部答對過一次{stats.wrong ? `，途中錯了 ${stats.wrong} 次` : '，一次都沒錯'}。
-              {sum?.next ? `下一次是${whenLabel(sum.next, Date.now())}，${sum.nextCount} 題。` : ''}
-            </p>
-          </>
-        ) : cards.length ? (
-          <>
-            <h2>今天沒有要複習的題目</h2>
-            <p className="qlead">
-              {sum?.next ? `下一次是${whenLabel(sum.next, Date.now())}，${sum.nextCount} 題。` : ''}
-              目前有 {sum?.learning ?? 0} 題在複習中，{sum?.mastered ?? 0} 題已經記牢。
-            </p>
-          </>
-        ) : (
-          <>
-            <h2>還沒有錯題</h2>
-            <p className="qlead">
-              上課時隨堂測驗答錯的題目會來到這裡，照遺忘曲線在隔天、三天、一週後再考你一次，答對就越隔越久，直到記牢為止。
-            </p>
-          </>
-        )}
-        <div className="qgo">
-          <button type="button" className="primary" onClick={onHome}>
-            {cards.length ? '回去學新的' : '去上一堂課'}<Icon.right />
-          </button>
+  }
+  if (!turns) return <Shell missedOnly={missedOnly} />;
+
+  if (!turn) {
+    const missed = firsts.filter((f) => !f.ok).map((f) => f.item);
+    return (
+      <Shell missedOnly={missedOnly}>
+        <div className="rv-end">
+          <h2>{firsts.length ? `第一次就答對 ${firsts.length - missed.length} / ${firsts.length} 題` : turns.length ? '這次的題目都略過了' : '現在沒有要複習的題目'}</h2>
+          {!turns.length && summary && <p className="rv-note">{summary}</p>}
+          {!turns.length && <p className="rv-note">{missedOnly ? '答錯的題目會立刻加入，連續答對六次後移出。' : '做過測驗的題目，會在你快忘記的時候出現在這裡。'}</p>}
+          {missed.length > 0 && (
+            <div className="rv-missed">
+              <h3>{missedOnly ? '這次答錯的題目' : '明天會再考這幾題'}</h3>
+              {missed.map((m) => (
+                <button key={`${m.lessonId} ${m.sceneKey} ${m.question.id}`} type="button" onClick={() => onOpen(m.lessonId, m.step)}>
+                  {subjectIcon(m.subject)}
+                  <span><b>{rich(m.question.prompt)}</b><span>{m.lessonTitle}</span></span>
+                  <Icon.right />
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="rv-act">
+            {left > 0 && <button type="button" className="primary" onClick={start}>再複習 {Math.min(left, SITTING)} 題<Icon.right /></button>}
+            <button type="button" className={left > 0 ? 'btn' : 'primary'} onClick={onHome}>回首頁</button>
+          </div>
         </div>
-        {cards.length > 0 && sum && <Boxes cards={cards} />}
-      </div>
+      </Shell>
     );
   }
 
   return (
+    <Shell missedOnly={missedOnly} count={`${pos + 1} / ${turns.length}`}>
+      <div className="rv">
+        <Question key={pos} item={turn.item} onAnswer={onAnswer} />
+        <div className="rv-foot">
+          <button type="button" className="rv-from" onClick={() => onOpen(turn.item.lessonId, turn.item.step)} title="打開這一課">
+            {subjectIcon(turn.item.subject)}<span>{turn.item.lessonTitle}</span>
+          </button>
+          <span className="rv-when" role="status">
+            {result && (!result.ok ? '等一下再考一次' : result.mastered ? '已記牢' : result.days ? `${result.days} 天後再考` : '這次記住了')}
+          </span>
+          {result
+            ? <button ref={nextBtn} type="button" className="primary" onClick={next}>{pos + 1 < turns.length ? '下一題' : '完成'}<Icon.right /></button>
+            : <button type="button" className="btn" onClick={next}>略過</button>}
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+function Shell({ count, children, missedOnly }: { missedOnly: boolean; count?: string; children?: React.ReactNode }) {
+  return (
     <main className="panel plain view-in">
-      <header className="bar"><div className="crumb"><b>複習</b></div></header>
-      <section className="qbody">{body}</section>
+      <header className="bar">
+        <div className="crumb"><b>{missedOnly ? '錯題複習' : '複習'}</b></div>
+        <span className="sp" />
+        {count && <span className="count tnum">{count}</span>}
+      </header>
+      {children}
     </main>
   );
 }
 
-function nextLine(entry?: ReviewEntry): string {
-  if (!entry || entry.box >= MASTERED) return '這題已經記牢了，不會再出現。';
-  return `${whenLabel(entry.due, Date.now())}再考一次。`;
-}
-
-/** How many questions sit in each box: today, then further and further out, then learned. */
-function Boxes({ cards }: { cards: Card[] }) {
-  const labels = ['今天', '1 天', '3 天', '1 週', '2 週', '5 週', '記牢'];
-  const counts = labels.map((_, b) => cards.filter((c) => Math.min(c.entry?.box ?? 0, labels.length - 1) === b).length);
-  const max = Math.max(1, ...counts);
-  return (
-    <div className="rv-boxes" aria-label="各階段的題數">
-      {labels.map((l, b) => (
-        <div key={l} className="rv-box">
-          <span className="rv-col"><i style={{ height: `${(counts[b] / max) * 100}%` }} /></span>
-          <b className="tnum">{counts[b]}</b>
-          <span>{l}</span>
-        </div>
-      ))}
-    </div>
+/** The question alone, in the quiz it came from. */
+function Question({ item, onAnswer }: { item: ReviewItem; onAnswer: (state: Record<string, QuizEntry>) => void }) {
+  const { question, passage } = item;
+  const html = useMemo(
+    () => kitBody({ kind: 'quiz', quiz: { questions: [question], once: true } }, [{ text: '', focus: [question.id] }], undefined, passage),
+    [question, passage],
   );
+  return <div className="wbox"><HtmlWidget html={html} kit step={0} animate={false} onQuizChange={onAnswer} /></div>;
 }

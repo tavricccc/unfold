@@ -1,108 +1,80 @@
-// Spaced review: which quiz questions join the deck, how answers move them, what is due.
-import type { LessonRecord } from '../src/lesson.ts';
-import { INTERVAL_DAYS, MASTERED, cardsOf, dueCards, grade, isRight, missedNow, reviewKey, summarize, whenLabel } from '../src/review.ts';
+// Spaced review: which questions come due, when, and what answering them does to the schedule.
+import { lessonProgress } from '../sidecar/progress.ts';
+import type { LessonRecord, QuizEntry, ReviewEntry } from '../src/lesson.ts';
+import { dueAt, dueItems, missedDeck, INTERVALS, reviewed, standing } from '../src/review.ts';
 
 let bad = 0;
-const assert = (cond: boolean, msg: string) => {
-  if (!cond) {
-    bad++;
-    console.log('FAIL:', msg);
-  }
+const eq = (what: string, got: unknown, want: unknown) => {
+  if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL', what, '\n  got ', JSON.stringify(got), '\n  want', JSON.stringify(want)); }
 };
-const DAY = 24 * 3600e3;
-const now = new Date(2027, 0, 10, 9, 0).getTime();
 
-const quiz = (ids: string[]) => ({
-  kind: 'quiz' as const,
+const at = (day: number, hour = 12) => new Date(2026, 5, day, hour).getTime();
+const entry = (p: Partial<QuizEntry>): QuizEntry => ({ checked: true, ok: true, at: at(1), tries: 1, ...p });
+const rev = (p: Partial<ReviewEntry>): ReviewEntry => ({ at: at(5), box: 2, ok: true, count: 1, ...p });
+
+// where an answer in the lesson puts a question
+eq('right at once', standing(entry({}), undefined, 0)?.box, 1);
+eq('right after retries', standing(entry({ tries: 3 }), undefined, 0)?.box, 0);
+eq('wrong', standing(entry({ ok: false }), undefined, 0)?.box, 0);
+eq('never checked', standing(entry({ checked: false, tries: undefined }), undefined, 0), undefined);
+eq('reset to try again', standing(entry({ checked: false, ok: false }), undefined, 0)?.box, 0);
+eq('saved before times were', standing(entry({ at: undefined }), undefined, at(2))?.at, at(2));
+// and how it combines with reviews
+eq('a later review wins', standing(entry({ ok: false }), rev({}), 0), { at: at(5), box: 2 });
+eq('missed later in the lesson', standing(entry({ ok: false, at: at(9) }), rev({}), 0), { at: at(9), box: 0 });
+eq('right later in the lesson', standing(entry({ at: at(9) }), rev({}), 0), { at: at(9), box: 2 });
+eq('reset later in the lesson', standing(entry({ checked: false, ok: false, at: at(9) }), rev({}), 0), { at: at(5), box: 2 });
+
+// due from the start of the day, whatever the hour it was answered
+eq('due at midnight', dueAt({ at: at(1, 23), box: 0 }), at(2, 0));
+eq('due after three days', dueAt({ at: at(1, 1), box: 1 }), at(4, 0));
+
+// remembering moves up and stops at the longest interval; forgetting starts over
+eq('remembered', reviewed({ box: 1, count: 0 }, true, 7), { at: 7, box: 2, ok: true, count: 1 });
+eq('forgotten', reviewed({ box: 4, count: 3 }, false, 7), { at: 7, box: 0, ok: false, count: 4 });
+eq('longest', reviewed({ box: INTERVALS.length - 1, count: 9 }, true, 7).box, INTERVALS.length - 1);
+
+const q = (id: string, more: object = {}) => ({ id, prompt: `${id}?`, options: ['A', 'B'], answer: [0], explanation: '', ...more });
+const rec = {
+  id: 'L1', question: '教我', status: 'ready', createdAt: at(1), step: 0,
+  lesson: { title: '課', subject: 'math', crumbs: [], suggestions: [], steps: [
+    { text: 'a', scene: { kind: 'passage', passage: { text: '讀[[x|這段]]', source: '出處' } } },
+    { text: 'b', scene: { kind: 'quiz', quiz: { questions: [q('q1'), q('q2'), q('open', { type: 'short', options: undefined }), q('new')] } }, focus: ['q1'] },
+    { text: 'c', focus: ['q2'] },
+    { text: 'd', reuseScene: 1 },
+  ] },
   quiz: {
-    questions: ids.map((id) => ({
-      id, prompt: `題目 ${id}`, options: ['甲', '乙', '丙'], answer: id === 'multi' ? [0, 2] : [1], explanation: '因為如此',
-    })),
+    '0-1': { q1: entry({}), q2: entry({ ok: false }), open: entry({ checked: false, graded: true }) },
+    '0-2': { q1: entry({ at: at(2) }) },
   },
-});
+} as unknown as LessonRecord;
 
-// A lesson whose second scene is a quiz, after a plain chart scene.
-const rec: LessonRecord = {
-  id: 'L1', question: '考考我', status: 'ready', createdAt: 0, step: 0,
-  lesson: {
-    title: '導數', subject: 'math',
-    steps: [
-      { text: '先看圖', scene: { kind: 'points', points: { items: [{ id: 'a', title: 'A', text: 'a' }] } } as never },
-      { text: '再看一次' },
-      { text: '來考試', scene: quiz(['q1', 'q2', 'multi', 'fresh']) as never },
-      { text: '第二題' },
-    ],
-  } as never,
-  quiz: {
-    '0-1': {
-      q1: { picked: [0], checked: true, ok: false },
-      q2: { picked: [1], checked: true, ok: true },
-      multi: { picked: [0], checked: false, ok: false },
-    },
-  },
-};
+const seen = (r: LessonRecord, now: number) => dueItems([r], now).map((i) => `${i.sceneKey} ${i.question.id} @${i.step}`);
+eq('nothing the same day', seen(rec, at(1, 23)), []);
+eq('the missed one next day', seen(rec, at(2, 1)), ['0-1 q2 @2']);
+eq('a repeated scene counts once, from its latest answer', seen(rec, at(5, 1)), ['0-1 q2 @2', '0-2 q1 @3']);
+eq('its passage', dueItems([rec], at(2))[0].passage, { text: '讀這段', source: '出處' });
+const after = { ...rec, review: { '0-1': { q2: rev({ at: at(2), box: 1 }) } } } as LessonRecord;
+eq('reviewed: gone until due', seen(after, at(4)), []);
+eq('reviewed: back when due', seen(after, at(5, 1)), ['0-2 q1 @3', '0-1 q2 @2']);
+eq('reviews counted', dueItems([after], at(5)).find((i) => i.question.id === 'q2')?.count, 1);
 
-const cards = cardsOf(rec);
-assert(cards.length === 1, `only the missed question joins the deck (got ${cards.map((c) => c.key).join(',')})`);
-assert(cards[0]?.key === reviewKey('0-1', 'q1'), 'card key is sceneKey/questionId');
-assert(cards[0]?.item === 2, `card opens the quiz's first item (got ${cards[0]?.item})`);
-assert(cards[0]?.lessonTitle === '導數', 'card carries the lesson title');
-assert(dueCards(cards, now).length === 1, 'a fresh miss is due right away');
+const missed = dueItems([rec], at(1, 23), true);
+eq('only mistakes are immediately due', missed.map(i => i.question.id), ['q2']);
+const first = reviewed(missed[0], true, at(1));
+const deck = (r: ReviewEntry) => ({ ...rec, review: { '0-1': { q2: r } } });
+eq('first success waits one day', dueItems([deck(first)], at(1, 23), true).length, 0);
+eq('back tomorrow', dueItems([deck(first)], at(2), true).length, 1);
+eq('miss resets the deck', reviewed({ ...first, missedBox: 4 }, false, at(2)).missedBox, 0);
+const mastered = reviewed({ ...first, missedBox: 5 }, true, at(3));
+eq('six successes retire the mistake', dueItems([deck(mastered)], at(90), true).length, 0);
 
-// A question already in review stays in the deck even after it was fixed in the lesson.
-const withReview: LessonRecord = {
-  ...rec,
-  quiz: { '0-1': { q1: { picked: [1], checked: true, ok: true } } },
-  review: { [reviewKey('0-1', 'q2')]: { box: 2, due: now + 2 * DAY, seen: 2, lapses: 1 } },
-};
-const c2 = cardsOf(withReview);
-assert(c2.length === 1 && c2[0].key === '0-1/q2', 'reviewed questions stay; a question fixed in the lesson with no review state leaves');
-assert(dueCards(c2, now).length === 0, 'not due before its day');
-assert(dueCards(c2, now + 3 * DAY).length === 1, 'due once its day comes');
+eq('next missed review', missedDeck([deck(first)], at(1)).next, at(2, 0));
+eq('mastery count', missedDeck([deck(mastered)], at(90)).mastered, 1);
 
-// Lessons still being written have no deck.
-assert(cardsOf({ ...rec, lesson: undefined }).length === 0, 'no lesson, no cards');
+// Claude sees what was forgotten since
+const forgot = { ...rec, review: { '0-1': { q1: rev({ ok: false, box: 0, count: 2 }) } } } as LessonRecord;
+eq('progress names the review', lessonProgress(forgot).answers[0].endsWith('：答對；之後複習 2 次，最近一次答錯'), true);
 
-// Grading walks the boxes and the intervals.
-let e = missedNow(now);
-assert(e.box === 0 && e.due === now && e.lapses === 1, 'a miss in a lesson starts in box 0, due now');
-e = grade(e, true, now);
-assert(e.box === 1 && e.due === now + INTERVAL_DAYS[1] * DAY && e.seen === 1, 'right once: box 1, tomorrow');
-e = grade(e, true, now);
-assert(e.box === 2 && e.due === now + INTERVAL_DAYS[2] * DAY, 'right twice: box 2, three days');
-e = grade(e, false, now);
-assert(e.box === 0 && e.due === now && e.lapses === 2, 'wrong: back to box 0, due today, one more lapse');
-for (let k = 0; k < MASTERED + 2; k++) e = grade(e, true, now);
-assert(e.box === MASTERED, 'enough right answers master it and it stops there');
-const mastered = cardsOf({ ...rec, quiz: {}, review: { '0-1/q1': e } });
-assert(mastered.length === 1 && dueCards(mastered, now + 400 * DAY).length === 0, 'a mastered question never comes due');
-
-// Exact-set answers, order and duplicates aside.
-const multi = { id: 'm', prompt: '', options: ['a', 'b', 'c'], answer: [2, 0], explanation: '' };
-assert(isRight(multi, [0, 2]), 'multi: the right set in any order');
-assert(!isRight(multi, [0]), 'multi: a subset is wrong');
-assert(!isRight(multi, [0, 1, 2]), 'multi: a superset is wrong');
-assert(isRight({ ...multi, answer: [1] }, [1, 1]), 'duplicates do not count twice');
-
-// Summary for the end screen and the home card.
-const deck = cardsOf({
-  ...rec,
-  quiz: {},
-  review: {
-    '0-1/q1': { box: 0, due: now - 1, seen: 1, lapses: 1 },
-    '0-1/q2': { box: 1, due: now + DAY, seen: 1, lapses: 1 },
-    '0-1/multi': { box: 3, due: now + DAY + 3600e3, seen: 3, lapses: 1 },
-    '0-1/fresh': { box: MASTERED, due: now, seen: 6, lapses: 1 },
-  },
-});
-const s = summarize(deck, now);
-assert(s.due === 1 && s.learning === 3 && s.mastered === 1, `summary counts (got ${JSON.stringify(s)})`);
-assert(s.next === now + DAY && s.nextCount === 2, 'next review day and how many come back that day');
-assert(whenLabel(now + DAY, now) === '明天' && whenLabel(now, now) === '今天' && whenLabel(now + 2 * DAY, now) === '後天', 'day labels');
-assert(/^\d+\/\d+$/.test(whenLabel(now + 9 * DAY, now)), 'a later day is a date');
-
-if (bad) {
-  console.log(`${bad} review checks failed`);
-  process.exit(1);
-}
-console.log('review checks ok');
+console.log(bad ? `${bad} failed` : 'review checks ok');
+if (bad) process.exit(1);

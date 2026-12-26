@@ -4,12 +4,17 @@ import 'mafs/core.css';
 import { Icon } from '../icons';
 import type { PlotItem, PlotSpec, Step } from '../lesson';
 import { compile, safe, type Fn, type Scope } from './expr';
+import { tickStep, tickText } from './ticks';
 import type { WidgetHandle, WidgetProps } from './types';
 
 const COLOR: Record<string, string> = { accent: 'var(--acc)', ink: 'var(--fg)', muted: 'var(--fg-3)' };
 const TWEEN_MS = 900;
 /** Decimals a slider value needs, from its step size. */
 const decimals = (step: number) => Math.min(4, Math.max(0, Math.ceil(-Math.log10(Math.max(step, 1e-6)) - 1e-9)));
+/** Units shown past each end of the axes. */
+const PAD = 0.4;
+/** Room an axis number needs: across for x, up and down for y. */
+const TICK_ROOM = { x: 46, y: 40 };
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** Parameter values a step should show: initial values plus every `set` up to and including that step. */
@@ -111,14 +116,22 @@ export const PlotWidget = forwardRef<WidgetHandle, WidgetProps & { spec: PlotSpe
 
     // Mafs needs a pixel height.
     const box = useRef<HTMLDivElement>(null);
-    const [h, setH] = useState(0);
+    const [{ w, h }, setSize] = useState({ w: 0, h: 0 });
     useLayoutEffect(() => {
       const el = box.current;
       if (!el) return;
-      const ro = new ResizeObserver(() => setH(Math.floor(el.clientHeight)));
+      const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: Math.floor(el.clientHeight) }));
       ro.observe(el);
       return () => ro.disconnect();
     }, []);
+
+    const perX = w / (spec.x[1] - spec.x[0] + PAD * 2), perY = h / (spec.y[1] - spec.y[0] + PAD * 2), even = Math.min(perX, perY);
+    const axis = ([min, max]: [number, number], size: number, px: number, room: number) => {
+      const mid = (min + max) / 2, half = size / px / 2;
+      // a number cut by the edge would read as another number
+      const fits = (n: number) => explore || (half - Math.abs(n - mid)) * px > room / 3;
+      return { lines: tickStep(px, room), labels: (n: number) => (fits(n) ? tickText(n) : '') };
+    };
 
     if (error) return <div className="empty">這張圖的算式有問題：{error}</div>;
 
@@ -147,11 +160,15 @@ export const PlotWidget = forwardRef<WidgetHandle, WidgetProps & { spec: PlotSpe
           </div>
           {h > 0 && (
             <Mafs
-              key={viewKey} height={h} viewBox={{ x: spec.x, y: spec.y, padding: 0.4 }}
+              key={viewKey} height={h} viewBox={{ x: spec.x, y: spec.y, padding: PAD }}
               preserveAspectRatio={spec.equalAxes ? 'contain' : false}
               pan={explore} zoom={explore ? { min: 0.4, max: 6 } : false}
             >
-              <Coordinates.Cartesian subdivisions={false} />
+              <Coordinates.Cartesian
+                subdivisions={false}
+                xAxis={axis(spec.x, w, spec.equalAxes ? even : perX, TICK_ROOM.x)}
+                yAxis={axis(spec.y, h, spec.equalAxes ? even : perY, TICK_ROOM.y)}
+              />
               {list.filter((c) => visible(c.item)).map((c, i) => <Item key={i} c={c} scope={scope} spec={spec} onDrag={set} />)}
             </Mafs>
           )}
@@ -233,7 +250,7 @@ function Item({ c, scope, spec, onDrag }: { c: Compiled; scope: Scope; spec: Plo
     case 'point': {
       const x = v('x'), y = v('y');
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-      const label = item.label && <Text x={x} y={y} attach="ne" attachDistance={12} color={color} size={14}>{item.label}</Text>;
+      const label = item.label && <Text x={x} y={y} attach="ne" attachDistance={18} color={color} size={14}>{item.label}</Text>;
       if (item.drag) {
         const name = item.drag;
         return <>
@@ -247,7 +264,7 @@ function Item({ c, scope, spec, onDrag }: { c: Compiled; scope: Scope; spec: Plo
       const p1: [number, number] = f.fx ? [v('fx'), v('fy')] : [0, 0];
       const p2: [number, number] = [v('tx'), v('ty')];
       if (![...p1, ...p2].every(Number.isFinite)) return null;
-      const label = item.label && <Text x={p2[0]} y={p2[1]} attach="ne" attachDistance={10} color={color} size={14}>{item.label}</Text>;
+      const label = item.label && <Text x={p2[0]} y={p2[1]} attach="ne" attachDistance={16} color={color} size={14}>{item.label}</Text>;
       return <>
         {item.type === 'vector'
           ? <Vector tail={p1} tip={p2} color={color} style={style} weight={2.5} />

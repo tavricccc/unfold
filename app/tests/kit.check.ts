@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { problems } from '../sidecar/check.ts';
 import type { Step, Widget } from '../src/lesson.ts';
 
@@ -96,6 +97,51 @@ assert(badArchErrs.some((e) => e.includes('group "nope"')), 'should catch an unk
 assert(badArchErrs.some((e) => e.includes('ghost')), 'should catch an edge to a missing node');
 assert(badArchErrs.some((e) => e.includes('no-such-icon')), 'should catch an unknown icon');
 assert(badArchErrs.some((e) => e.includes('web>api')), 'should catch an unknown step id');
+
+// passage with [[id|...]] spans must include notes
+const noNotesPassage: Widget = { kind: 'passage', passage: { text: 'Hello [[a|world]].' } };
+assert(problems(noNotesPassage, [{ text: 'read' }]).some((e) => e.includes('no "notes"')), 'should catch passage spans without notes');
+
+// quiz question types: blank, short and match
+const mixedQuiz: Widget = {
+  kind: 'quiz',
+  quiz: {
+    questions: [
+      { id: 'b', type: 'blank', prompt: '水的化學式是 ___，沸點是 ___ °C', blanks: [['H2O', 'H₂O'], ['100']], explanation: 'e' },
+      { id: 's', type: 'short', prompt: '2 + 3 = ?', accept: ['5'], explanation: 'e' },
+      { id: 'o', type: 'short', prompt: '用自己的話解釋慣性', explanation: 'e' },
+      { id: 'm', type: 'match', prompt: '配對', pairs: [{ left: 'cat', right: '貓' }, { left: 'dog', right: '狗' }], explanation: 'e' },
+    ],
+  },
+};
+assert(problems(mixedQuiz, [{ text: 'a', focus: ['b'] }]).length === 0, `valid mixed quiz should pass: ${problems(mixedQuiz, []).join('; ')}`);
+const badMixed: Widget = {
+  kind: 'quiz',
+  quiz: {
+    questions: [
+      { id: 'b', type: 'blank', prompt: 'one ___ and two ___', blanks: [['x']], explanation: 'e' },
+      { id: 'n', type: 'blank', prompt: 'no gap here', blanks: [], explanation: 'e' },
+      { id: 'm', type: 'match', prompt: '配對', pairs: [{ left: 'a', right: '1' }], explanation: 'e' },
+      { id: 'm', type: 'short', prompt: 'dup', explanation: 'e' },
+    ],
+  },
+};
+const badMixedErrs = problems(badMixed, []);
+assert(badMixedErrs.some((e) => e.includes('2 ___ gap(s)')), 'should catch blanks that do not match the gaps');
+assert(badMixedErrs.some((e) => e.includes('no ___ gap')), 'should catch a blank question without a gap');
+assert(badMixedErrs.some((e) => e.includes('at least 2 pairs')), 'should catch a match question with one pair');
+assert(badMixedErrs.some((e) => e.includes('used twice')), 'should catch a repeated question id');
+
+// the answer matcher the frame uses
+const matches = new Function(`${readFileSync(new URL('../src/kit/answer.js', import.meta.url), 'utf8')}\nreturn unfoldAnswerMatches;`)() as
+  (given: string, accepted: string[], tolerance?: number) => boolean;
+const yes: [string, string[], number?][] = [
+  ['H2O', ['h2o']], ['  Paris. ', ['Paris']], ['ＡＢＣ', ['abc']], ['１００', ['100']], ['3.0', ['3']], ['1/2', ['0.5']],
+  ['50%', ['0.5']], ['1,000', ['1000']], ['9.79', ['9.8'], 0.05], ['「光合作用」', ['光合作用']], ['new york', ['New  York']],
+];
+const no: [string, string[], number?][] = [['', ['']], ['3.1', ['3']], ['9.7', ['9.8'], 0.05], ['cat', ['dog']], ['12', ['1/2']]];
+yes.forEach(([g, a, t]) => assert(matches(g, a, t), `"${g}" should match ${JSON.stringify(a)}`));
+no.forEach(([g, a, t]) => assert(!matches(g, a, t), `"${g}" should not match ${JSON.stringify(a)}`));
 
 console.log(bad ? `${bad} failed` : 'kit checks ok');
 if (bad) process.exit(1);
