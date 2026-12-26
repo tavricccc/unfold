@@ -1,20 +1,13 @@
+import { type Store, type JsonObject, isChapterPart, moreSteps, addCost, hasNote, addTurn, addRetell, replaceChapterOnRecord as replaceChapter } from './store.ts';
 import { execFile, spawn, spawnSync, type ChildProcessByStdio } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 
-export type JsonObject = Record<string, any>;
-
-export interface AgentStore {
-  readRecord(id: string): JsonObject;
-  writeRecord(id: string, rec: JsonObject): void;
-  lessonsDir?: string | (() => string);
-  rememberRef?: (refPath: string) => void;
-}
-
 export interface AgentHandle {
   commands: Record<string, (args?: any) => any>;
+  isBusy: (id?: string) => boolean;
   close: () => void;
 }
 
@@ -25,13 +18,7 @@ interface RunningJob {
   child: SidecarChild;
   pid: number;
   stdin: Writable;
-}
-
-interface ChapterLayout {
-  part: number;
-  versions: number[];
-  from: number[];
-  steps: number;
+  stopped?: boolean;
 }
 
 function isObject(v: unknown): v is JsonObject {
@@ -44,31 +31,6 @@ function isWin(): boolean {
 
 function userHome(): string | null {
   return process.env.USERPROFILE || process.env.HOME || os.homedir() || null;
-}
-
-function stripVerbatim(p: string): string {
-  if (p.startsWith('\\\\?\\UNC\\')) {
-    return '\\\\' + p.slice('\\\\?\\UNC\\'.length);
-  }
-  if (p.startsWith('\\\\?\\')) {
-    return p.slice('\\\\?\\'.length);
-  }
-  return p;
-}
-
-function refPath(p: string): string {
-  const trimmed = String(p ?? '').trim();
-  let real: string;
-  try {
-    real = fs.realpathSync(trimmed);
-  } catch (e: any) {
-    throw new Error(`找不到路徑 ${trimmed}：${e?.message ?? String(e)}`);
-  }
-  const st = fs.statSync(real);
-  if (!st.isDirectory() && !st.isFile()) {
-    throw new Error(`${trimmed} 不是有效的檔案或資料夾`);
-  }
-  return stripVerbatim(real);
 }
 
 function trimCmdError(stderr: string, stdout: string, code: number | string | null): string {
@@ -183,7 +145,7 @@ function killTree(pid: number): void {
   }
 }
 
-function runExecFile(file: string, args: string[]): Promise<{ stdout: string; stderr: string; code: number | null; err?: NodeJS.ErrnoException }> {
+function runExecFile(file: string, args: string[]): Promise<{ stdout: string; stderr: string; code: number | null; err?: import('node:child_process').ExecException }> {
   return new Promise((resolve) => {
     execFile(file, args, { encoding: 'utf8', windowsHide: true }, (err, stdout, stderr) => {
       if (err) {
@@ -204,195 +166,6 @@ function shQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
-function moreSteps(rec: JsonObject): number {
-  const more = Array.isArray(rec.more) ? rec.more : [];
-  let sum = 0;
-  for (const p of more) {
-    if (!isObject(p)) continue;
-    if (p.mode === 'text') {
-      sum += 1;
-    } else if (p.mode === 'extend') {
-      sum += Array.isArray(p.steps) ? p.steps.length : 0;
-    } else {
-      sum += Array.isArray(p.lesson?.steps) ? p.lesson.steps.length : 0;
-    }
-  }
-  return sum;
-}
-
-function addCost(total: any, c: any): any {
-  if (!isObject(total)) return isObject(c) ? { ...c } : c;
-  if (!isObject(c)) return { ...total };
-  const out: JsonObject = { ...total };
-  for (const k of ['usd', 'input', 'output', 'cacheRead', 'cacheWrite']) {
-    const prev = typeof total[k] === 'number' ? total[k] : 0;
-    const next = typeof c[k] === 'number' ? c[k] : 0;
-    const v = prev + next;
-    out[k] = k === 'usd' ? v : Math.trunc(v);
-  }
-  for (const k of ['session', 'total']) {
-    if (c[k] !== undefined && c[k] !== null) {
-      out[k] = c[k];
-    }
-  }
-  return out;
-}
-
-// --- answers.rs helpers needed by generation commands & sidecar event handling ---
-
-function isChapterPart(part: JsonObject): boolean {
-  return (typeof part.mode === 'string' ? part.mode : 'chapter') === 'chapter';
-}
-
-function addChapterSteps(ch: ChapterLayout, part: number, steps: unknown): void {
-  if (!Array.isArray(steps)) return;
-  for (const st of steps) {
-    const starts = Array.from(new Set(ch.from)).sort((a, b) => a - b);
-    const reuses =
-      isObject(st) &&
-      typeof st.reuseScene === 'number' &&
-      Number.isInteger(st.reuseScene) &&
-      st.reuseScene >= 0 &&
-      st.reuseScene < starts.length;
-    if ((isObject(st) && isObject(st.scene)) || reuses) {
-      ch.versions.push(part);
-      ch.from.push(ch.steps);
-    }
-    ch.steps += 1;
-  }
-}
-
-function openChapterLayout(part: number, lesson: JsonObject): ChapterLayout {
-  const ch: ChapterLayout = { part, versions: [], from: [], steps: 0 };
-  const firstStep = Array.isArray(lesson.steps) ? lesson.steps[0] : undefined;
-  if (isObject(lesson.widget) && !(isObject(firstStep) && isObject(firstStep.scene))) {
-    ch.versions.push(part);
-    ch.from.push(0);
-  }
-  addChapterSteps(ch, part, lesson.steps);
-  return ch;
-}
-
-function layoutOf(rec: JsonObject): ChapterLayout[] {
-  const out: ChapterLayout[] = [];
-  if (!isObject(rec.lesson)) return out;
-  out.push(openChapterLayout(0, rec.lesson));
-  const more = Array.isArray(rec.more) ? rec.more : [];
-  for (let i = 0; i < more.length; i++) {
-    const p = more[i];
-    if (!isObject(p)) continue;
-    const part = i + 1;
-    if (isChapterPart(p)) {
-      if (isObject(p.lesson)) {
-        out.push(openChapterLayout(part, p.lesson));
-      }
-      continue;
-    }
-    if (p.mode !== 'extend' || !Array.isArray(p.steps) || p.steps.length === 0) {
-      continue;
-    }
-    const last = out.length - 1;
-    const idx = typeof p.at === 'number' && p.at >= 0 ? Math.min(Math.trunc(p.at), last) : last;
-    const ch = out[idx];
-    if (isObject(p.edited)) {
-      const from = ch.from.length > 0 ? ch.from[ch.from.length - 1] : 0;
-      ch.versions.push(part);
-      ch.from.push(from);
-    } else if (isObject(p.widget)) {
-      ch.versions.push(part);
-      ch.from.push(0);
-    }
-    addChapterSteps(ch, part, p.steps);
-  }
-  return out;
-}
-
-function placesOf(chapters: ChapterLayout[]): Map<string, string> {
-  const out = new Map<string, string>();
-  const seen = new Map<number, number>();
-  for (let c = 0; c < chapters.length; c++) {
-    const ch = chapters[c];
-    for (let v = 0; v < ch.versions.length; v++) {
-      const part = ch.versions[v];
-      const nth = seen.get(part) ?? 0;
-      out.set(`${part}:${nth}`, `${c}-${v}`);
-      seen.set(part, nth + 1);
-    }
-  }
-  return out;
-}
-
-function refile(rec: JsonObject, before: ChapterLayout[], moved: (part: number) => number | null): void {
-  const now = placesOf(layoutOf(rec));
-  const to = new Map<string, string>();
-  for (const [key, oldPlace] of placesOf(before)) {
-    const [partStr, nthStr] = key.split(':');
-    const mp = moved(Number(partStr));
-    if (mp !== null) {
-      const newPlace = now.get(`${mp}:${nthStr}`);
-      if (newPlace !== undefined) {
-        to.set(oldPlace, newPlace);
-      }
-    }
-  }
-  for (const field of ['quiz', 'review']) {
-    if (!isObject(rec[field])) continue;
-    const next: JsonObject = {};
-    for (const [k, v] of Object.entries(rec[field])) {
-      const nk = to.get(k);
-      if (nk !== undefined) {
-        next[nk] = v;
-      }
-    }
-    rec[field] = next;
-  }
-}
-
-function moveAsides(rec: JsonObject, field: string, moved: (part: number) => number | null): void {
-  if (!Array.isArray(rec[field])) return;
-  const kept: any[] = [];
-  for (const item of rec[field]) {
-    if (!isObject(item) || typeof item.part !== 'number') continue;
-    const mp = moved(Math.trunc(item.part));
-    if (mp !== null) {
-      item.part = mp;
-      kept.push(item);
-    }
-  }
-  rec[field] = kept;
-}
-
-function replaceChapter(rec: JsonObject, part: number, lesson: JsonObject): void {
-  const before = layoutOf(rec);
-  if (part === 0) {
-    rec.lesson = lesson;
-  } else if (Array.isArray(rec.more) && isObject(rec.more[part - 1])) {
-    const slot = rec.more[part - 1];
-    slot.lesson = lesson;
-    slot.suggestions = lesson.suggestions;
-  }
-  refile(rec, before, (p) => (p !== part ? p : null));
-  moveAsides(rec, 'notes', (p) => (p !== part ? p : null));
-}
-
-function hasNote(rec: JsonObject, id: string): boolean {
-  return Array.isArray(rec.notes) && rec.notes.some((n: any) => isObject(n) && n.id === id);
-}
-
-function addTurn(rec: JsonObject, id: string, turn: JsonObject): boolean {
-  if (!Array.isArray(rec.notes)) return false;
-  const note = rec.notes.find((n: any) => isObject(n) && n.id === id);
-  if (!note) return false;
-  if (!Array.isArray(note.talk)) note.talk = [];
-  note.talk.push(turn);
-  return true;
-}
-
-function addRetell(rec: JsonObject, retell: JsonObject): void {
-  if (!Array.isArray(rec.retells)) rec.retells = [];
-  rec.retells.push(retell);
-}
-
 function clampStep(rec: JsonObject): void {
   const firstSteps = Array.isArray(rec.lesson?.steps) ? rec.lesson.steps.length : 0;
   const total = firstSteps + moreSteps(rec);
@@ -403,60 +176,18 @@ function clampStep(rec: JsonObject): void {
 }
 
 export function createAgent(
-  root: string,
   script: string,
-  store: AgentStore,
+  store: Store,
   emit: (ev: any) => void,
 ): AgentHandle {
   const running = new Map<string, RunningJob>();
   const activeChildren = new Set<RunningJob>();
-  const stopped = new Set<string>();
   let lastIdMs = 0;
 
   function nextHexId(): string {
     const now = Date.now();
     lastIdMs = now > lastIdMs ? now : lastIdMs + 1;
     return lastIdMs.toString(16);
-  }
-
-  function ensureSessionsDir(): string | null {
-    try {
-      const dir = path.join(root, 'sessions');
-      fs.mkdirSync(dir, { recursive: true });
-      return dir;
-    } catch {
-      return null;
-    }
-  }
-
-  function resolveLessonsDir(): string {
-    const custom = typeof store.lessonsDir === 'function' ? store.lessonsDir() : store.lessonsDir;
-    const dir = custom ? String(custom) : path.join(root, 'lessons');
-    try {
-      fs.mkdirSync(dir, { recursive: true });
-    } catch {
-      // leave directory creation best-effort
-    }
-    return dir;
-  }
-
-  function normalizeRefs(refs: unknown, max: number): string[] {
-    const out: string[] = [];
-    const list = Array.isArray(refs) ? refs : [];
-    for (const p of list) {
-      if (typeof p !== 'string') continue;
-      const target = refPath(p);
-      if (typeof store.rememberRef === 'function') {
-        store.rememberRef(target);
-      }
-      if (!out.some((x) => x.toLowerCase() === target.toLowerCase())) {
-        out.push(target);
-      }
-    }
-    if (out.length > max) {
-      throw new Error(`最多附 ${max} 個檔案或資料夾`);
-    }
-    return out;
   }
 
   function failJob(id: string, msg: string): void {
@@ -498,8 +229,8 @@ export function createAgent(
           const t = more ? r.pending : r;
           t.draft = ev.lesson;
           store.writeRecord(id, r);
-        } catch {
-          // ignore draft write failure
+        } catch (error) {
+          console.warn("無法儲存草稿", error);
         }
         emit({ id, type: 'partial', lesson: ev.lesson, more });
         return true;
@@ -543,8 +274,8 @@ export function createAgent(
             r.backend = ev.backend;
           }
           store.writeRecord(id, r);
-        } catch {
-          // ignore session save failure
+        } catch (error) {
+          console.warn("無法儲存對話編號", error);
         }
         return true;
       }
@@ -612,7 +343,7 @@ export function createAgent(
       }
       case 'lesson':
       case 'part': {
-        setGotResult();
+        if (!isObject(ev.next)) setGotResult();
         let errMsg: string | null = null;
         try {
           const r = store.readRecord(id);
@@ -695,7 +426,7 @@ export function createAgent(
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
       UNFOLD_TRIAL: '1',
-      UNFOLD_LESSONS_DIR: resolveLessonsDir(),
+      UNFOLD_LESSONS_DIR: store.lessonsDir(),
     };
     const claude = claudePath();
     if (claude) env.UNFOLD_CLAUDE_PATH = claude;
@@ -704,7 +435,7 @@ export function createAgent(
     const codex = codexPath();
     if (codex) env.UNFOLD_CODEX_ACP_PATH = codex;
 
-    const cwd = ensureSessionsDir() ?? undefined;
+    const cwd = store.sessionsDir();
 
     let child: SidecarChild;
     try {
@@ -735,11 +466,11 @@ export function createAgent(
 
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
-      stderrBuf += chunk;
+      stderrBuf = (stderrBuf + chunk).slice(-8192);
     });
 
     const processLine = (rawLine: string) => {
-      if (failedEarly) return;
+      if (failedEarly || job.stopped) return;
       const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
       if (!line.trim()) return;
       let ev: any;
@@ -773,7 +504,7 @@ export function createAgent(
       if (failedEarly) return;
       failedEarly = true;
       cleanupJob(job);
-      if (stopped.delete(id)) return;
+      if (job.stopped) return;
       failJob(id, `無法啟動 sidecar：${err?.message ?? String(err)}`);
     });
 
@@ -784,7 +515,7 @@ export function createAgent(
       }
       cleanupJob(job);
       if (failedEarly) return;
-      if (stopped.delete(id)) return;
+      if (job.stopped) return;
       if (!gotResult) {
         const statusDesc = signal ? `signal ${signal}` : `code ${code}`;
         failJob(id, `sidecar 結束但沒有結果（${statusDesc}）${stderrBuf.trim()}`);
@@ -896,7 +627,7 @@ export function createAgent(
 
     async install_backend(args: any = {}): Promise<string> {
       const backend = String(args?.backend ?? '');
-      let r: { stdout: string; stderr: string; code: number | null; err?: NodeJS.ErrnoException };
+      let r: { stdout: string; stderr: string; code: number | null; err?: import('node:child_process').ExecException };
       if (backend === 'claude') {
         r = isWin()
           ? await runExecFile('powershell', [
@@ -943,7 +674,7 @@ export function createAgent(
       return '安裝完成';
     },
 
-    login_backend(args: any = {}): void {
+    async login_backend(args: any = {}): Promise<void> {
       const backend = String(args?.backend ?? '');
       if (backend !== 'claude' && backend !== 'agy' && backend !== 'codex') {
         throw new Error(`不支援的引擎：${backend}`);
@@ -964,13 +695,8 @@ export function createAgent(
         const scriptBody = `${body}; Write-Host ''; Read-Host '登入完成後按 Enter 關閉視窗'`;
         const encoded = Buffer.from(scriptBody, 'utf16le').toString('base64');
         const launch = `Start-Process powershell -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'`;
-        const child = spawn('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', launch], {
-          detached: true,
-          stdio: 'ignore',
-          windowsHide: true,
-        });
-        child.on('error', () => {});
-        child.unref();
+        const result = await runExecFile('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', launch]);
+        if (result.err) throw new Error(result.stderr || result.err.message);
         return;
       }
 
@@ -985,7 +711,7 @@ export function createAgent(
           body = cli ? `${shQuote(cli)} login` : 'npx -y @openai/codex login';
         }
         const escaped = body.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        const child = spawn(
+        const result = await runExecFile(
           'osascript',
           [
             '-e',
@@ -993,10 +719,8 @@ export function createAgent(
             '-e',
             'tell application "Terminal" to activate',
           ],
-          { detached: true, stdio: 'ignore' },
         );
-        child.on('error', () => {});
-        child.unref();
+        if (result.err) throw new Error(result.stderr || result.err.message);
         return;
       }
 
@@ -1021,7 +745,10 @@ export function createAgent(
           const r = spawnSync('which', [term], { stdio: 'ignore' });
           if (r.status === 0) {
             const child = spawn(term, [flag, 'sh', '-c', cmdStr], { detached: true, stdio: 'ignore' });
-            child.on('error', () => {});
+            await new Promise<void>((resolve, reject) => {
+              child.once('spawn', resolve);
+              child.once('error', reject);
+            });
             child.unref();
             return;
           }
@@ -1036,7 +763,7 @@ export function createAgent(
       const a = args ?? {};
       const question = String(a.question ?? '').trim();
       if (!question) throw new Error('問題是空的');
-      const paths = normalizeRefs(a.refs, 16);
+      const paths = store.normalizeRefs(a.refs, 16);
       const id = nextHexId();
       const rec: JsonObject = {
         id,
@@ -1159,7 +886,7 @@ export function createAgent(
       const question = String(a.question ?? '').trim();
       if (!question) throw new Error('問題是空的');
       if (running.has(id)) throw new Error('這一課還在生成');
-      const newRefs = normalizeRefs(a.refs, 8);
+      const newRefs = store.normalizeRefs(a.refs, 8);
       const cleanQuote = typeof a.quote === 'string' && a.quote.trim().length > 0 ? a.quote.trim() : null;
 
       const rec = store.readRecord(id);
@@ -1285,7 +1012,7 @@ export function createAgent(
       const job = running.get(id);
       if (!job) throw new Error('這一課已經不在生成了');
       running.delete(id);
-      stopped.add(id);
+      job.stopped = true;
       killTree(job.pid);
       const r = store.readRecord(id);
       if (isObject(r.pending)) {
@@ -1318,12 +1045,12 @@ export function createAgent(
 
   function close(): void {
     for (const job of activeChildren) {
-      stopped.add(job.id);
+      job.stopped = true;
       killTree(job.pid);
     }
     running.clear();
     activeChildren.clear();
   }
 
-  return { commands, close };
+  return { commands, close, isBusy: id => id === undefined ? running.size > 0 : running.has(id) };
 }

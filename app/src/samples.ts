@@ -1,3 +1,4 @@
+import { call as invoke } from './desktop';
 // Lessons that ship with the app and the web demo, so Unfold can be tried (and shown) before Claude
 // Code is set up: real lessons, written by Claude through the app's own sidecar and read over
 // (showcase/lessons/author.ts), with the side notes and retellings made while studying them.
@@ -31,8 +32,7 @@ export function sampleBundle(now = Date.now()) {
   return { format: 'unfold-lessons', version: 1, exportedAt: now, folders: [{ ...SAMPLE_FOLDER, createdAt: now }], lessons };
 }
 
-/** Saves the samples into the library (Tauri only); ones already there are left as they are. */
+/** Saves the samples into the library (Electron only); ones already there are left as they are. */
 export async function addSamples(): Promise<{ added: number; skipped: number }> {
-  const { invoke } = await import('@tauri-apps/api/core');
   return invoke('import_samples', { bundle: sampleBundle() });
 }

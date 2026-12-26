@@ -1,6 +1,6 @@
 import author from '../assets/author.png';
 import { useEffect, useState } from 'react';
-import { api, inTauri, isMacApp, remoteMode } from '../api';
+import { api, inDesktop, isMacApp, remoteMode } from '../api';
 import { LibrarySettings } from '../components/LibrarySettings';
 import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
 import { Icon, providerIcon } from '../icons';
@@ -189,12 +189,12 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                   </div>
                 </div>
                 <div className="conn-act">
-                  {inTauri && !claude.ok && (
+                  {inDesktop && !claude.ok && (
                     <button type="button" className="btn pri conn-re" onClick={installBackend} disabled={installingBackend}>
                       {installingBackend ? '安裝中…' : '安裝'}
                     </button>
                   )}
-                  {inTauri && (
+                  {inDesktop && (
                     <button type="button" className="btn conn-re" onClick={loginBackend} disabled={installingBackend}>
                       登入
                     </button>
@@ -269,8 +269,8 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
             </div>
           </div>
         </section>
-        {inTauri && <LibrarySettings onNotify={onNotify} />}
-        {inTauri && <RemoteHostSettings onNotify={onNotify} />}
+        {inDesktop && <LibrarySettings onNotify={onNotify} />}
+        {inDesktop && <RemoteHostSettings onNotify={onNotify} />}
         <section className="sec">
           <h2>其他</h2>
           <div className="card">

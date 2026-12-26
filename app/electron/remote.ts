@@ -1,6 +1,5 @@
 // Remote access: serves Unfold over HTTP on 127.0.0.1 so a phone, tablet or another computer can
 // use it in a browser (installable as a PWA) behind a tunnel such as Cloudflare Tunnel.
-// Port of app/src-tauri/src/remote.rs for Electron's Node main process.
 
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';

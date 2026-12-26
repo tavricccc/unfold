@@ -108,7 +108,8 @@ code.ic { font-family: var(--mono); font-size: .88em; background: var(--sub); pa
 .app.side-off .panel { margin-left: 8px; }
 
 /* the window's own title bar: the sidebar's ground, carried across the top */
-.tbar { grid-column: 1 / -1; display: flex; align-items: stretch; user-select: none; transition: opacity .2s; }
+.tbar button { -webkit-app-region: no-drag; }
+.tbar { -webkit-app-region: drag; grid-column: 1 / -1; display: flex; align-items: stretch; user-select: none; transition: opacity .2s; }
 .tbar.mac { padding-left: 80px; }
 .tbar.mac.fs { padding-left: 0; }
 .tbar.mac .tb-side { height: 28px; align-self: center; }

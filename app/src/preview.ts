@@ -164,13 +164,13 @@ export const PREVIEW_ARCH: Lesson = {
   crumbs: ['軟體', '專案架構'],
   task: '把滑鼠移到元件上看它連到誰；跟著亮起的箭頭走一次資料流。',
   suggestions: ['sidecar 為什麼要分成獨立的程式？', '追問時怎麼接著同一個 session？', '畫出回答出錯時的流程'],
-  sources: ['README.md', 'src/views/Home.tsx', 'src-tauri/src/lib.rs', 'sidecar/agent.ts', 'src/kit/runtime.js'],
+  sources: ['README.md', 'src/views/Home.tsx', 'electron/agent.ts', 'sidecar/agent.ts', 'src/kit/runtime.js'],
   steps: [
     { text: '學生在 `src/views/Home.tsx` 打下問題。**介面只負責顯示**，自己不碰 Claude。', focus: ['learner', 'home', 'learner>home'] },
-    { text: '介面用 Tauri 的 `invoke` 呼叫 `src-tauri/src/lib.rs` 的 `start_lesson`，它先**把這一課存成 JSON**。', reveal: ['core'], focus: ['home>lib', 'lib', 'lib>store', 'store'] },
-    { text: '`lib.rs` 接著啟動 sidecar `sidecar/agent.ts`，把問題當成**一行 JSON 從 stdin 送進去**。', reveal: ['agent'], focus: ['lib>agent', 'agent'] },
+    { text: '介面用 Electron 的 `invoke` 呼叫 `electron/agent.ts` 的 `start_lesson`，它先**把這一課存成 JSON**。', reveal: ['core'], focus: ['home>lib', 'lib', 'lib>store', 'store'] },
+    { text: '`electron/agent.ts` 接著啟動 sidecar `sidecar/agent.ts`，把問題當成**一行 JSON 從 stdin 送進去**。', reveal: ['agent'], focus: ['lib>agent', 'agent'] },
     { text: 'sidecar 用 Agent SDK 的 `query()` 驅動你電腦上的 Claude Code，回答是**照 schema 寫的結構化輸出**。', focus: ['agent>claude', 'claude'] },
-    { text: '寫到一半的標題和步驟變成 NDJSON 事件，`lib.rs` **一邊存檔一邊通知介面**（`lesson-event`）。', focus: ['agent>lib', 'lib', 'lib>store', 'lib>home'] },
+    { text: '寫到一半的標題和步驟變成 NDJSON 事件，`electron/agent.ts` **一邊存檔一邊通知介面**（`lesson-event`）。', focus: ['agent>lib', 'lib', 'lib>store', 'lib>home'] },
     { text: '最後視覺放進沙盒 iframe，每換一步就用 `postMessage` **送一個 step 進去**，由 `src/kit/runtime.js` 畫出來。', focus: ['home>frame', 'frame'] },
   ],
   widget: {
@@ -178,14 +178,14 @@ export const PREVIEW_ARCH: Lesson = {
     architecture: {
       groups: [
         { id: 'ui', label: '介面', text: 'React · src/' },
-        { id: 'core', label: '桌面殼', text: 'Tauri · src-tauri/' },
-        { id: 'agent', label: 'Sidecar', text: 'Bun · sidecar/' },
+        { id: 'core', label: '桌面殼', text: 'Electron · electron/' },
+        { id: 'agent', label: 'Sidecar', text: 'Node.js · sidecar/' },
       ],
       nodes: [
         { id: 'learner', label: '學生', kind: 'user' },
         { id: 'home', label: 'Home / LessonView', text: 'src/views', group: 'ui', kind: 'client' },
         { id: 'frame', label: '視覺 iframe', text: 'kit/runtime.js', group: 'ui', kind: 'module' },
-        { id: 'lib', label: 'lib.rs', text: '命令與存檔', group: 'core', kind: 'service' },
+        { id: 'lib', label: 'electron/agent.ts', text: '命令與存檔', group: 'core', kind: 'service' },
         { id: 'store', label: '課程 JSON', text: 'app data/lessons', group: 'core', kind: 'db' },
         { id: 'agent', label: 'agent.ts', text: '一個問題一個行程', group: 'agent', kind: 'process' },
         { id: 'claude', label: 'Claude Code', text: 'Agent SDK', group: 'agent', kind: 'external' },

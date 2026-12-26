@@ -1,4 +1,5 @@
-// Backend access. Inside Tauri this calls the Rust commands; in a browser served by a host with
+import { call, open } from './desktop';
+// Backend access. Inside Electron this calls the main process; in a browser served by a host with
 // remote access on, the same commands over HTTP (remoteApi.ts); in any other browser (design review,
 // screenshots) an in-memory store seeded with recorded lessons, which the demo build (demo.ts) only reads.
 import type { Answer, Draft, Folder, LearnerProfile, Lesson, LessonEvent, LessonMeta, LessonRecord, MentalModel, Note, Part, QuizEntry, ReviewEntry, SearchHit, Widget } from './lesson';
@@ -28,10 +29,10 @@ export interface FollowOpts {
   refs?: string[];
 }
 
-export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-export const isMacApp = inTauri && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
+export const inDesktop = typeof window !== 'undefined' && 'unfold' in window;
+export const isMacApp = inDesktop && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 /** A browser on another device, talking to a host over remote access (the host marks its pages). */
-export const remoteMode = !inTauri && typeof window !== 'undefined'
+export const remoteMode = !inDesktop && typeof window !== 'undefined'
   && ('__UNFOLD_REMOTE__' in window || import.meta.env.VITE_UNFOLD_REMOTE === '1');
 
 /** Request from the sidecar asking the desktop window to trial-run a code visual. */
@@ -114,10 +115,7 @@ export interface Api {
   trialResult(id: string, trial: number, problems: string[]): Promise<void>;
 }
 
-function tauriApi(): Api {
-  const core = import('@tauri-apps/api/core');
-  const event = import('@tauri-apps/api/event');
-  const call = async <T,>(cmd: string, args?: Record<string, unknown>) => (await core).invoke<T>(cmd, args);
+function desktopApi(): Api {
   return {
     listLessons: () => call('list_lessons'),
     searchLessons: (query) => call('search_lessons', { query }),
@@ -141,12 +139,10 @@ function tauriApi(): Api {
     startLesson: (question, gen, askFirst, refs, profile) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel, askFirst, refs, profile }),
     retryLesson: (id, gen) => call('retry_lesson', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
     async pickFolders() {
-      const { open } = await import('@tauri-apps/plugin-dialog');
       const r = await open({ directory: true, multiple: true, title: '選擇要參考的資料夾' });
       return r == null ? [] : Array.isArray(r) ? r : [r];
     },
     async pickFiles() {
-      const { open } = await import('@tauri-apps/plugin-dialog');
       const r = await open({ directory: false, multiple: true, title: '選擇要參考的檔案或圖片' });
       return r == null ? [] : Array.isArray(r) ? r : [r];
     },
@@ -154,17 +150,7 @@ function tauriApi(): Api {
     saveClipboardImage: (dataBase64, ext, name) => call('save_clipboard_image', { dataBase64, ext, name }),
     openPath: (path) => call('open_path', { path }),
     revealPath: (path) => call('reveal_path', { path }),
-    onDrop(cb) {
-      let off: (() => void) | undefined;
-      let dead = false;
-      import('@tauri-apps/api/webview').then((m) => m.getCurrentWebview().onDragDropEvent((e) => {
-        const p = e.payload;
-        if (p.type === 'drop') cb({ phase: 'drop', paths: p.paths });
-        else if (p.type === 'leave') cb({ phase: 'leave', paths: [] });
-        else cb({ phase: 'over', paths: p.type === 'enter' ? p.paths : [] });
-      })).then((u) => (dead ? u() : (off = u)));
-      return () => { dead = true; off?.(); };
-    },
+    onDrop: (cb) => window.unfold.onDrop(cb),
     answerLesson: (id, answers, gen) => call('answer_lesson', { id, answers, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
     continueCourse: (id, gen) => call('continue_course', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, codexModel: gen?.codexModel }),
     continueLesson: (id, question, gen, chapter, opts) => call('continue_lesson', {
@@ -186,34 +172,14 @@ function tauriApi(): Api {
     codexStatus: () => call('codex_status'),
     installBackend: (backend) => call('install_backend', { backend }),
     loginBackend: (backend) => call('login_backend', { backend }),
-    appVersion: async () => (await import('@tauri-apps/api/app')).getVersion(),
+    appVersion: () => call('app_version'),
     async checkUpdate() {
-      if (isMacApp) return null;
-      const { check } = await import('@tauri-apps/plugin-updater');
-      const u = await check();
-      if (!u) return null;
-      return {
-        version: u.version,
-        async install() {
-          await u.downloadAndInstall();
-          const { relaunch } = await import('@tauri-apps/plugin-process');
-          await relaunch();
-        },
-      };
+      const version = await call<string | null>('check_update');
+      return version ? { version, install: () => call<void>('install_update') } : null;
     },
     openLink: (url) => call('open_link', { url }),
-    onLessonEvent(cb) {
-      let off: (() => void) | undefined;
-      let dead = false;
-      event.then((m) => m.listen<LessonEvent>('lesson-event', (e) => cb(e.payload))).then((u) => (dead ? u() : (off = u)));
-      return () => { dead = true; off?.(); };
-    },
-    onVisualTrial(cb) {
-      let off: (() => void) | undefined;
-      let dead = false;
-      event.then((m) => m.listen<VisualTrialRequest>('visual-trial', (e) => cb(e.payload))).then((u) => (dead ? u() : (off = u)));
-      return () => { dead = true; off?.(); };
-    },
+    onLessonEvent: (cb) => window.unfold.listen('lesson-event', cb),
+    onVisualTrial: (cb) => window.unfold.listen('visual-trial', cb),
     trialResult: (id, trial, problems) => call('trial_result', { id, trial, problems }),
   };
 }
@@ -423,7 +389,7 @@ function mockApi(): Api {
       if (refs?.length) {
         const t: number[] = [];
         timers.set(id, t);
-        const paths = ['README.md', 'package.json', 'src-tauri/src/lib.rs', 'sidecar/agent.ts', 'src/App.tsx'];
+        const paths = ['README.md', 'package.json', 'electron/agent.ts', 'sidecar/agent.ts', 'src/App.tsx'];
         paths.forEach((p, k) => t.push(window.setTimeout(() => emit({ id, type: 'status', text: `正在讀 ${p}…` }), 200 + k * 260)));
         playChapter(id, { lesson: PREVIEW_ARCH, model: 'preview' }, t, paths.length * 260);
         return id;
@@ -591,7 +557,7 @@ function mockApi(): Api {
     async openPath() {},
     async revealPath() {},
     onDrop() { return () => {}; },
-    async openLink(url) { open(url, '_blank', 'noopener'); },
+    async openLink(url) { window.open(url, '_blank', 'noopener'); },
     onLessonEvent(cb) {
       const h = (e: Event) => cb((e as CustomEvent<LessonEvent>).detail);
       bus.addEventListener('e', h);
@@ -623,4 +589,4 @@ function mockApi(): Api {
   };
 }
 
-export const api: Api = inTauri ? tauriApi() : remoteMode ? httpApi() : mockApi();
+export const api: Api = inDesktop ? desktopApi() : remoteMode ? httpApi() : mockApi();

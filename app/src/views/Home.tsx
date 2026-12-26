@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, inTauri, type Ref } from '../api';
+import { api, inDesktop, type Ref } from '../api';
 import { Composer } from '../components/Composer';
 import { DEMO_NOTE, demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
@@ -209,7 +209,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, onNotify
                 {onSamples && <span>還沒裝好也沒關係，可以先看做好的範例課程。</span>}
               </div>
               <div className="setup-act">
-                {inTauri ? (
+                {inDesktop ? (
                   <>
                     <button type="button" className="btn pri" onClick={installBackend} disabled={installing}>
                       {installing ? '安裝中…' : '安裝'}

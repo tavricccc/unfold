@@ -1,5 +1,5 @@
 /**
- * Electron persistence layer ported from Rust `src-tauri/src/{library,answers,lib}.rs`.
+ * Electron persistence layer.
  *
  * Manages the app data directory (`root`), custom library directory (`storage.json`),
  * lesson JSON records (`lessons/*.json`), folders (`folders.json`), shared settings
@@ -103,7 +103,7 @@ export interface StoreOptions {
 export interface Store {
   /** App data directory (`root`). */
   readonly root: string;
-  /** Tauri-compatible command table keyed by snake_case command name with camelCase args. */
+  /** Desktop command table keyed by snake_case command name with camelCase args. */
   readonly commands: Record<string, (args?: any) => any>;
 
   // ---- Directories & Paths ----
@@ -169,7 +169,7 @@ const MAX_SETTINGS_BYTES = 16 * 1024;
 const MAX_CLIPBOARD_BASE64 = 35_000_000;
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif', 'ico']);
 const DANGEROUS_EXTS = new Set([
-  'exe', 'bat', 'cmd', 'com', 'msi', 'ps1', 'vbs', 'vbe', 'jse', 'wsf', 'wsh', 'scr', 'pif', 'reg', 'hta',
+  'exe', 'bat', 'cmd', 'com', 'msi', 'ps1', 'vbs', 'vbe', 'jse', 'wsf', 'wsh', 'scr', 'pif', 'reg', 'hta', 'lnk', 'url', 'js', 'msc', 'cpl', 'appref-ms', 'msix', 'application', 'command', 'desktop',
 ]);
 const MUTATING_COMMANDS = new Set([
   'create_folder',
@@ -395,7 +395,7 @@ interface ChapterLayout {
   steps: number;
 }
 
-function isChapterPart(part: JsonObject): boolean {
+export function isChapterPart(part: JsonObject): boolean {
   const mode = typeof part?.mode === 'string' ? part.mode : 'chapter';
   return mode === 'chapter';
 }
@@ -561,18 +561,18 @@ function saveNoteOnRecord(rec: JsonObject, noteInput: JsonObject): void {
   }
 }
 
-function hasNote(rec: JsonObject, id: string): boolean {
+export function hasNote(rec: JsonObject, id: string): boolean {
   return Array.isArray(rec?.notes) && rec.notes.some((n: any) => n?.id === id);
 }
 
-function addTurn(rec: JsonObject, id: string, turn: JsonObject): boolean {
+export function addTurn(rec: JsonObject, id: string, turn: JsonObject): boolean {
   const note = findAside(rec, 'notes', id);
   if (!note) return false;
   pushTo(note, 'talk', turn);
   return true;
 }
 
-function addRetell(rec: JsonObject, retell: JsonObject): void {
+export function addRetell(rec: JsonObject, retell: JsonObject): void {
   pushTo(rec, 'retells', retell);
 }
 
@@ -668,7 +668,7 @@ function deletePartOnRecord(rec: JsonObject, part: number): void {
   moveAsides(rec, 'retells', moved);
 }
 
-function replaceChapterOnRecord(rec: JsonObject, part: number, lesson: JsonObject): void {
+export function replaceChapterOnRecord(rec: JsonObject, part: number, lesson: JsonObject): void {
   const before = layoutOf(rec);
   if (part === 0) {
     rec.lesson = clone(lesson);
@@ -745,7 +745,7 @@ function courseWritten(rec: JsonObject): number {
   return first + rest;
 }
 
-function moreSteps(rec: JsonObject): number {
+export function moreSteps(rec: JsonObject): number {
   if (!Array.isArray(rec?.more)) return 0;
   let sum = 0;
   for (const p of rec.more) {
@@ -770,7 +770,7 @@ function lessonDisplayTitle(rec: JsonObject): string {
   return '';
 }
 
-function addCost(total: JsonValue, c: JsonValue): JsonValue {
+export function addCost(total: JsonValue, c: JsonValue): JsonValue {
   if (!isObj(total)) return clone(c);
   const out: JsonObject = clone(total);
   for (const k of ['usd', 'input', 'output', 'cacheRead', 'cacheWrite']) {
@@ -1329,7 +1329,7 @@ export function createStore(root: string, options: StoreOptions = {}): Store {
     return st;
   }
 
-  // ---- Raw Tauri-equivalent command handlers ----
+  // ---- Desktop command handlers ----
 
   const rawCommands: Record<string, (args?: any) => any> = {
     inspect_ref(args = {}): RefInfo {

@@ -3,32 +3,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { createAgent, type AgentStore, type JsonObject } from '../app/electron/agent.ts';
+import { createStore } from '../electron/store.ts';
+import { createAgent } from '../electron/agent.ts';
 
 function makeHarness(sidecarCode: string) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unfold-agent-test-'));
   const script = path.join(dir, 'fake-sidecar.cjs');
   fs.writeFileSync(script, sidecarCode, 'utf8');
 
-  const records = new Map<string, JsonObject>();
-  const rememberedRefs: string[] = [];
   const events: any[] = [];
-
-  const store: AgentStore = {
-    readRecord(id: string) {
-      const rec = records.get(id);
-      if (!rec) throw new Error(`missing record ${id}`);
-      return structuredClone(rec);
-    },
-    writeRecord(id: string, rec: JsonObject) {
-      records.set(id, structuredClone(rec));
-    },
-    rememberRef(p: string) {
-      rememberedRefs.push(p);
-    },
-  };
-
-  const agent = createAgent(dir, script, store, (ev) => {
+  const store = createStore(dir);
+  const agent = createAgent(script, store, (ev) => {
     events.push(ev);
   });
 
@@ -47,7 +32,7 @@ function makeHarness(sidecarCode: string) {
     fs.rmSync(dir, { recursive: true, force: true });
   };
 
-  return { dir, script, records, rememberedRefs, events, store, agent, waitFor, cleanup };
+  return { dir, script, events, store, agent, waitFor, cleanup };
 }
 
 test('start_lesson spawns sidecar with ELECTRON_RUN_AS_NODE and handles session/partial/lesson', async () => {
@@ -84,13 +69,13 @@ test('start_lesson spawns sidecar with ELECTRON_RUN_AS_NODE and handles session/
   try {
     const id = h.agent.commands.start_lesson({ question: '  What is entropy?  ' });
     assert.match(id, /^[0-9a-f]+$/);
-    assert.equal(h.records.get(id)?.status, 'generating');
-    assert.equal(h.records.get(id)?.question, 'What is entropy?');
+    assert.equal(h.store.readRecord(id)?.status, 'generating');
+    assert.equal(h.store.readRecord(id)?.question, 'What is entropy?');
     assert.ok(h.events.some((e) => e.id === id && e.type === 'changed'));
 
-    await h.waitFor(() => h.records.get(id)?.status === 'ready');
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'ready');
 
-    const rec = h.records.get(id)!;
+    const rec = h.store.readRecord(id)!;
     assert.equal(rec.session, 'sess-1');
     assert.equal(rec.backend, 'claude');
     assert.equal(rec.draft, undefined);
@@ -147,13 +132,13 @@ test('askFirst -> ask -> answer_lesson -> lesson accumulates cost', async () => 
   `);
   try {
     const id = h.agent.commands.start_lesson({ question: 'Fourier', askFirst: true });
-    await h.waitFor(() => h.records.get(id)?.status === 'asking');
-    assert.equal(h.records.get(id)?.askFirst, true);
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'asking');
+    assert.equal(h.store.readRecord(id)?.askFirst, true);
 
     h.agent.commands.answer_lesson({ id, answers: [{ id: 'q1', value: 'beginner' }] });
-    await h.waitFor(() => h.records.get(id)?.status === 'ready');
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'ready');
 
-    const rec = h.records.get(id)!;
+    const rec = h.store.readRecord(id)!;
     assert.deepEqual(rec.answers, [{ id: 'q1', value: 'beginner' }]);
     assert.equal(rec.model, 'm2');
     assert.deepEqual(rec.cost, {
@@ -204,9 +189,9 @@ test('start_lesson and continue_lesson normalize refs, merge newRefs, and carry 
     fs.writeFileSync(f2, 'two');
 
     const id = h.agent.commands.start_lesson({ question: 'Read files', refs: [f1, f1] });
-    await h.waitFor(() => h.records.get(id)?.status === 'ready');
-    assert.equal(h.records.get(id)?.refs?.length, 1);
-    assert.equal(h.rememberedRefs.length, 2);
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'ready');
+    assert.equal(h.store.readRecord(id)?.refs?.length, 1);
+    assert.ok(h.store.isAllowedPath(f1));
 
     h.agent.commands.continue_lesson({
       id,
@@ -216,9 +201,9 @@ test('start_lesson and continue_lesson normalize refs, merge newRefs, and carry 
       quote: '  important quote  ',
       refs: [f2],
     });
-    await h.waitFor(() => !h.records.get(id)?.pending);
+    await h.waitFor(() => !h.store.readRecord(id)?.pending);
 
-    const rec = h.records.get(id)!;
+    const rec = h.store.readRecord(id)!;
     assert.equal(rec.refs.length, 2);
     assert.equal(rec.more.length, 1);
     assert.equal(rec.more[0].quote, 'important quote');
@@ -265,9 +250,9 @@ test('outline and continue_course advance course chapters', async () => {
   `);
   try {
     const id = h.agent.commands.start_lesson({ question: 'Big topic' });
-    await h.waitFor(() => h.records.get(id)?.status === 'ready');
-    assert.equal(h.records.get(id)?.course?.outline?.length, 2);
-    assert.equal(h.records.get(id)?.pending?.course, true);
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'ready');
+    assert.equal(h.store.readRecord(id)?.course?.outline?.length, 2);
+    assert.equal(h.store.readRecord(id)?.pending?.course, true);
 
     // Simulate failed pending next chapter so continue_course can resume it
     const rec = h.store.readRecord(id);
@@ -275,9 +260,9 @@ test('outline and continue_course advance course chapters', async () => {
     h.store.writeRecord(id, rec);
 
     h.agent.commands.continue_course({ id });
-    await h.waitFor(() => !h.records.get(id)?.pending);
-    assert.equal(h.records.get(id)?.more?.length, 1);
-    assert.equal(h.records.get(id)?.more?.[0]?.course, true);
+    await h.waitFor(() => !h.store.readRecord(id)?.pending);
+    assert.equal(h.store.readRecord(id)?.more?.length, 1);
+    assert.equal(h.store.readRecord(id)?.more?.[0]?.course, true);
   } finally {
     h.cleanup();
   }
@@ -324,14 +309,14 @@ test('ask_note and ask_retell append responses to the lesson record', async () =
     assert.throws(() => h.agent.commands.ask_note({ id: 'L1', note: 'missing', question: 'hi' }), /找不到這則旁註/);
 
     h.agent.commands.ask_note({ id: 'L1', note: 'n1', question: 'why?' });
-    await h.waitFor(() => !h.records.get('L1')?.pending);
-    assert.equal(h.records.get('L1')?.notes[0].talk[0].a, 'note answer');
+    await h.waitFor(() => !h.store.readRecord('L1')?.pending);
+    assert.equal(h.store.readRecord('L1')?.notes[0].talk[0].a, 'note answer');
 
     h.agent.commands.ask_retell({ id: 'L1', chapter: 0, part: 0, said: 'in my words' });
-    await h.waitFor(() => !h.records.get('L1')?.pending);
-    assert.equal(h.records.get('L1')?.retells.length, 1);
-    assert.match(h.records.get('L1')?.retells[0].id, /^r[0-9a-f]+$/);
-    assert.equal(h.records.get('L1')?.retells[0].text, 'good job');
+    await h.waitFor(() => !h.store.readRecord('L1')?.pending);
+    assert.equal(h.store.readRecord('L1')?.retells.length, 1);
+    assert.match(h.store.readRecord('L1')?.retells[0].id, /^r[0-9a-f]+$/);
+    assert.equal(h.store.readRecord('L1')?.retells[0].text, 'good job');
   } finally {
     h.cleanup();
   }
@@ -382,9 +367,9 @@ test('regenerate_chapter replaces chapter, refiles quiz/review, drops chapter no
     });
 
     h.agent.commands.regenerate_chapter({ id: 'L2', chapter: 0, instruction: 'shorter' });
-    await h.waitFor(() => !h.records.get('L2')?.pending);
+    await h.waitFor(() => !h.store.readRecord('L2')?.pending);
 
-    const rec = h.records.get('L2')!;
+    const rec = h.store.readRecord('L2')!;
     assert.equal(rec.lesson.title, 'New Ch1');
     assert.equal(rec.model, 'm-new');
     // Old 0-1 dropped; extension shifted from 0-2 -> 0-1; chapter 2 stayed 1-0
@@ -438,8 +423,8 @@ test('visual-trial event and trial_result round-trip over sidecar stdin/stdout',
     assert.equal(trialEv.count, 1);
 
     h.agent.commands.trial_result({ id, trial: 42, problems: ['clip'] });
-    await h.waitFor(() => h.records.get(id)?.status === 'ready');
-    assert.deepEqual(h.records.get(id)?.lesson?.problems, ['clip']);
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'ready');
+    assert.deepEqual(h.store.readRecord(id)?.lesson?.problems, ['clip']);
   } finally {
     h.cleanup();
   }
@@ -454,7 +439,7 @@ test('cancel_lesson kills sidecar, marks error, and suppresses close failure', a
     const id = h.agent.commands.start_lesson({ question: 'Long task' });
     h.agent.commands.cancel_lesson({ id });
 
-    const rec = h.records.get(id)!;
+    const rec = h.store.readRecord(id)!;
     assert.equal(rec.status, 'error');
     assert.equal(rec.error, '你停止了這次生成');
 
@@ -491,15 +476,15 @@ test('retry_lesson retries error record and sidecar exit without result fails gr
   `);
   try {
     const id = h.agent.commands.start_lesson({ question: 'crash' });
-    await h.waitFor(() => h.records.get(id)?.status === 'error');
-    assert.match(h.records.get(id)?.error, /kaboom/);
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'error');
+    assert.match(h.store.readRecord(id)?.error, /kaboom/);
 
     const r = h.store.readRecord(id);
     r.question = 'ok now';
     h.store.writeRecord(id, r);
     h.agent.commands.retry_lesson({ id });
-    await h.waitFor(() => h.records.get(id)?.status === 'ready');
-    assert.equal(h.records.get(id)?.lesson?.title, 'Recovered');
+    await h.waitFor(() => h.store.readRecord(id)?.status === 'ready');
+    assert.equal(h.store.readRecord(id)?.lesson?.title, 'Recovered');
   } finally {
     h.cleanup();
   }
@@ -509,7 +494,7 @@ test('install_backend and login_backend reject unsupported backends', async () =
   const h = makeHarness('process.exit(0);');
   try {
     await assert.rejects(() => h.agent.commands.install_backend({ backend: 'nope' }), /不支援的引擎/);
-    assert.throws(() => h.agent.commands.login_backend({ backend: 'nope' }), /不支援的引擎/);
+    await assert.rejects(async () => h.agent.commands.login_backend({ backend: 'nope' }), /不支援的引擎/);
   } finally {
     h.cleanup();
   }

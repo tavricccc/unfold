@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, inTauri, isMacApp } from './api';
+import { api, inDesktop, isMacApp } from './api';
 import type { Folder, LessonMeta } from './lesson';
 import { CommandPalette } from './components/CommandPalette';
 import { ContextMenuProvider, type MenuItem } from './components/ContextMenu';
@@ -90,7 +90,7 @@ export default function App() {
 
   // the contest build opens with the samples already in an empty library; once, so deleted ones stay deleted
   const seedSamples = useCallback(async () => {
-    if (!inTauri || import.meta.env.VITE_UNFOLD_SEED !== '1' || localStorage.getItem(SEEDED)) return;
+    if (!inDesktop || import.meta.env.VITE_UNFOLD_SEED !== '1' || localStorage.getItem(SEEDED)) return;
     try {
       if ((await api.listLessons()).length === 0) {
         await (await import('./samples')).addSamples();
@@ -121,7 +121,7 @@ export default function App() {
   }, [refresh, seedSamples, checkClaude]);
 
   useEffect(() => {
-    if (!inTauri) return;
+    if (!inDesktop) return;
     return api.onVisualTrial((req) => {
       void runTrial(req.widget, req.count).then(
         (problems) => api.trialResult(req.id, req.trial, problems),
@@ -245,10 +245,10 @@ export default function App() {
           onDelete={deleteLesson} onSearch={() => { setDrawer(false); setCmdOpen(true); }} collapsed={!sideOpen}
           onCreateFolder={createFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder}
           onUpdateLesson={updateLessonMeta}
-          onExport={inTauri ? exportLesson : undefined}
+          onExport={inDesktop ? exportLesson : undefined}
         />
         {view.name === 'home' && (
-          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id, retell) => setView({ name: 'lesson', id, retell })} onReview={() => setView({ name: 'review' })} onError={(m) => notify(m, 'err')} onNotify={notify} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
+          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id, retell) => setView({ name: 'lesson', id, retell })} onReview={() => setView({ name: 'review' })} onError={(m) => notify(m, 'err')} onNotify={notify} claude={claude} onRecheck={checkClaude} onSamples={inDesktop ? addSampleLessons : undefined} />
         )}
         {view.name === 'lesson' && (
           <LessonView
