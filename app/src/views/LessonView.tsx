@@ -10,7 +10,7 @@ import { demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
 import { NoteCard, NotesMenu } from '../components/Notes';
 import { baseName, RefChip, refIcon, resolveSourcePath } from '../components/RefChips';
-import { Icon, rich, stripRich } from '../icons';
+import { Icon, providerIcon, rich, stripRich } from '../icons';
 import { chaptersOf, costsOf, courseWritten, itemsOf, noteItem, passageBefore, placeOf, sceneOf, suggestionsFor, type Chapter, type Item } from '../chapters';
 import {
   KIT_KINDS, type Answer, type Ask as Questions, type Board as BoardSpec, type Cost, type Course, type Draft,
@@ -1235,7 +1235,7 @@ function GenFoot({ gen, settings, update, cost, children }: {
     <>
       {settings && update
         ? <GenPicker settings={settings} update={update} showAskFirst={false} up />
-        : <span className="chip"><i />{gen.backend === 'agy' ? (gen.agyModel || 'Antigravity') : `${MODEL_LABEL[gen.model]} · ${EFFORT_LABEL[gen.effort]}`}</span>}
+        : <span className="chip">{providerIcon(gen.backend)}{gen.backend === 'agy' ? (gen.agyModel || 'Antigravity') : `${MODEL_LABEL[gen.model]} · ${EFFORT_LABEL[gen.effort]}`}</span>}
       {children}
       {cost && <CostTag cost={cost} />}
     </>

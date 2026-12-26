@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { api, inTauri, isMacApp, remoteMode } from '../api';
 import { LibrarySettings } from '../components/LibrarySettings';
 import { RemoteDeviceSettings, RemoteHostSettings } from '../components/RemoteSettings';
-import { Icon } from '../icons';
+import { Icon, providerIcon } from '../icons';
 import {
   BACKENDS, BACKEND_LABEL, EFFORTS, EFFORT_LABEL, FONT_SIZE_LABEL, LEARNER_LEVELS, LEVEL_LABEL, MODEL_LABEL, STYLE_LABEL, TEACH_STYLES,
   type Accent, type FontSize, type Model, type Settings, type Theme,
@@ -145,7 +145,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                 <div className="seg">
                   {BACKENDS.map((b) => (
                     <button key={b} type="button" className={settings.backend === b ? 'on' : ''} onClick={() => update({ backend: b })}>
-                      {BACKEND_LABEL[b]}
+                      {providerIcon(b)}{BACKEND_LABEL[b]}
                     </button>
                   ))}
                 </div>
