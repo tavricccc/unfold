@@ -7,6 +7,9 @@ export type { LearnerLevel, LearnerProfile, TeachStyle };
 export type Theme = 'light' | 'dark' | 'system';
 export type Accent = 'teal' | 'orange' | 'coral' | 'mono';
 const ACCENTS: Accent[] = ['teal', 'orange', 'coral', 'mono'];
+export type Backend = 'claude' | 'agy';
+export const BACKENDS: Backend[] = ['claude', 'agy'];
+export const BACKEND_LABEL: Record<Backend, string> = { claude: 'Claude Code', agy: 'Antigravity (agy)' };
 export type Model = 'sonnet' | 'opus' | 'haiku';
 /** How hard the model thinks. */
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -27,7 +30,9 @@ export const TEACH_STYLES: TeachStyle[] = ['balanced', 'intuitive', 'rigorous', 
 export interface Settings {
   theme: Theme;
   accent: Accent;
+  backend: Backend;
   model: Model;
+  agyModel: string;
   effort: Effort;
   askFirst: boolean;
   fontSize: FontSize;
@@ -51,7 +56,9 @@ const DEFAULT_PROFILE: Required<LearnerProfile> = {
 const DEFAULTS: Settings = {
   theme: 'system',
   accent: 'orange',
+  backend: 'claude',
   model: 'sonnet',
+  agyModel: '',
   effort: 'low',
   askFirst: false,
   fontSize: 'md',
@@ -76,7 +83,7 @@ function cleanProfile(raw: unknown): Required<LearnerProfile> {
 }
 
 /** Kept with the lesson library and synced; the rest (layout) stays on each device. */
-const SHARED = ['theme', 'accent', 'model', 'effort', 'askFirst', 'fontSize', 'reducedMotion', 'profile'] as const;
+const SHARED = ['theme', 'accent', 'backend', 'model', 'agyModel', 'effort', 'askFirst', 'fontSize', 'reducedMotion', 'profile'] as const;
 const sharedOf = (s: Settings) => Object.fromEntries(SHARED.map((k) => [k, s[k]]));
 const pickShared = (raw: Record<string, unknown>) =>
   Object.fromEntries(SHARED.filter((k) => k in raw).map((k) => [k, raw[k]]));
@@ -85,7 +92,9 @@ function clean(raw: Record<string, unknown>): Settings {
   try {
     const s = { ...DEFAULTS, ...raw } as Settings;
     if (!(['light', 'dark', 'system'] as unknown[]).includes(s.theme)) s.theme = DEFAULTS.theme;
+    if (!(BACKENDS as unknown[]).includes(s.backend)) s.backend = DEFAULTS.backend;
     if (!(MODELS as unknown[]).includes(s.model)) s.model = DEFAULTS.model;
+    s.agyModel = typeof raw.agyModel === 'string' ? raw.agyModel.slice(0, 120) : '';
     s.askFirst = Boolean(s.askFirst);
     if (!ACCENTS.includes(s.accent)) s.accent = DEFAULTS.accent;
     if (!EFFORTS.includes(s.effort)) s.effort = DEFAULTS.effort;
@@ -126,8 +135,13 @@ export const STYLE_LABEL: Record<TeachStyle, string> = {
 };
 
 /** What a generation is asked to run with. */
-export interface Gen { model: Model; effort: Effort }
-export const genOf = (s: Settings): Gen => ({ model: s.model, effort: s.effort });
+export interface Gen { backend?: Backend; model: Model; effort: Effort; agyModel?: string }
+export const genOf = (s: Settings): Gen => ({
+  backend: s.backend,
+  model: s.model,
+  effort: s.effort,
+  ...(s.backend === 'agy' && s.agyModel.trim() ? { agyModel: s.agyModel.trim() } : {}),
+});
 export const profileOf = (s: Settings): LearnerProfile | undefined => {
   const { level, style, custom } = s.profile;
   const trimmed = custom.trim();

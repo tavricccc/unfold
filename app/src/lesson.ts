@@ -464,8 +464,10 @@ export interface LessonRecord {
   pending?: Pending;
   /** the learner's own chapter titles, by chapter index */
   names?: Record<string, string>;
-  /** the Claude Code session the lesson was written in; follow-ups resume it */
+  /** the session the lesson was written in; follow-ups resume it */
   session?: string;
+  /** which CLI backend created this lesson ('claude' by default) */
+  backend?: 'claude' | 'agy';
   /** whether the learner toggled askFirst when starting this lesson */
   askFirst?: boolean;
   /** the questions Claude asked before teaching */

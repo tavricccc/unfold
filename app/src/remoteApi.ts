@@ -147,8 +147,8 @@ export function httpApi(): Api {
     saveReview: (id, sceneKey, questionId, entry) => call('save_review', { id, sceneKey, questionId, entry }),
     saveNote: (id, note) => call('save_note', { id, note }),
     deleteNote: (id, note) => call('delete_note', { id, note }),
-    askNote: (id, note, question, gen) => call('ask_note', { id, note, question, model: gen?.model, effort: gen?.effort }),
-    askRetell: (id, chapter, part, said, gen) => call('ask_retell', { id, chapter, part, said, model: gen?.model, effort: gen?.effort }),
+    askNote: (id, note, question, gen) => call('ask_note', { id, note, question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
+    askRetell: (id, chapter, part, said, gen) => call('ask_retell', { id, chapter, part, said, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
     keepRetell: (id, retell, kept) => call('keep_retell', { id, retell, kept }),
     deleteRetell: (id, retell) => call('delete_retell', { id, retell }),
     listModels: () => call('list_models'),
@@ -157,8 +157,8 @@ export function httpApi(): Api {
     createFolder: (name) => call('create_folder', { name }),
     renameFolder: (id, name) => call('rename_folder', { id, name }),
     deleteFolder: (id) => call('delete_folder', { id }),
-    startLesson: (question, gen, askFirst, refs, profile) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, askFirst, refs, profile }),
-    retryLesson: (id, gen) => call('retry_lesson', { id, model: gen?.model, effort: gen?.effort }),
+    startLesson: (question, gen, askFirst, refs, profile) => call('start_lesson', { question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, askFirst, refs, profile }),
+    retryLesson: (id, gen) => call('retry_lesson', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
     pickFolders: () => requestPick('folders'),
     pickFiles: () => requestPick('files'),
     inspectRef: (path) => call('inspect_ref', { path }),
@@ -175,14 +175,14 @@ export function httpApi(): Api {
       dropSubs.add(cb);
       return () => { dropSubs.delete(cb); };
     },
-    answerLesson: (id, answers, gen) => call('answer_lesson', { id, answers, model: gen?.model, effort: gen?.effort }),
-    continueCourse: (id, gen) => call('continue_course', { id, model: gen?.model, effort: gen?.effort }),
+    answerLesson: (id, answers, gen) => call('answer_lesson', { id, answers, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
+    continueCourse: (id, gen) => call('continue_course', { id, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel }),
     continueLesson: (id, question, gen, chapter, opts) => call('continue_lesson', {
-      id, question, model: gen?.model, effort: gen?.effort, chapter,
+      id, question, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, chapter,
       step: opts?.step, quote: opts?.quote, refs: opts?.refs,
     }),
     regenerateChapter: (id, chapter, gen, instruction) => call('regenerate_chapter', {
-      id, chapter, model: gen?.model, effort: gen?.effort, instruction,
+      id, chapter, model: gen?.model, effort: gen?.effort, backend: gen?.backend, agyModel: gen?.agyModel, instruction,
     }),
     deletePart: (id, part) => call('delete_part', { id, part }),
     dismissPending: (id) => call('dismiss_pending', { id }),
@@ -192,6 +192,7 @@ export function httpApi(): Api {
     setSettings: (settings) => call('set_settings', { settings }),
     cancelLesson: (id) => call('cancel_lesson', { id }),
     claudeStatus: () => call('claude_status'),
+    agyStatus: () => call('agy_status'),
     appVersion: () => http<{ version: string }>('/api/health').then((h) => h.version),
     // The host updates itself; a browser always runs the host's version.
     checkUpdate: async () => null,

@@ -1235,7 +1235,7 @@ function GenFoot({ gen, settings, update, cost, children }: {
     <>
       {settings && update
         ? <GenPicker settings={settings} update={update} showAskFirst={false} up />
-        : <span className="chip"><i />{MODEL_LABEL[gen.model]}{` · ${EFFORT_LABEL[gen.effort]}`}</span>}
+        : <span className="chip"><i />{gen.backend === 'agy' ? (gen.agyModel || 'Antigravity') : `${MODEL_LABEL[gen.model]} · ${EFFORT_LABEL[gen.effort]}`}</span>}
       {children}
       {cost && <CostTag cost={cost} />}
     </>

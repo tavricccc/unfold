@@ -11,12 +11,18 @@ export function GenPicker({ settings, update, showAskFirst = true, up = false }:
 }) {
   return (
     <span className="gp">
-      <Pick label="模型" value={settings.model} options={MODELS.map((m) => [m, MODEL_LABEL[m]])} onPick={(model) => update({ model })} dot up={up} />
-      <Pick label="思考深度" value={settings.effort} options={EFFORTS.map((e) => [e, EFFORT_LABEL[e]])} onPick={(effort) => update({ effort })} up={up} />
+      {settings.backend === 'agy' ? (
+        <span className="chip pb" title="目前使用 Antigravity ACP (agy acp)"><i />{settings.agyModel.trim() || 'Antigravity'}</span>
+      ) : (
+        <>
+          <Pick label="模型" value={settings.model} options={MODELS.map((m) => [m, MODEL_LABEL[m]])} onPick={(model) => update({ model })} dot up={up} />
+          <Pick label="思考深度" value={settings.effort} options={EFFORTS.map((e) => [e, EFFORT_LABEL[e]])} onPick={(effort) => update({ effort })} up={up} />
+        </>
+      )}
       {showAskFirst && (
         <button
           type="button" className={`chip pb tg${settings.askFirst ? ' on' : ''}`} aria-pressed={settings.askFirst}
-          onClick={() => update({ askFirst: !settings.askFirst })} title="開始前先問你想怎麼學；關閉時由 Claude 判斷要不要問"
+          onClick={() => update({ askFirst: !settings.askFirst })} title="開始前先問你想怎麼學；關閉時由 AI 判斷要不要問"
         >{settings.askFirst && <Icon.check />}先問我</button>
       )}
     </span>

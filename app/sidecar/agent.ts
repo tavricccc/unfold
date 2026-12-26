@@ -33,6 +33,7 @@ import { z } from 'zod';
 import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } from '../src/chapters.ts';
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
+import { AcpAuthError, extractJson, runAcpPrompt, streamingJsonSlice } from './acp.ts';
 import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, realBreaks, sceneProblems, sketchProblems, trialScenes, type TrialTarget } from './check.ts';
 import { compiled, compiledSteps } from './jsx.ts';
@@ -51,7 +52,7 @@ const OWN_TOOLS = [READ_TOOL, CALC_TOOL, PROGRESS_TOOL];
 const emit = (o: unknown) => process.stdout.write(JSON.stringify(o) + '\n');
 
 interface Req {
-  question: string; model?: string; effort?: string; askFirst?: boolean; refs?: string[];
+  question: string; backend?: 'claude' | 'agy'; model?: string; agyModel?: string; effort?: string; askFirst?: boolean; refs?: string[];
   record?: LessonRecord; at?: number; step?: number; quote?: string; newRefs?: string[];
   answers?: Reply[]; course?: boolean; profile?: LearnerProfile;
   regenerate?: { chapter: number; replacePart: number; instruction?: string };
@@ -298,7 +299,8 @@ async function main() {
   };
 
   emit({ type: 'status', text: rec ? '正在讀你的追問…' : '正在讀你的問題…' });
-  let model = req.model ?? 'sonnet';
+  const backend: 'claude' | 'agy' = req.backend === 'agy' || (!req.backend && rec?.backend === 'agy') ? 'agy' : 'claude';
+  let model = backend === 'agy' ? (req.agyModel?.trim() || '') : (req.model ?? 'sonnet');
   // Left out, the model runs at its own default; a level the model lacks is lowered by Claude Code.
   const effort = EFFORTS.find((e) => e === req.effort);
 
@@ -355,10 +357,8 @@ async function main() {
   let prefix = '';
   const setPhase = (p: string) => { if (prefix + p !== phase) { phase = prefix + p; emit({ type: 'status', text: phase }); } };
 
-  /** One run. Returns the answer and the run's cost; `shown` tells whether the learner saw any of it. */
-  const run = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
-    let json = '';
-    let block = '';
+  /** Shared streaming-JSON draft emitter used by both Claude Code and Antigravity ACP runs. */
+  const makeDraftStreamer = (shown: { any: boolean }) => {
     let sent = '';
     /** how many streamed steps can be played, and the step count and closure it was worked out for */
     let ready = 0, playAt = '';
@@ -395,6 +395,93 @@ async function main() {
       }
       return false;
     };
+    const push = (json: string) => {
+      if (!json) return;
+      const d = parsePartial(json) as (Answer & { suggestions?: unknown }) | undefined;
+      if (!d) return;
+      const steps = d.steps ?? [];
+      // the steps are done once a field written after them has begun
+      const sketching = 'sketches' in d || /"sketches"\s*:/.test(json);
+      const closed = 'suggestions' in d || 'edits' in d;
+      if (d.mode === 'chapter') {
+        lastDraft = d;
+        lastClosed = closed;
+        const at = `${steps.length}|${closed}`;
+        if (at !== playAt) { playAt = at; ready = Math.max(ready, playableSteps(steps, closed, canPlayDraft)); }
+      } else ready = 0;
+      const draft = draftOf(d);
+      if (d.mode === 'text' || d.mode === 'retell') draft.text = streamingText(json) ?? d.text;
+      // questions and a course plan arrive whole; only their title or opening line streams
+      if (d.mode === 'ask') { draft.text = d.text; setPhase('正在想要先問你什麼…'); }
+      if (d.mode === 'course') setPhase('正在規劃整課…');
+      const sk = d.mode === 'chapter' && !ready ? streamingSketch(json) : undefined;
+      const now = Date.now();
+      const key = `${draft.mode}|${draft.title ?? ''}|${steps.length}|${ready}|${Math.floor((draft.text?.length ?? 0) / 12)}`;
+      const baseChanged = (draft.title || draft.text || steps.length) && key !== sent;
+      const sketchChanged = !!sk && sk.count > sketchCount && now - sketchAt >= 400;
+      if (baseChanged || sketchChanged) {
+        if (sk) {
+          draft.sketching = sk.svg;
+          if (sk.count > sketchCount) { sketchCount = sk.count; sketchAt = now; }
+        }
+        sent = key; shown.any = true;
+        emit({ type: 'partial', lesson: draft });
+      }
+      const drawing = steps[steps.length - 1]?.scene;
+      if (sketching) setPhase(d.mode === 'retell' ? '正在畫出你講的模型…' : '正在畫給你看…');
+      else if (drawing || d.edits) setPhase(drawing?.kind === 'bubble-sort' ? '正在排好要比的數字…' : '正在畫給你看…');
+      else if (draft.text) setPhase('正在回答…');
+      else if (draft.steps?.length) setPhase('正在寫步驟…');
+    };
+    return { push, finish: () => { runDone = true; } };
+  };
+
+  /** One run via `agy acp --stdio`. Returns the answer and usage. */
+  const runAgy = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
+    const streamer = makeDraftStreamer(shown);
+    const schemaNote = [
+      '# Output format',
+      'Respond with ONLY a single valid JSON object matching this JSON Schema (no markdown commentary outside the JSON):',
+      JSON.stringify(RESPONSE_SCHEMA),
+    ].join('\n');
+    const fullPrompt = resume
+      ? `${prompt}\n\nRespond with ONLY a single valid JSON object matching the previously provided JSON Schema.`
+      : `${systemPrompt}\n\n${schemaNote}\n\n# Current request\n${prompt}`;
+    try {
+      setPhase('正在想怎麼教…');
+      const res = await runAcpPrompt({
+        cwd: process.cwd(),
+        refs,
+        addDirs,
+        resume,
+        model: model || undefined,
+        prompt: fullPrompt,
+        onSession: (id) => { sid = id; emit({ type: 'session', id, backend: 'agy' }); },
+        onText: (_delta, acc) => streamer.push(streamingJsonSlice(acc)),
+        onTool: (toolCall) => {
+          const k = (toolCall.kind ?? '').toLowerCase();
+          if (k === 'read' || k === 'search' || k === 'list') setPhase('正在讀資料…');
+        },
+        onRead: (p) => reads.add(shortPath(p, refs)),
+      });
+      model = res.model || model || 'agy';
+      const parsed = extractJson(res.text);
+      if (!parsed) throw new Error('agy acp 沒有回傳有效的 JSON 回答');
+      return { answer: realBreaks(parsed) as unknown as Answer, cost: res.cost };
+    } catch (e) {
+      if (e instanceof AcpAuthError) throw new AccountError(AGY_LOGIN);
+      throw e;
+    } finally {
+      streamer.finish();
+    }
+  };
+
+  /** One run. Returns the answer and the run's cost; `shown` tells whether the learner saw any of it. */
+  const run = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
+    if (backend === 'agy') return runAgy(prompt, resume, shown);
+    let json = '';
+    let block = '';
+    const streamer = makeDraftStreamer(shown);
     const q = query({
       prompt,
       options: {
@@ -427,7 +514,7 @@ async function main() {
         if (m.type === 'assistant' && m.error && ACCOUNT_ERRORS[m.error]) throw new AccountError(ACCOUNT_ERRORS[m.error]);
         if (m.type === 'system' && m.subtype === 'init') {
           if (m.model) model = m.model;
-          if (m.session_id) { sid = m.session_id; emit({ type: 'session', id: m.session_id }); }
+          if (m.session_id) { sid = m.session_id; emit({ type: 'session', id: m.session_id, backend: 'claude' }); }
         }
         if (m.type === 'stream_event') {
           const ev = m.event;
@@ -478,41 +565,7 @@ async function main() {
           }
           if (ev?.type === 'content_block_delta' && ev.delta?.type === 'input_json_delta' && !OWN_TOOLS.includes(block)) {
             json += ev.delta.partial_json;
-            const d = parsePartial(json) as (Answer & { suggestions?: unknown }) | undefined;
-            if (!d) continue;
-            const steps = d.steps ?? [];
-            // the steps are done once a field written after them has begun
-            const sketching = 'sketches' in d || /"sketches"\s*:/.test(json);
-            const closed = 'suggestions' in d || 'edits' in d;
-            if (d.mode === 'chapter') {
-              lastDraft = d;
-              lastClosed = closed;
-              const at = `${steps.length}|${closed}`;
-              if (at !== playAt) { playAt = at; ready = Math.max(ready, playableSteps(steps, closed, canPlayDraft)); }
-            } else ready = 0;
-            const draft = draftOf(d);
-            if (d.mode === 'text' || d.mode === 'retell') draft.text = streamingText(json) ?? d.text;
-            // questions and a course plan arrive whole; only their title or opening line streams
-            if (d.mode === 'ask') { draft.text = d.text; setPhase('正在想要先問你什麼…'); }
-            if (d.mode === 'course') setPhase('正在規劃整課…');
-            const sk = d.mode === 'chapter' && !ready ? streamingSketch(json) : undefined;
-            const now = Date.now();
-            const key = `${draft.mode}|${draft.title ?? ''}|${steps.length}|${ready}|${Math.floor((draft.text?.length ?? 0) / 12)}`;
-            const baseChanged = (draft.title || draft.text || steps.length) && key !== sent;
-            const sketchChanged = !!sk && sk.count > sketchCount && now - sketchAt >= 400;
-            if (baseChanged || sketchChanged) {
-              if (sk) {
-                draft.sketching = sk.svg;
-                if (sk.count > sketchCount) { sketchCount = sk.count; sketchAt = now; }
-              }
-              sent = key; shown.any = true;
-              emit({ type: 'partial', lesson: draft });
-            }
-            const drawing = steps[steps.length - 1]?.scene;
-            if (sketching) setPhase(d.mode === 'retell' ? '正在畫出你講的模型…' : '正在畫給你看…');
-            else if (drawing || d.edits) setPhase(drawing?.kind === 'bubble-sort' ? '正在排好要比的數字…' : '正在畫給你看…');
-            else if (draft.text) setPhase('正在回答…');
-            else if (draft.steps?.length) setPhase('正在寫步驟…');
+            streamer.push(json);
           }
         }
         if (m.type === 'result') {
@@ -535,7 +588,7 @@ async function main() {
       }
       throw new Error('generation ended without a result');
     } finally {
-      runDone = true;
+      streamer.finish();
     }
   };
 
@@ -628,7 +681,7 @@ async function main() {
 
   // Resumes the lesson's session, or starts a new one from `fresh()` when it cannot be resumed.
   const resumeOr = async (prompt: string, fresh: () => string) => {
-    if (rec.session) {
+    if (rec.session && (rec.backend ?? 'claude') === backend) {
       const shown = { any: false };
       try {
         return await run(prompt, rec.session, shown);
@@ -726,6 +779,7 @@ const WEB_TOOLS = [WEB_SEARCH, WEB_FETCH];
 /** Problems with the learner's Claude account: retrying or a new session cannot fix them. */
 class AccountError extends Error {}
 const LOGIN = 'Claude Code 還沒登入：在終端機執行 claude，用 /login 登入後再試一次';
+const AGY_LOGIN = 'Antigravity CLI 還沒登入：在終端機執行 agy login（或 agy acp --login）後再試一次';
 const ACCOUNT_ERRORS: Record<string, string> = {
   authentication_failed: LOGIN,
   oauth_org_not_allowed: '這個 Claude 帳號的組織不允許使用 Claude Code',
