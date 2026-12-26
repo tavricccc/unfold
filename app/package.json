@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "dev:demo": "vite --mode demo",
     "build:demo": "tsc --noEmit && vite build --mode demo --base ./ --outDir dist-demo",
-    "build:contest": "bun run typecheck && vite build --mode contest && node tools/desktop.mjs && electron-builder --publish never -c.extraMetadata.version=0.2.0",
+    "build:contest": "bun run typecheck && vite build --mode contest && node tools/desktop.mjs --contest && electron-builder --publish never -c.extraMetadata.version=0.2.0",
     "typecheck": "tsc --noEmit",
     "check": "bun tests/all.ts",
     "build:agent": "node tools/desktop.mjs --agent",
@@ -18,6 +18,7 @@
     "pack": "bun run build:desktop && electron-builder --dir --publish never",
     "dist": "bun run build:desktop && electron-builder --publish never",
     "test:desktop": "bun test tests/store.test.ts tests/remote.test.ts && node --test tests/agent.test.ts",
+    "smoke:packaged": "node tools/launch.mjs --smoke --asar",
     "smoke": "bun run build:desktop && node tools/launch.mjs --smoke"
   },
   "dependencies": {

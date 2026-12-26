@@ -15,10 +15,16 @@ export async function run(win: BrowserWindow, script: string) {
   };
   assert.equal(await js('typeof require'), 'undefined');
   assert.equal(await js('typeof window.unfold?.invoke'), 'function');
-  assert.equal(await js("window.unfold.invoke('list_lessons').then(a=>a.length)"), 0);
-  await until("document.querySelector('.sample-card, .setup-act button:last-child')");
-  await js("[...document.querySelectorAll('button')].find(b=>b.matches('.sample-card') || b.textContent.includes('看範例課程')).click()");
-  await until("window.unfold.invoke('list_lessons').then(a=>a.length===9)");
+  if (process.argv.includes('--contest')) {
+    await until("window.unfold.invoke('list_lessons').then(a=>a.length===9)");
+    await until("document.querySelector('.rowl:not(.model)')");
+    await js("document.querySelector('.rowl:not(.model)').click()");
+  } else {
+    assert.equal(await js("window.unfold.invoke('list_lessons').then(a=>a.length)"), 0);
+    await until("document.querySelector('.sample-card, .setup-act button:last-child')");
+    await js("[...document.querySelectorAll('button')].find(b=>b.matches('.sample-card') || b.textContent.includes('看範例課程')).click()");
+    await until("window.unfold.invoke('list_lessons').then(a=>a.length===9)");
+  }
   await until("document.querySelector('iframe')");
   await delay(500);
   const frame = web.mainFrame.frames.find(f => f.url === 'about:srcdoc');
@@ -45,7 +51,7 @@ export async function run(win: BrowserWindow, script: string) {
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
   const call = (cmd: string) => fetch(origin + '/api/call/' + cmd, { method: 'POST', headers: { origin, cookie }, body: '{}' });
-  assert.equal((await (await call('list_lessons')).json()).length, 9);
+  assert.equal((await (await call('list_lessons')).json() as unknown[]).length, 9);
   assert.equal((await call('library_status')).status, 400);
   assert.match(await (await fetch(origin)).text(), /__UNFOLD_REMOTE__/);
   await js(`window.unfold.invoke('remote_configure',{enabled:false,port:${port},origins:[]})`);

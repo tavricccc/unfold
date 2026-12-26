@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "sidecar", "electron"]
+  "include": ["src", "sidecar", "electron", "tests/smoke.ts"]
 }

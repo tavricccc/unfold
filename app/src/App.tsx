@@ -1,3 +1,4 @@
+import { exportLessons } from './library';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, inDesktop, isMacApp } from './api';
 import type { Folder, LessonMeta } from './lesson';
@@ -71,8 +72,7 @@ export default function App() {
   }, [notify]);
 
   const exportLesson = useCallback((l: LessonMeta) => {
-    import('./library')
-      .then((m) => m.exportLessons([l.id], l.title ?? l.question))
+    exportLessons([l.id], l.title ?? l.question)
       .then((n) => { if (n != null) notify('已匯出課程', 'ok'); }, (e) => notify(`沒辦法匯出：${e}`, 'err'));
   }, [notify]);
 

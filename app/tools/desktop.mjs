@@ -11,6 +11,7 @@ if (!process.argv.includes('--agent')) {
   await build({
     ...options, entryPoints: ['electron/main.ts', 'electron/preload.ts', 'tests/smoke.ts'],
     outdir: 'out', outbase: '.', entryNames: '[name]', outExtension: { '.js': '.cjs' },
+    define: { 'process.env.UNFOLD_CONTEST': JSON.stringify(process.argv.includes('--contest') ? '1' : '0') },
     external: ['electron', 'electron-updater', 'bufferutil', 'utf-8-validate'],
   });
 }

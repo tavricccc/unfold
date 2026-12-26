@@ -36,7 +36,7 @@
 ## 安裝
 
 1. 先安裝並登入 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)：在 PowerShell 執行 `irm https://claude.ai/install.ps1 | iex`，再執行一次 `claude` 完成登入。
-2. 到 [Releases](https://github.com/tavricccc/unfold/releases/latest) 下載 `Unfold_<版本>_x64-setup.exe` 並安裝（目前只支援 Windows，免系統管理員）。
+2. 到 [Releases](https://github.com/tavricccc/unfold/releases/latest) 下載 `Unfold-<版本>-x64-setup.exe` 並安裝（目前只支援 Windows，免系統管理員）。
 3. 打開 Unfold，問第一個問題。之後有新版本時，app 會提示你更新。
 
 還沒裝好 Claude Code，或只是想先看看？首頁的「看範例課程」會加入九堂在 app 裡做好的課，放在側欄的「範例課程」資料夾，不用登入也能一步一步播放、拖曳視覺、作答：
@@ -75,34 +75,36 @@
 
 ## 開發
 
-需要 [Bun](https://bun.sh/) 和 [Rust](https://www.rust-lang.org/)。
+開發需要 [Node.js 24](https://nodejs.org/) 和 [Bun](https://bun.sh/)。安裝版內建 Electron 和 Node.js。
 
 ```sh
 cd app
 bun install
-bun run tauri dev     # 開發模式執行桌面程式
+bun run desktop       # 建置並啟動 Electron 桌面版
 bun run dev           # 只在瀏覽器預覽介面，使用錄好的範例課程，不需要 Claude
 bun run dev:demo      # 以示範版模式預覽
 bun run check         # 執行檢查
-bun run tauri build   # 建置安裝檔
+bun run test:desktop  # 資料、Git、遠端服務與 AI 子程序測試
+bun run smoke         # 在隔離目錄啟動 Electron 並測試範例課程
+bun run dist          # 在 Windows 建置安裝檔到 artifacts/
 ```
 
 ## 發佈新版
 
-1. 更新 `app/src-tauri/tauri.conf.json` 的 `version`。
-2. 推送對應的 tag，例如 `git tag v0.2.0 && git push origin v0.2.0`。
-3. GitHub Actions 會建置、簽署更新檔，並建立 draft release；到 GitHub 把它發佈後，已安裝的 app 就會收到更新。
+1. 更新 `app/package.json` 的 `version`，確認比已發佈版本新。
+2. 推送對應的版本標籤，例如 `v0.3.0`。GitHub Actions 會在 Windows 測試、打包並建立發佈草稿。
+3. 確認草稿有安裝檔、對應的 `.blockmap` 和 `latest.yml`。正式發佈後，Windows Electron 版才會提示更新。
 
-更新簽章私鑰放在 `prod` environment 的 `TAURI_SIGNING_PRIVATE_KEY` secret。
+從舊版 Tauri 首次切換到 Electron 時，請先關閉舊版，再手動安裝新版。兩版的自動更新格式不同。Windows 版沿用 `%APPDATA%\app.unfold.desktop` 和原有課程庫設定，無須匯入。側欄、欄寬等只存在舊視窗的偏好會回到預設值。請勿同時執行兩版編輯同一份課程。
 
 ## 專案結構
 
-- [`app/`](app/)：桌面程式（Tauri + React + Vite）與 Claude Agent SDK sidecar。架構細節與快捷鍵見 [`app/README.md`](app/README.md)。
+- [`app/`](app/)：桌面程式（Electron + React + Vite）與 Claude Agent SDK sidecar。架構細節與快捷鍵見 [`app/README.md`](app/README.md)。
 - [`showcase/`](showcase/)：截圖、視覺元件範例、製作範例課程的指令（`lessons/author.ts`），以及用程式渲染的產品影片（[`showcase/video/README.md`](showcase/video/README.md)）。
 
 ## 未來展望
 
-- **跨平台**：外殼是 Tauri（Rust），介面是網頁技術。macOS 已經能從原始碼建置成原生 app，接下來是 macOS 的簽章安裝檔與自動更新，以及 Linux 版。手機和平板現在已經能透過遠端存取用瀏覽器上課。
+- **跨平台**：目前提供 Windows 安裝檔，macOS 設有從原始碼打包的流程。後續規劃 macOS 簽章安裝檔、自動更新及 Linux 版。手機和平板現在已經能透過遠端存取用瀏覽器上課。
 - **更多題型與批改**：排序題、圖上作答，以及讓 Claude 對簡答給出逐點回饋。
 
 ## 第三方素材

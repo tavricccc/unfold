@@ -17,14 +17,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
         with:
-          workspaces: app/src-tauri
+          node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run check
-      - run: bun run build
-      - run: bun run build:agent
-      - run: cargo check --locked
-        working-directory: app/src-tauri
-
+      - run: bun run test:desktop
+        env:
+          GIT_AUTHOR_NAME: Unfold CI
+          GIT_AUTHOR_EMAIL: ci@example.com
+          GIT_COMMITTER_NAME: Unfold CI
+          GIT_COMMITTER_EMAIL: ci@example.com
+      - run: bun run smoke
+      - run: bun run build:demo
+      - run: bun run pack
+      - if: runner.os == 'Windows'
+        run: bun run smoke:packaged

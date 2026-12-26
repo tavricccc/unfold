@@ -10,7 +10,7 @@ const smoke = process.argv.includes('--smoke');
 const temp = smoke ? mkdtempSync(join(tmpdir(), 'unfold-desktop-')) : undefined;
 if (temp) env.UNFOLD_DATA_DIR = temp;
 try {
-  const result = spawnSync(electron, [process.argv.includes('--asar') ? 'artifacts/win-unpacked/resources/app.asar' : '.', ...(smoke ? ['--unfold-smoke'] : [])], {
+  const result = spawnSync(electron, [process.argv.includes('--asar') ? 'artifacts/win-unpacked/resources/app.asar' : '.', ...(smoke ? ['--unfold-smoke'] : []), ...(process.argv.includes('--contest') ? ['--contest'] : [])], {
     env, stdio: 'inherit', windowsHide: true, timeout: smoke ? 60000 : undefined,
   });
   if (result.error) throw result.error;

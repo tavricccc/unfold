@@ -7,7 +7,7 @@ autoUpdater.on('error', error => console.error('更新失敗', error));
 let available = false;
 export const updates = {
   async check_update() {
-    if (!app.isPackaged || process.platform !== 'win32') return null;
+    if (process.env.UNFOLD_CONTEST === '1' || !app.isPackaged || process.platform !== 'win32') return null;
     const result = await autoUpdater.checkForUpdates();
     available = !!result?.isUpdateAvailable;
     return available ? result!.updateInfo.version : null;
