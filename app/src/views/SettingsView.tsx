@@ -160,7 +160,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                     {settings.backend === 'agy'
                       ? (claude.ok ? '透過 ACP (agy acp) 使用你電腦上的 Antigravity CLI' : '先安裝 agy 並執行 agy login，再點右側重新檢查')
                       : settings.backend === 'codex'
-                        ? (claude.ok ? '透過 codex exec 使用你電腦上的 Codex CLI' : '先安裝 Codex CLI 並執行 codex login，再點右側重新檢查')
+                        ? (claude.ok ? '透過 ACP (codex-acp) 使用你電腦上的 Codex' : '先安裝 @agentclientprotocol/codex-acp 並登入 Codex，再點右側重新檢查')
                         : (claude.ok ? '透過 Agent SDK 使用你電腦上的 Claude Code' : '先安裝並登入 Claude Code，再點右側重新檢查')}
                   </div>
                 </div>

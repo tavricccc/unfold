@@ -34,7 +34,6 @@ import { chaptersOf, costsOf, courseWritten, noteItem, sceneAt, type Chapter } f
 import type { Answer as Reply, Ask, Cost, Course, Draft, LearnerProfile, Lesson, LessonRecord, Note, Part, QuizState, ReviewState, SketchSpec, Step, Widget } from '../src/lesson.ts';
 import { attemptLine } from '../src/quiz.ts';
 import { AcpAuthError, extractJson, runAcpPrompt, streamingJsonSlice } from './acp.ts';
-import { CodexAuthError, runCodexPrompt } from './codex.ts';
 import { CALC_HELP, calculate } from './calc.ts';
 import { playableSteps, realBreaks, sceneProblems, sketchProblems, trialScenes, type TrialTarget } from './check.ts';
 import { compiled, compiledSteps } from './jsx.ts';
@@ -455,19 +454,28 @@ async function main() {
     return `${systemPrompt}\n\n${schemaNote}\n\n# Current request\n${prompt}`;
   };
 
-  /** One run via `agy acp --stdio`. Returns the answer and usage. */
-  const runAgy = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
+  /** One run via an ACP stdio server (`agy acp --stdio` or `codex-acp`). */
+  const runAcp = async (which: 'agy' | 'codex', prompt: string, resume: string | undefined, shown: { any: boolean }) => {
     const streamer = makeDraftStreamer(shown);
+    const isCodex = which === 'codex';
+    const codexEffort = effort === 'max' ? 'xhigh' : effort;
+    const codexArgs = [
+      '-c', 'sandbox_mode="read-only"',
+      '-c', 'approval_policy="never"',
+      ...(codexEffort ? ['-c', `model_reasoning_effort="${codexEffort}"`] : []),
+    ];
     try {
       setPhase('正在想怎麼教…');
       const res = await runAcpPrompt({
+        label: isCodex ? 'codex-acp' : 'agy acp',
+        binary: isCodex ? (process.env.UNFOLD_CODEX_ACP_PATH || 'codex-acp') : undefined,
+        ...(isCodex ? { args: codexArgs, effort: codexEffort } : { addDirs }),
         cwd: process.cwd(),
         refs,
-        addDirs,
         resume,
         model: model || undefined,
         prompt: jsonPrompt(prompt, resume),
-        onSession: (id) => { sid = id; emit({ type: 'session', id, backend: 'agy' }); },
+        onSession: (id) => { sid = id; emit({ type: 'session', id, backend: which }); },
         onText: (_delta, acc) => streamer.push(streamingJsonSlice(acc)),
         onTool: (toolCall) => {
           const k = (toolCall.kind ?? '').toLowerCase();
@@ -475,40 +483,12 @@ async function main() {
         },
         onRead: (p) => reads.add(shortPath(p, refs)),
       });
-      model = res.model || model || 'agy';
+      model = res.model || model || which;
       const parsed = extractJson(res.text);
-      if (!parsed) throw new Error('agy acp 沒有回傳有效的 JSON 回答');
+      if (!parsed) throw new Error(`${isCodex ? 'codex-acp' : 'agy acp'} 沒有回傳有效的 JSON 回答`);
       return { answer: realBreaks(parsed) as unknown as Answer, cost: res.cost };
     } catch (e) {
-      if (e instanceof AcpAuthError) throw new AccountError(AGY_LOGIN);
-      throw e;
-    } finally {
-      streamer.finish();
-    }
-  };
-
-  /** One run via `codex exec --json`. Returns the answer and usage. */
-  const runCodex = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
-    const streamer = makeDraftStreamer(shown);
-    try {
-      setPhase('正在想怎麼教…');
-      const res = await runCodexPrompt({
-        cwd: process.cwd(),
-        addDirs,
-        resume,
-        model: model || undefined,
-        effort,
-        prompt: jsonPrompt(prompt, resume),
-        onSession: (id) => { sid = id; emit({ type: 'session', id, backend: 'codex' }); },
-        onText: (text) => streamer.push(streamingJsonSlice(text)),
-        onPhase: (p) => setPhase(p),
-      });
-      model = res.model || model || 'codex';
-      const parsed = extractJson(res.text);
-      if (!parsed) throw new Error('codex 沒有回傳有效的 JSON 回答');
-      return { answer: realBreaks(parsed) as unknown as Answer, cost: res.cost };
-    } catch (e) {
-      if (e instanceof CodexAuthError) throw new AccountError(CODEX_LOGIN);
+      if (e instanceof AcpAuthError) throw new AccountError(isCodex ? CODEX_LOGIN : AGY_LOGIN);
       throw e;
     } finally {
       streamer.finish();
@@ -517,8 +497,7 @@ async function main() {
 
   /** One run. Returns the answer and the run's cost; `shown` tells whether the learner saw any of it. */
   const run = async (prompt: string, resume: string | undefined, shown: { any: boolean }) => {
-    if (backend === 'agy') return runAgy(prompt, resume, shown);
-    if (backend === 'codex') return runCodex(prompt, resume, shown);
+    if (backend === 'agy' || backend === 'codex') return runAcp(backend, prompt, resume, shown);
     let json = '';
     let block = '';
     const streamer = makeDraftStreamer(shown);

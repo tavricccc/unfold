@@ -658,10 +658,10 @@ fn agy_path() -> Option<PathBuf> {
   p.exists().then_some(p)
 }
 
-/// Finds the learner's `codex` CLI executable for `codex exec`.
+/// Finds the learner's `codex-acp` executable (`@agentclientprotocol/codex-acp` / Zed's Codex ACP adapter).
 fn codex_path() -> Option<PathBuf> {
   let finder = if cfg!(windows) { "where" } else { "which" };
-  if let Ok(out) = hidden(Command::new(finder).arg("codex")).output() {
+  if let Ok(out) = hidden(Command::new(finder).arg("codex-acp")).output() {
     if out.status.success() {
       let lines: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .lines()
@@ -686,18 +686,21 @@ fn codex_path() -> Option<PathBuf> {
   }
   if cfg!(windows) {
     if let Some(appdata) = std::env::var_os("APPDATA") {
-      let p = PathBuf::from(appdata).join("npm").join("codex.cmd");
+      let p = PathBuf::from(appdata).join("npm").join("codex-acp.cmd");
       if p.exists() {
         return Some(p);
       }
     }
   }
   let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-  let p = PathBuf::from(home)
-    .join(".local")
-    .join("bin")
-    .join(if cfg!(windows) { "codex.exe" } else { "codex" });
-  p.exists().then_some(p)
+  let bin_name = if cfg!(windows) { "codex-acp.exe" } else { "codex-acp" };
+  for rel in [[".local", "bin"], [".cargo", "bin"]] {
+    let p = PathBuf::from(&home).join(rel[0]).join(rel[1]).join(bin_name);
+    if p.exists() {
+      return Some(p);
+    }
+  }
+  None
 }
 
 fn kill_tree(pid: u32) {
@@ -1246,9 +1249,9 @@ async fn agy_status() -> Result<String, String> {
     .map_err(|e| format!("檢查 agy 失敗：{e}"))?
 }
 
-/// `codex --version`, blocking; remote `dispatch` calls this directly.
+/// `codex-acp --version`, blocking; remote `dispatch` calls this directly.
 fn codex_version() -> Result<String, String> {
-  let bin = codex_path().ok_or("找不到 codex")?;
+  let bin = codex_path().ok_or("找不到 codex-acp")?;
   let mut cmd = if cfg!(windows)
     && bin
       .extension()
@@ -1263,19 +1266,22 @@ fn codex_version() -> Result<String, String> {
     c.arg("--version");
     c
   };
-  let out = hidden(&mut cmd).output().map_err(|e| format!("找不到 codex：{e}"))?;
-  if !out.status.success() {
-    return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+  let out = hidden(&mut cmd).output().map_err(|e| format!("找不到 codex-acp：{e}"))?;
+  if out.status.success() {
+    let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !v.is_empty() {
+      return Ok(v);
+    }
   }
-  Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+  Ok("codex-acp".into())
 }
 
-/// Runs the check off the main thread so the window stays responsive while `codex` starts.
+/// Runs the check off the main thread so the window stays responsive while `codex-acp` starts.
 #[tauri::command]
 async fn codex_status() -> Result<String, String> {
   tauri::async_runtime::spawn_blocking(codex_version)
     .await
-    .map_err(|e| format!("檢查 codex 失敗：{e}"))?
+    .map_err(|e| format!("檢查 codex-acp 失敗：{e}"))?
 }
 
 fn course_written(rec: &Value) -> usize {
@@ -1826,7 +1832,7 @@ fn spawn_job(app2: AppHandle, id2: String, req: Value) {
       cmd.env("UNFOLD_AGY_PATH", p);
     }
     if let Some(p) = codex_path() {
-      cmd.env("UNFOLD_CODEX_PATH", p);
+      cmd.env("UNFOLD_CODEX_ACP_PATH", p);
     }
     // get_progress reads the learner's other lessons from here (read only)
     match lessons_dir(&app2) {

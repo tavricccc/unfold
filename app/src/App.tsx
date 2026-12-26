@@ -49,7 +49,7 @@ export default function App() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [claudeState, setClaudeState] = useState({ ok: true, text: '檢查 Claude Code…' });
   const [agyState, setAgyState] = useState({ ok: true, text: '檢查 agy…' });
-  const [codexState, setCodexState] = useState({ ok: true, text: '檢查 Codex…' });
+  const [codexState, setCodexState] = useState({ ok: true, text: '檢查 codex-acp…' });
   const claude = settings.backend === 'agy' ? agyState : settings.backend === 'codex' ? codexState : claudeState;
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -109,8 +109,8 @@ export default function App() {
     else setClaudeState({ ok: false, text: '找不到 Claude Code' });
     if (aRes.status === 'fulfilled') setAgyState({ ok: true, text: labelOf(aRes.value, `Antigravity 已連線 (${aRes.value})`) });
     else setAgyState({ ok: false, text: '找不到 agy' });
-    if (xRes.status === 'fulfilled') setCodexState({ ok: true, text: labelOf(xRes.value, `Codex 已連線 (${xRes.value})`) });
-    else setCodexState({ ok: false, text: '找不到 codex' });
+    if (xRes.status === 'fulfilled') setCodexState({ ok: true, text: labelOf(xRes.value, `Codex ACP 已連線 (${xRes.value})`) });
+    else setCodexState({ ok: false, text: '找不到 codex-acp' });
   }, []);
 
   useEffect(() => {

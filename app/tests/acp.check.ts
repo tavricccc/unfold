@@ -83,7 +83,13 @@ rl.on('line', (line) => {
       send({ jsonrpc: '2.0', id: msg.id, error: { code: -32002, message: 'session not found' } });
     }
   } else if (msg.method === 'session/set_model') {
-    send({ jsonrpc: '2.0', id: msg.id, result: {} });
+    if (mode === 'config-option') {
+      send({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'use set_config_option' } });
+    } else {
+      send({ jsonrpc: '2.0', id: msg.id, result: {} });
+    }
+  } else if (msg.method === 'session/set_config_option') {
+    send({ jsonrpc: '2.0', id: msg.id, result: { configId: msg.params.configId, value: msg.params.value } });
   } else if (msg.method === 'session/prompt') {
     send({ jsonrpc: '2.0', id: ++reqId, method: 'session/request_permission', params: {
       sessionId: 'sess-123',
@@ -142,6 +148,20 @@ try {
     () => runAcpPrompt({ binary: process.execPath, args: [serverPath], cwd: dir, resume: 'missing', prompt: 'follow-up' }),
     /session not found/,
   );
+
+  // Verify set_config_option fallback (codex-acp style model + reasoning_effort)
+  process.env.MOCK_ACP_MODE = 'config-option';
+  const cfg = await runAcpPrompt({
+    label: 'codex-acp',
+    binary: process.execPath,
+    args: [serverPath],
+    cwd: dir,
+    model: 'gpt-5.4',
+    effort: 'high',
+    prompt: 'hello',
+  });
+  assert.equal(cfg.model, 'gpt-5.4');
+  assert.deepEqual(extractJson(cfg.text), { mode: 'text', text: 'ok' });
   delete process.env.MOCK_ACP_MODE;
 } finally {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

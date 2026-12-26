@@ -1,4 +1,4 @@
-// Minimal Agent Client Protocol (ACP) stdio client for `agy acp --stdio`.
+// Minimal Agent Client Protocol (ACP) stdio client for `agy acp --stdio` and `codex-acp`.
 // Speaks line-delimited JSON-RPC 2.0 over stdin/stdout with no extra dependencies.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -28,18 +28,22 @@ export interface AcpToolCall {
 }
 
 export interface AcpRunOptions {
-  /** Path to `agy` executable (defaults to UNFOLD_AGY_PATH or `agy` in PATH). */
+  /** Human-readable server label for error messages (defaults to `agy acp`). */
+  label?: string;
+  /** Path to ACP executable (defaults to UNFOLD_AGY_PATH or `agy` in PATH). */
   binary?: string;
   /** Working directory passed to `session/new` / `session/resume`. */
   cwd: string;
   /** Reference paths/folders the agent is permitted to read. */
   refs?: string[];
-  /** Directories to grant via `--add-dir`. */
+  /** Directories to grant via `--add-dir` (only used with default `agy acp --stdio` args). */
   addDirs?: string[];
   /** Optional session ID to resume. */
   resume?: string;
-  /** Optional model ID to request via `session/set_model`. */
+  /** Optional model ID to request via `session/set_model` / `session/set_config_option`. */
   model?: string;
+  /** Optional reasoning effort to request via `session/set_config_option`. */
+  effort?: string;
   /** Full prompt text sent in `session/prompt`. */
   prompt: string;
   /** Called as soon as the session ID is known. */
@@ -50,7 +54,7 @@ export interface AcpRunOptions {
   onTool?: (tool: AcpToolCall) => void;
   /** Called when the agent reads a file inside `refs`. */
   onRead?: (path: string) => void;
-  /** Optional custom args (mainly for testing against a mock ACP stdio server). */
+  /** Optional custom CLI args (e.g. `[]` for `codex-acp`, or mock server args in tests). */
   args?: string[];
 }
 
@@ -208,31 +212,42 @@ function parseUsage(result: Record<string, unknown>, sessionId: string): Cost {
     session: sessionId,
     input: num(u.inputTokens ?? u.input_tokens),
     output: num(u.outputTokens ?? u.output_tokens),
-    cacheRead: num(u.cachedReadTokens ?? u.cacheReadTokens ?? u.cache_read_input_tokens),
-    cacheWrite: num(u.cachedWriteTokens ?? u.cacheWriteTokens ?? u.cache_creation_input_tokens),
+    cacheRead: num(u.cachedReadTokens ?? u.cacheReadTokens ?? u.cached_input_tokens ?? u.cache_read_input_tokens),
+    cacheWrite: num(u.cachedWriteTokens ?? u.cacheWriteTokens ?? u.cache_write_input_tokens ?? u.cache_creation_input_tokens),
   };
 }
 
-/**
- * Runs one turn against `agy acp --stdio` and tears down the child process afterwards.
- */
-export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
-  const bin = opts.binary || process.env.UNFOLD_AGY_PATH || 'agy';
-  const baseArgs = opts.args ?? ['acp', '--stdio'];
-  const args = [...baseArgs];
-  for (const dir of opts.addDirs ?? []) {
-    args.push('--add-dir', dir);
-  }
-
-  let child: ChildProcessWithoutNullStreams;
-  try {
-    child = spawn(bin, args, {
-      cwd: opts.cwd,
+function spawnAcp(bin: string, args: string[], cwd: string): ChildProcessWithoutNullStreams {
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin)) {
+    const comspec = process.env.ComSpec || 'cmd.exe';
+    return spawn(comspec, ['/d', '/c', bin, ...args], {
+      cwd,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
+  }
+  return spawn(bin, args, {
+    cwd,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+}
+
+/**
+ * Runs one turn against an ACP stdio server (`agy acp --stdio` or `codex-acp`) and tears down the child process afterwards.
+ */
+export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
+  const label = opts.label || 'agy acp';
+  const bin = opts.binary || process.env.UNFOLD_AGY_PATH || 'agy';
+  const args = opts.args
+    ? [...opts.args]
+    : ['acp', '--stdio', ...(opts.addDirs ?? []).flatMap((dir) => ['--add-dir', dir])];
+
+  let child: ChildProcessWithoutNullStreams;
+  try {
+    child = spawnAcp(bin, args, opts.cwd);
   } catch (e) {
-    throw new Error(`無法啟動 agy acp：${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(`無法啟動 ${label}：${e instanceof Error ? e.message : String(e)}`);
   }
 
   let stderrBuf = '';
@@ -253,7 +268,7 @@ export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
   };
 
   child.on('error', (err) => {
-    rejectAll(new Error(`無法啟動 agy acp：${err.message}`));
+    rejectAll(new Error(`無法啟動 ${label}：${err.message}`));
   });
   const exitPromise = new Promise<void>((resolveExit) => {
     if (closed) return resolveExit();
@@ -264,7 +279,7 @@ export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
     closed = true;
     if (pending.size > 0) {
       const detail = stderrBuf.trim();
-      rejectAll(new Error(`agy acp 結束（code=${code ?? 'null'}, signal=${signal ?? 'null'}）${detail ? `：${detail}` : ''}`));
+      rejectAll(new Error(`${label} 結束（code=${code ?? 'null'}, signal=${signal ?? 'null'}）${detail ? `：${detail}` : ''}`));
     }
   });
 
@@ -276,7 +291,7 @@ export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
   const request = (method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> =>
     new Promise((resolveReq, rejectReq) => {
       if (closed) {
-        rejectReq(new Error('agy acp 已結束'));
+        rejectReq(new Error(`${label} 已結束`));
         return;
       }
       const id = nextId++;
@@ -376,7 +391,7 @@ export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
         }
       }
       if (!sessionId) {
-        throw lastResumeErr instanceof Error ? lastResumeErr : new Error('無法恢復 agy acp session');
+        throw lastResumeErr instanceof Error ? lastResumeErr : new Error(`無法恢復 ${label} session`);
       }
     } else {
       const created = await request('session/new', {
@@ -384,7 +399,7 @@ export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
         mcpServers: [],
       });
       if (typeof created.sessionId !== 'string' || !created.sessionId) {
-        throw new Error('agy acp 沒有回傳 sessionId');
+        throw new Error(`${label} 沒有回傳 sessionId`);
       }
       sessionId = created.sessionId;
       const models = created.models as Record<string, unknown> | undefined;
@@ -400,7 +415,20 @@ export async function runAcpPrompt(opts: AcpRunOptions): Promise<AcpRunResult> {
         await request('session/set_model', { sessionId, modelId: opts.model });
         activeModel = opts.model;
       } catch {
-        // Model override is best-effort; keep the session's active model.
+        try {
+          await request('session/set_config_option', { sessionId, configId: 'model', value: opts.model });
+          activeModel = opts.model;
+        } catch {
+          // Model override is best-effort; keep the session's active model.
+        }
+      }
+    }
+
+    if (opts.effort) {
+      try {
+        await request('session/set_config_option', { sessionId, configId: 'reasoning_effort', value: opts.effort });
+      } catch {
+        // Effort override is best-effort; not all ACP servers expose reasoning_effort.
       }
     }
 

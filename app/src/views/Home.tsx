@@ -170,9 +170,9 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                   </>
                 ) : settings.backend === 'codex' ? (
                   <>
-                    <b>要問自己的問題，先裝好 Codex CLI</b>
-                    <span>安裝 <code>@openai/codex</code> 後在終端機執行 <code>codex login</code> 登入。</span>
-                    <code className="setup-cmd">codex login</code>
+                    <b>要問自己的問題，先裝好 Codex ACP (codex-acp)</b>
+                    <span>安裝 <code>@agentclientprotocol/codex-acp</code>（Zed 維護的 Codex ACP 轉接層）並先以 <code>codex login</code> 登入。</span>
+                    <code className="setup-cmd">npm i -g @agentclientprotocol/codex-acp</code>
                   </>
                 ) : (
                   <>
@@ -184,7 +184,7 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                 {onSamples && <span>還沒裝好也沒關係，可以先看做好的範例課程。</span>}
               </div>
               <div className="setup-act">
-                <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(settings.backend === 'agy' ? 'agy login' : settings.backend === 'codex' ? 'codex login' : INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
+                <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(settings.backend === 'agy' ? 'agy login' : settings.backend === 'codex' ? 'npm i -g @agentclientprotocol/codex-acp' : INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
                 <button type="button" className="btn" onClick={onRecheck}><Icon.retry />重新檢查</button>
                 {onSamples && <button type="button" className="btn" onClick={onSamples}><Icon.book />看範例課程</button>}
               </div>
