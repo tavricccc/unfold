@@ -98,6 +98,8 @@ export interface Api {
   claudeStatus(): Promise<string>;
   agyStatus(): Promise<string>;
   codexStatus(): Promise<string>;
+  installBackend(backend: 'claude' | 'agy' | 'codex'): Promise<string>;
+  loginBackend(backend: 'claude' | 'agy' | 'codex'): Promise<void>;
   /** the preferences kept with the lesson library; null before any were saved */
   getSettings(): Promise<Record<string, unknown> | null>;
   setSettings(settings: Record<string, unknown>): Promise<void>;
@@ -182,6 +184,8 @@ function tauriApi(): Api {
     claudeStatus: () => call('claude_status'),
     agyStatus: () => call('agy_status'),
     codexStatus: () => call('codex_status'),
+    installBackend: (backend) => call('install_backend', { backend }),
+    loginBackend: (backend) => call('login_backend', { backend }),
     appVersion: async () => (await import('@tauri-apps/api/app')).getVersion(),
     async checkUpdate() {
       if (isMacApp) return null;
@@ -571,6 +575,8 @@ function mockApi(): Api {
     async claudeStatus() { return 'preview'; },
     async agyStatus() { return 'preview'; },
     async codexStatus() { return 'preview'; },
+    async installBackend() { throw new Error('請在電腦版 Unfold 執行安裝'); },
+    async loginBackend() { throw new Error('請在電腦版 Unfold 執行登入'); },
     async getSettings() { return shared; },
     async setSettings(v) { shared = v; },
     async checkUpdate() { return null; },
@@ -611,6 +617,8 @@ function mockApi(): Api {
     async claudeStatus() { return 'demo'; },
     async agyStatus() { return 'demo'; },
     async codexStatus() { return 'demo'; },
+    async installBackend() { throw new Error('示範版無法安裝'); },
+    async loginBackend() { throw new Error('示範版無法登入'); },
     async appVersion() { return 'demo'; },
   };
 }

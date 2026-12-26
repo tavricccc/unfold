@@ -194,6 +194,8 @@ export function httpApi(): Api {
     claudeStatus: () => call('claude_status'),
     agyStatus: () => call('agy_status'),
     codexStatus: () => call('codex_status'),
+    installBackend: async () => { throw new Error('請在電腦版 Unfold 執行安裝'); },
+    loginBackend: async () => { throw new Error('請在電腦版 Unfold 執行登入'); },
     appVersion: () => http<{ version: string }>('/api/health').then((h) => h.version),
     // The host updates itself; a browser always runs the host's version.
     checkUpdate: async () => null,

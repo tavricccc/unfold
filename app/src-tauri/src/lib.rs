@@ -703,6 +703,43 @@ fn codex_path() -> Option<PathBuf> {
   None
 }
 
+/// Finds the `codex` CLI executable for `codex login`.
+fn codex_cli_path() -> Option<PathBuf> {
+  let finder = if cfg!(windows) { "where" } else { "which" };
+  if let Ok(out) = hidden(Command::new(finder).arg("codex")).output() {
+    if out.status.success() {
+      let lines: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect();
+      if cfg!(windows) {
+        if let Some(p) = lines.iter().find(|l| l.to_ascii_lowercase().ends_with(".exe")) {
+          return Some(PathBuf::from(p));
+        }
+        if let Some(p) = lines.iter().find(|l| {
+          let lo = l.to_ascii_lowercase();
+          lo.ends_with(".cmd") || lo.ends_with(".bat")
+        }) {
+          return Some(PathBuf::from(p));
+        }
+      } else if let Some(p) = lines.first() {
+        return Some(PathBuf::from(p));
+      }
+    }
+  }
+  if cfg!(windows) {
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+      let p = PathBuf::from(appdata).join("npm").join("codex.cmd");
+      if p.exists() {
+        return Some(p);
+      }
+    }
+  }
+  None
+}
+
 fn kill_tree(pid: u32) {
   #[cfg(windows)]
   let r = hidden(&mut Command::new("taskkill")).args(["/T", "/F", "/PID", &pid.to_string()]).output();
@@ -1282,6 +1319,189 @@ async fn codex_status() -> Result<String, String> {
   tauri::async_runtime::spawn_blocking(codex_version)
     .await
     .map_err(|e| format!("檢查 codex-acp 失敗：{e}"))?
+}
+
+fn trim_cmd_error(out: &std::process::Output) -> String {
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  let stdout = String::from_utf8_lossy(&out.stdout);
+  let pick = |s: &str| {
+    s.lines()
+      .map(str::trim)
+      .filter(|l| !l.is_empty())
+      .last()
+      .unwrap_or("")
+      .to_string()
+  };
+  let msg = pick(&stderr);
+  let msg = if msg.is_empty() { pick(&stdout) } else { msg };
+  if msg.is_empty() {
+    format!("exit code {:?}", out.status.code())
+  } else {
+    msg.chars().take(240).collect()
+  }
+}
+
+fn install_backend_blocking(backend: &str) -> Result<String, String> {
+  let out = match backend {
+    "claude" => {
+      #[cfg(windows)]
+      let res = hidden(&mut Command::new("powershell"))
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"])
+        .output();
+      #[cfg(not(windows))]
+      let res = hidden(&mut Command::new("sh"))
+        .args(["-c", "curl -fsSL https://claude.ai/install.sh | bash"])
+        .output();
+      res.map_err(|e| format!("無法執行安裝程式：{e}"))?
+    }
+    "agy" => {
+      #[cfg(windows)]
+      let res = hidden(&mut Command::new("powershell"))
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://antigravity.google/cli/install.ps1 | iex"])
+        .output();
+      #[cfg(not(windows))]
+      let res = hidden(&mut Command::new("sh"))
+        .args(["-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash"])
+        .output();
+      res.map_err(|e| format!("無法執行安裝程式：{e}"))?
+    }
+    "codex" => {
+      #[cfg(windows)]
+      let res = hidden(&mut Command::new("cmd"))
+        .args(["/C", "npm", "install", "-g", "@agentclientprotocol/codex-acp"])
+        .output();
+      #[cfg(not(windows))]
+      let res = hidden(&mut Command::new("npm"))
+        .args(["install", "-g", "@agentclientprotocol/codex-acp"])
+        .output();
+      res.map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+          "找不到 npm：請先安裝 Node.js 後再試一次".into()
+        } else {
+          format!("無法執行 npm：{e}")
+        }
+      })?
+    }
+    _ => return Err(format!("不支援的引擎：{backend}")),
+  };
+
+  if !out.status.success() {
+    return Err(format!("安裝失敗：{}", trim_cmd_error(&out)));
+  }
+  Ok("安裝完成".into())
+}
+
+/// Installs the selected CLI / ACP backend in the background.
+#[tauri::command]
+async fn install_backend(backend: String) -> Result<String, String> {
+  tauri::async_runtime::spawn_blocking(move || install_backend_blocking(&backend))
+    .await
+    .map_err(|e| format!("安裝失敗：{e}"))?
+}
+
+/// Opens a visible terminal window to run the interactive login flow for the selected backend.
+#[tauri::command]
+fn login_backend(backend: String) -> Result<(), String> {
+  #[cfg(windows)]
+  {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    let ps_quote = |s: &str| format!("'{}'", s.replace('\'', "''"));
+    let body = match backend.as_str() {
+      "claude" => {
+        let bin = claude_path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "claude".into());
+        format!("& {} auth login", ps_quote(&bin))
+      }
+      "agy" => {
+        let bin = agy_path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "agy".into());
+        format!("& {} acp --login", ps_quote(&bin))
+      }
+      "codex" => {
+        if let Some(p) = codex_cli_path() {
+          format!("& {} login", ps_quote(&p.to_string_lossy()))
+        } else {
+          "npx -y @openai/codex login".into()
+        }
+      }
+      _ => return Err(format!("不支援的引擎：{backend}")),
+    };
+    let script = format!("{body}; Write-Host ''; Read-Host '登入完成後按 Enter 關閉視窗'");
+    Command::new("powershell")
+      .creation_flags(CREATE_NEW_CONSOLE)
+      .args(["-NoProfile", "-Command", &script])
+      .spawn()
+      .map_err(|e| format!("無法開啟登入終端機：{e}"))?;
+    Ok(())
+  }
+
+  #[cfg(target_os = "macos")]
+  {
+    let sh_quote = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
+    let body = match backend.as_str() {
+      "claude" => {
+        let bin = claude_path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "claude".into());
+        format!("{} auth login", sh_quote(&bin))
+      }
+      "agy" => {
+        let bin = agy_path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "agy".into());
+        format!("{} acp --login", sh_quote(&bin))
+      }
+      "codex" => {
+        if let Some(p) = codex_cli_path() {
+          format!("{} login", sh_quote(&p.to_string_lossy()))
+        } else {
+          "npx -y @openai/codex login".into()
+        }
+      }
+      _ => return Err(format!("不支援的引擎：{backend}")),
+    };
+    let escaped = body.replace('\\', "\\\\").replace('"', "\\\"");
+    Command::new("osascript")
+      .args([
+        "-e",
+        &format!("tell application \"Terminal\" to do script \"{escaped}\""),
+        "-e",
+        "tell application \"Terminal\" to activate",
+      ])
+      .spawn()
+      .map_err(|e| format!("無法開啟登入終端機：{e}"))?;
+    Ok(())
+  }
+
+  #[cfg(all(unix, not(target_os = "macos")))]
+  {
+    let sh_quote = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
+    let body = match backend.as_str() {
+      "claude" => {
+        let bin = claude_path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "claude".into());
+        format!("{} auth login", sh_quote(&bin))
+      }
+      "agy" => {
+        let bin = agy_path().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|| "agy".into());
+        format!("{} acp --login", sh_quote(&bin))
+      }
+      "codex" => {
+        if let Some(p) = codex_cli_path() {
+          format!("{} login", sh_quote(&p.to_string_lossy()))
+        } else {
+          "npx -y @openai/codex login".into()
+        }
+      }
+      _ => return Err(format!("不支援的引擎：{backend}")),
+    };
+    let cmd_str = format!("{body}; echo ''; read -p '登入完成後按 Enter 關閉...' _");
+    for (term, flag) in [
+      ("x-terminal-emulator", "-e"),
+      ("gnome-terminal", "--"),
+      ("konsole", "-e"),
+      ("xterm", "-e"),
+    ] {
+      if Command::new(term).args([flag, "sh", "-c", &cmd_str]).spawn().is_ok() {
+        return Ok(());
+      }
+    }
+    Err("找不到可用的終端機程式".into())
+  }
 }
 
 fn course_written(rec: &Value) -> usize {
@@ -2205,6 +2425,8 @@ pub fn run() {
       claude_status,
       agy_status,
       codex_status,
+      install_backend,
+      login_backend,
       start_lesson,
       retry_lesson,
       answer_lesson,

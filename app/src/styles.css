@@ -813,6 +813,7 @@ h2.chap-t:hover .chap-acts, .chap-acts:focus-within { opacity: 1; }
 .conn.bad .ok { background: var(--danger-soft); color: var(--danger); }
 .conn .t { font-size: 14px; font-weight: 500; }
 .conn .d { font-size: 12.5px; color: var(--fg-3); margin-top: 1px; }
+.conn-act { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
 .conn-re { font-size: 12.5px; padding: 6px 12px; flex: none; }
 .conn-re.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

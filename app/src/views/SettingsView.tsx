@@ -24,6 +24,7 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
   onShowShortcuts?: () => void;
 }) {
   const [checking, setChecking] = useState(false);
+  const [installingBackend, setInstallingBackend] = useState(false);
   const [version, setVersion] = useState('');
   type Upd = { s: 'idle' | 'checking' | 'latest' | 'installing' } | { s: 'found'; version: string; install: () => Promise<void> } | { s: 'error'; msg: string };
   const [upd, setUpd] = useState<Upd>({ s: 'idle' });
@@ -45,6 +46,29 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
     if (!onRecheck || checking) return;
     setChecking(true);
     try { await onRecheck(); } finally { setChecking(false); }
+  };
+
+  const installBackend = async () => {
+    if (installingBackend) return;
+    setInstallingBackend(true);
+    try {
+      await api.installBackend(settings.backend);
+      onNotify(`${BACKEND_LABEL[settings.backend]} 已安裝`, 'ok');
+      await onRecheck?.();
+    } catch (e) {
+      onNotify(String(e), 'err');
+    } finally {
+      setInstallingBackend(false);
+    }
+  };
+
+  const loginBackend = async () => {
+    try {
+      await api.loginBackend(settings.backend);
+      onNotify('已開啟登入終端機，完成後可點「重新檢查」', 'ok');
+    } catch (e) {
+      onNotify(String(e), 'err');
+    }
   };
 
   return (
@@ -164,11 +188,23 @@ export function SettingsView({ settings, update, claude, onRecheck, onShowShortc
                         : (claude.ok ? '透過 Agent SDK 使用你電腦上的 Claude Code' : '先安裝並登入 Claude Code，再點右側重新檢查')}
                   </div>
                 </div>
-                {onRecheck && (
-                  <button type="button" className={`btn conn-re${checking ? ' spin' : ''}`} onClick={recheck} disabled={checking}>
-                    <Icon.retry />{checking ? '檢查中…' : '重新檢查'}
-                  </button>
-                )}
+                <div className="conn-act">
+                  {inTauri && !claude.ok && (
+                    <button type="button" className="btn pri conn-re" onClick={installBackend} disabled={installingBackend}>
+                      {installingBackend ? '安裝中…' : '安裝'}
+                    </button>
+                  )}
+                  {inTauri && (
+                    <button type="button" className="btn conn-re" onClick={loginBackend} disabled={installingBackend}>
+                      登入
+                    </button>
+                  )}
+                  {onRecheck && (
+                    <button type="button" className={`btn conn-re${checking ? ' spin' : ''}`} onClick={recheck} disabled={checking || installingBackend}>
+                      <Icon.retry />{checking ? '檢查中…' : '重新檢查'}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
             {settings.backend === 'agy' ? (

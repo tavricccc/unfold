@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, type Ref } from '../api';
+import { api, inTauri, type Ref } from '../api';
 import { Composer } from '../components/Composer';
 import { DEMO_NOTE, demoMode } from '../demo';
 import { GenPicker } from '../components/GenPicker';
@@ -8,7 +8,7 @@ import { Icon, subjectIcon } from '../icons';
 import { readingOf } from '../chapters';
 import type { LessonMeta, MentalModel } from '../lesson';
 import { dueItems } from '../review';
-import type { Settings } from '../settings';
+import { BACKEND_LABEL, type Settings } from '../settings';
 import { StillSketch } from '../widgets/StillSketch';
 
 const TRY_SETS = [
@@ -71,7 +71,7 @@ function Models({ open, lessons }: { open: (id: string, retell: string) => void;
 const INSTALL = 'irm https://claude.ai/install.ps1 | iex';
 const RELEASES = 'https://github.com/tavricccc/unfold/releases/latest';
 
-export function Home({ lessons, settings, update, onAsk, open, onError, claude, onRecheck, onSamples, onReview }: {
+export function Home({ lessons, settings, update, onAsk, open, onError, onNotify, claude, onRecheck, onSamples, onReview }: {
   lessons: LessonMeta[]; settings: Settings; update: (p: Partial<Settings>) => void;
   claude: { ok: boolean; text: string }; onRecheck: () => void;
   /** adds the lessons that ship with the app and opens the first (desktop only) */
@@ -79,11 +79,36 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
   onReview: () => void;
   /** refs: folders, files or pasted images attached to the new lesson */
   onAsk: (q: string, refs?: string[]) => void; open: (id: string, retell?: string) => void; onError: (msg: string) => void;
+  onNotify?: (text: string, tone: 'ok' | 'err') => void;
 }) {
   const due = useDueCount();
   const [setIdx, setSetIdx] = useState(0);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [installing, setInstalling] = useState(false);
+
+  const installBackend = async () => {
+    if (installing) return;
+    setInstalling(true);
+    try {
+      await api.installBackend(settings.backend);
+      onNotify?.(`${BACKEND_LABEL[settings.backend]} 已安裝，接著可點「登入」`, 'ok');
+      onRecheck();
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  const loginBackend = async () => {
+    try {
+      await api.loginBackend(settings.backend);
+      onNotify?.('已開啟登入終端機，完成後可點「重新檢查」', 'ok');
+    } catch (e) {
+      onError(String(e));
+    }
+  };
 
   const pushRefs = useCallback((got: Ref[]) => {
     setRefs((cur) => [...cur, ...got.filter((g) => !cur.some((c) => c.path.toLowerCase() === g.path.toLowerCase()))].slice(0, 16));
@@ -165,27 +190,36 @@ export function Home({ lessons, settings, update, onAsk, open, onError, claude, 
                 {settings.backend === 'agy' ? (
                   <>
                     <b>要問自己的問題，先裝好 Antigravity CLI (agy)</b>
-                    <span>安裝 <code>agy</code> 後在終端機執行 <code>agy login</code>（或 <code>agy acp --login</code>）登入。</span>
-                    <code className="setup-cmd">agy login</code>
+                    <span>點右側「安裝」讓 Unfold 自動安裝，裝好後點「登入」完成 Google 帳號授權。</span>
+                    <code className="setup-cmd">irm https://antigravity.google/cli/install.ps1 | iex</code>
                   </>
                 ) : settings.backend === 'codex' ? (
                   <>
                     <b>要問自己的問題，先裝好 Codex ACP (codex-acp)</b>
-                    <span>安裝 <code>@agentclientprotocol/codex-acp</code>（Zed 維護的 Codex ACP 轉接層）並先以 <code>codex login</code> 登入。</span>
+                    <span>點右側「安裝」讓 Unfold 自動安裝 <code>@agentclientprotocol/codex-acp</code>，再點「登入」完成授權。</span>
                     <code className="setup-cmd">npm i -g @agentclientprotocol/codex-acp</code>
                   </>
                 ) : (
                   <>
                     <b>要問自己的問題，先裝好 Claude Code</b>
-                    <span>在 PowerShell 執行下面這行，裝好後跑一次 <code>claude</code> 登入（需要 Claude 付費方案或 API 帳號）</span>
+                    <span>點右側「安裝」讓 Unfold 自動安裝，裝好後點「登入」（需要 Claude 付費方案或 API 帳號）。</span>
                     <code className="setup-cmd">{INSTALL}</code>
                   </>
                 )}
                 {onSamples && <span>還沒裝好也沒關係，可以先看做好的範例課程。</span>}
               </div>
               <div className="setup-act">
-                <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(settings.backend === 'agy' ? 'agy login' : settings.backend === 'codex' ? 'npm i -g @agentclientprotocol/codex-acp' : INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
-                <button type="button" className="btn" onClick={onRecheck}><Icon.retry />重新檢查</button>
+                {inTauri ? (
+                  <>
+                    <button type="button" className="btn pri" onClick={installBackend} disabled={installing}>
+                      {installing ? '安裝中…' : '安裝'}
+                    </button>
+                    <button type="button" className="btn" onClick={loginBackend} disabled={installing}>登入</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(settings.backend === 'agy' ? 'irm https://antigravity.google/cli/install.ps1 | iex' : settings.backend === 'codex' ? 'npm i -g @agentclientprotocol/codex-acp' : INSTALL).catch(() => onError('沒辦法複製'))}>複製</button>
+                )}
+                <button type="button" className="btn" onClick={onRecheck} disabled={installing}><Icon.retry />重新檢查</button>
                 {onSamples && <button type="button" className="btn" onClick={onSamples}><Icon.book />看範例課程</button>}
               </div>
             </div>

@@ -248,7 +248,7 @@ export default function App() {
           onExport={inTauri ? exportLesson : undefined}
         />
         {view.name === 'home' && (
-          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id, retell) => setView({ name: 'lesson', id, retell })} onReview={() => setView({ name: 'review' })} onError={(m) => notify(m, 'err')} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
+          <Home lessons={lessons} settings={settings} update={update} onAsk={ask} open={(id, retell) => setView({ name: 'lesson', id, retell })} onReview={() => setView({ name: 'review' })} onError={(m) => notify(m, 'err')} onNotify={notify} claude={claude} onRecheck={checkClaude} onSamples={inTauri ? addSampleLessons : undefined} />
         )}
         {view.name === 'lesson' && (
           <LessonView
