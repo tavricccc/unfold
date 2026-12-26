@@ -423,6 +423,9 @@ export function Sidebar({
           </>
         )}
       </nav>
+      <button type="button" className={`me${view.name === 'review' && view.missedOnly ? ' on' : ''}`} onClick={() => go({ name: 'review', missedOnly: true })}>
+        <span className="av"><Icon.restart /></span>錯題複習
+      </button>
       <button type="button" className={`me${view.name === 'settings' ? ' on' : ''}`} onClick={() => go({ name: 'settings' })}>
         <span className="av"><Icon.gear /></span>
         <span className="me-t"><span>設定</span><span className={`st${claude.ok ? '' : ' bad'}`}><i />{claude.text}</span></span>

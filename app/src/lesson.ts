@@ -370,6 +370,8 @@ export type QuizState = Record<string, Record<string, QuizEntry>>;
 
 /** How the last review of one question went (see review.ts). */
 export interface ReviewEntry {
+  /** Progress in the missed-question deck, independent of the regular interval. */
+  missedBox?: number;
   /** when it was last reviewed (ms) */
   at: number;
   /** how many times in a row it was remembered: the interval it is waiting out */

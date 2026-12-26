@@ -52,6 +52,7 @@ bun run desktop
 - 旁註與標記：選取講解或畫面上的字，可以在旁邊問，或只標記起來。回答存在課程檔的 `notes`，不進課文（`src/marks.ts` 用 CSS Highlight API 上色）。
 - 換我講（`src/views/RetellView.tsx`）：學生不看內容講一遍，Claude 畫出他講的模型，有錯才再畫修正後的。存在 `retells`，收藏的會出現在首頁「思維模型」。
 - 教法和互動的取捨記在 [`docs/design-decisions.md`](docs/design-decisions.md)。
+- 錯題複習沿用課程的 `review` 紀錄，以 `missedBox` 記住錯題進度。每次重試都會存檔，答錯立即重排，連續答對六次後移出錯題清單。
 - 間隔複習（`src/review.ts`、`src/views/ReviewView.tsx`）：從課程裡的作答紀錄算出今天到期的題目，不另外建題庫。每題最近一次複習存在課程檔的 `review`，位置和 `quiz` 一樣（`章-版本` 底下的題目 id）。一次最多 20 題；答錯的會在這次最後再出現，但只有第一次作答決定下次的日期。沒有標準答案的簡答要靠 Claude 批改，所以不列入。`review_lessons` 只回傳有作答紀錄的課程，並去掉複習用不到的視覺。
 - 刪除或重寫章節時，`electron/store.ts` 會把後面章節的作答、複習紀錄、章名和追問位置一起移動；被刪掉或重寫的題目，紀錄也跟著移除。它判斷章節和畫面的方式必須和 `src/chapters.ts` 一致。
 - 課程資料（`electron/store.ts`）：`lessons/` 和 `folders.json` 可以放在自己選的資料夾（設定 →「課程資料」，位置記在 app 資料夾的 `storage.json`）。換位置時會把新位置沒有的課程複製過去，不覆寫，舊的檔案留在原處。session、暫存圖片和遠端存取設定仍留在 app 資料夾，屬於這台電腦。偏好設定（學習者設定、模型、思考深度、先問我、主題、強調色、字級、減少動態）存在課程資料夾的 `settings.json`，跟著 git 同步，遠端裝置也用同一份；側欄、欄寬這類版面設定留在各裝置的 localStorage。設定一改就寫入（400ms 防抖），其他視窗、裝置或 git 拉取後會收到 `settings` 事件重新讀取。資料夾可以設成 git 儲存庫，用系統的 `git` 提交、拉取（`rebase --autostash`，有衝突就整個還原）、推送或一鍵同步。課程可以整批或單堂匯出成 JSON（`format: "unfold-lessons"`），匯入時一樣的課程略過，內容不同的另存一份新 id。

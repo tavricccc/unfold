@@ -10,7 +10,11 @@ export const INTERVALS = [1, 3, 7, 14, 30, 60, 120];
 /** The most questions in one sitting; the rest stay due. */
 export const SITTING = 20;
 
+export const MISSED_DAYS = [0, 1, 3, 7, 16, 35] as const;
+export const MASTERED = MISSED_DAYS.length;
+
 export interface ReviewItem {
+  missedBox?: number;
   lessonId: string;
   lessonTitle: string;
   subject?: Subject;
@@ -51,8 +55,11 @@ export function standing(e: QuizEntry, r: ReviewEntry | undefined, createdAt: nu
 }
 
 /** The schedule after answering a due question. */
-export const reviewed = (item: Pick<ReviewItem, 'box' | 'count'>, ok: boolean, now: number): ReviewEntry =>
-  ({ at: now, box: ok ? clampBox(item.box + 1) : 0, ok, count: item.count + 1 });
+export const reviewed = (item: Pick<ReviewItem, 'box' | 'count' | 'missedBox'>, ok: boolean, now: number): ReviewEntry =>
+  ({
+    at: now, box: ok ? clampBox(item.box + 1) : 0, ok, count: item.count + 1,
+    ...(item.missedBox === undefined ? {} : { missedBox: ok ? Math.min(MASTERED, item.missedBox + 1) : 0 }),
+  });
 
 /** The step that asks the question: the one that points at it, else the first on its quiz. */
 function stepOf(ch: Chapter, version: number, id: string): number {
@@ -61,8 +68,8 @@ function stepOf(ch: Chapter, version: number, id: string): number {
   return (on.find(names) ?? on[0] ?? ch.items[0]).i;
 }
 
-/** Every question due by `now`, longest overdue first. Open answers need Claude to grade them, so they are left out. */
-export function dueItems(records: LessonRecord[], now: number): ReviewItem[] {
+/** Every answered question, longest overdue first. Open answers need Claude to grade them, so they are left out. */
+function scheduledItems(records: LessonRecord[], missedOnly: boolean): ReviewItem[] {
   const out: ReviewItem[] = [];
   for (const rec of records) {
     // a scene opened again asks the same questions: only the latest answer to each counts
@@ -78,16 +85,34 @@ export function dueItems(records: LessonRecord[], now: number): ReviewItem[] {
         const s = standing(entry, r, rec.createdAt);
         const same = `${c} ${question.id} ${question.prompt}`;
         if (!s || (latest.get(same)?.at ?? -1) >= s.at) continue;
+        const newMiss = entry.checked && !entry.ok && (!r || (entry.at ?? rec.createdAt) > r.at);
+        const missedBox = newMiss || r?.ok === false ? 0
+          : r?.missedBox ?? ((!entry.ok || (entry.tries ?? 1) > 1) ? r?.box ?? 0 : undefined);
+        // Keep even an ineligible latest answer here so an older copy cannot resurface.
+        const missedDue = missedBox === undefined || missedBox >= MASTERED ? Infinity
+          : missedBox === 0 ? s.at : dayAfter(s.at, MISSED_DAYS[missedBox]);
         latest.set(same, { at: s.at, item: {
           lessonId: rec.id,
           lessonTitle: rec.customTitle ?? rec.course?.title ?? rec.lesson?.title ?? rec.question,
           subject: rec.lesson?.subject,
           sceneKey, question, passage: passageBefore(ch, v), step: stepOf(ch, v, question.id),
-          due: dueAt(s), box: s.box, count: r?.count ?? 0,
+          missedBox, due: missedOnly ? missedDue : dueAt(s), box: s.box, count: r?.count ?? 0,
         } });
       }
     }));
-    for (const { item } of latest.values()) if (item.due <= now) out.push(item);
+    for (const { item } of latest.values()) out.push(item);
   }
   return out.sort((a, b) => a.due - b.due);
+}
+
+export function dueItems(records: LessonRecord[], now: number, missedOnly = false): ReviewItem[] {
+  return scheduledItems(records, missedOnly).filter(item => item.due <= now);
+}
+
+export function missedDeck(records: LessonRecord[], now: number) {
+  const cards = scheduledItems(records, true).filter(item => item.missedBox !== undefined);
+  const due = cards.filter(item => item.due <= now);
+  const next = cards.find(item => item.due > now && Number.isFinite(item.due))?.due;
+  const mastered = cards.filter(item => item.missedBox === MASTERED).length;
+  return { due, next, mastered, learning: cards.length - mastered };
 }

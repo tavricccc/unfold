@@ -16,7 +16,7 @@ import { LessonView } from './views/LessonView';
 import { ReviewView } from './views/ReviewView';
 import { SettingsView } from './views/SettingsView';
 
-export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number; retell?: string } | { name: 'review' } | { name: 'settings' };
+export type View = { name: 'home' } | { name: 'lesson'; id: string; step?: number; retell?: string } | { name: 'review'; missedOnly?: boolean } | { name: 'settings' };
 
 /** Set in localStorage once the contest build has put its samples in. */
 const SEEDED = 'unfold.seeded';
@@ -258,7 +258,7 @@ export default function App() {
           />
         )}
         {view.name === 'review' && (
-          <ReviewView onOpen={(id, step) => setView({ name: 'lesson', id, step })} onHome={() => setView({ name: 'home' })} onNotify={notify} />
+          <ReviewView key={String(!!view.missedOnly)} missedOnly={view.missedOnly} onOpen={(id, step) => setView({ name: 'lesson', id, step })} onHome={() => setView({ name: 'home' })} onNotify={notify} />
         )}
         {view.name === 'settings' && (
           <SettingsView
